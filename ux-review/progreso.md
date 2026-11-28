@@ -51,7 +51,7 @@ Lo actualiza `/aplicar-mejoras` después de cada mejora. Estados: **Pendiente**,
 
 | Mejora | Repositorio | Estado | Commit |
 |---|---|---|---|
-| G1–G2 · Música sin topParentId vacía e icono "theater_comedy" | jellyfin-web | Pendiente | |
+| G1–G2 · Música sin topParentId vacía e icono "theater_comedy" | jellyfin-web | Hecho (probado en local a tamaño escritorio y celular; el icono, en la BRAVIA) | 5242d84a68 |
 | MA1 · Controles del reproductor (aleatorio, repetir, me gusta, sin Detener, Siguiente en el mini) | jellyfin-web | Pendiente | |
 | MA2 · Cola "A continuación" editable | jellyfin-web | Pendiente | |
 | MA3 · Sin pausas, transiciones suaves y volumen parejo | jellyfin-web | Pendiente | |
