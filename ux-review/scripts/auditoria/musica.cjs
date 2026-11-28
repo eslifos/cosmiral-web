@@ -1,0 +1,126 @@
+// Prueba a fondo de la música: biblioteca, álbum, reproducción, cambio de pista, transición natural entre canciones,
+// reproductor completo, cola y mezcla instantánea. Reproduce música real en el servidor (cuenta como escuchada).
+// Uso: COSMIC_URL=... COSMIC_USER=... COSMIC_PASS=... node ux-review/scripts/auditoria/musica.cjs [escritorio|movil|tv]
+const fs = require('fs');
+const path = require('path');
+const { BASE, OUT, login, abrir, api } = require('./comun.cjs');
+
+const disp = process.argv[2] || 'escritorio';
+const DIR = path.join(OUT, 'musica', disp);
+fs.mkdirSync(DIR, { recursive: true });
+
+(async () => {
+    const s = await login('musica-' + disp);
+    const albums = (await api(s, `/Users/${s.userId}/Items?IncludeItemTypes=MusicAlbum&Recursive=true&Limit=40&SortBy=PlayCount,Random&SortOrder=Descending&Fields=ChildCount`)).Items;
+    const album = albums.find(a => (a.ChildCount || 0) >= 5) || albums[0];
+    const artista = (await api(s, `/Artists/AlbumArtists?UserId=${s.userId}&Limit=1&SortBy=PlayCount&SortOrder=Descending`)).Items?.[0];
+    const listas = (await api(s, `/Users/${s.userId}/Items?IncludeItemTypes=Playlist&Recursive=true&Limit=5`)).Items || [];
+    console.log(`álbum: ${album.Name} (${album.ChildCount} pistas) · artista: ${artista?.Name} · listas: ${listas.map(l => l.Name).join(', ') || '(ninguna)'}`);
+
+    const { b, page, log } = await abrir(s, disp);
+    const r = { disp, pasos: [] };
+    let n = 0;
+    const foto = async (nombre) => { n++; await page.screenshot({ path: path.join(DIR, `${String(n).padStart(2, '0')}-${nombre}.png`) }).catch(() => {}); };
+    const estado = () => page.evaluate(() => {
+        const a = [...document.querySelectorAll('audio')].find(x => x.src && !x.paused) || [...document.querySelectorAll('audio')].find(x => x.src);
+        const titulo = document.querySelector('.abp-mini-title, .abp-title, .mini-title, .nowPlayingBarText, [class*="nowPlaying"] [class*="title"]')?.textContent?.trim().slice(0, 60);
+        return a ? { t: +a.currentTime.toFixed(2), dur: +(a.duration || 0).toFixed(1), pausado: a.paused, src: a.src.split('?')[0].slice(-60), titulo, audios: document.querySelectorAll('audio').length } : { sinAudio: true, titulo };
+    });
+    const paso = (k, v) => { r.pasos.push({ k, ...v }); console.log(k.padEnd(34), JSON.stringify(v)); };
+    const esperarSonido = async (limite = 20000, distintoDe) => {
+        const t0 = Date.now();
+        while (Date.now() - t0 < limite) {
+            const e = await estado();
+            if (!e.sinAudio && !e.pausado && e.t > 0.2 && (!distintoDe || e.src !== distintoDe)) return { ms: Date.now() - t0, ...e };
+            await page.waitForTimeout(100);
+        }
+        return { ms: null, ...(await estado()) };
+    };
+    const clic = async (selectores, nombre) => {
+        for (const sel of selectores) {
+            const l = page.locator(sel + ':visible').first();
+            if (await l.count()) { await l.click({ timeout: 4000 }).catch(() => {}); await page.waitForTimeout(1200); await foto(nombre); return true; }
+        }
+        paso('no encontrado: ' + nombre, { selectores: selectores.join(' , ').slice(0, 120) });
+        return false;
+    };
+
+    // 1. Biblioteca de música
+    const vista = (await api(s, `/Users/${s.userId}/Views`)).Items.find(v => v.CollectionType === 'music');
+    await page.goto(BASE + `/web/#/music?topParentId=${vista?.Id}&collectionType=music`); await page.waitForTimeout(9000); await foto('musica-al-entrar');
+    await page.getByRole('tab', { name: /^Inicio$/ }).or(page.getByRole('button', { name: /^Inicio$/ })).first().click().catch(() => {});
+    await page.waitForTimeout(8000); await foto('musica-inicio');
+    paso('secciones de Música', { texto: await page.evaluate(() => [...document.querySelectorAll('h1,h2,h3,[role=tab],.sectionTitle,[class*="title" i]')].filter(e => e.getBoundingClientRect().width).map(e => e.innerText.trim()).filter(Boolean).slice(0, 30).join(' | ')) });
+    await page.mouse.wheel(0, 1600); await page.waitForTimeout(1500); await foto('musica-abajo');
+    await page.mouse.wheel(0, 2400); await page.waitForTimeout(1500); await foto('musica-mas-abajo');
+
+    // 2. Álbum
+    const ta = Date.now();
+    await page.goto(BASE + `/web/#/details?id=${album.Id}`);
+    await page.getByText(album.Name.slice(0, 15)).first().waitFor({ timeout: 45000 }).catch(() => {});
+    paso('álbum visible', { ms: Date.now() - ta });
+    await page.waitForTimeout(2500); await foto('album');
+    const t0 = Date.now();
+    await clic([ '.detailPagePrimaryContainer .btnPlay', '.btnPlay', '[title="Reproducir"]', '[aria-label="Reproducir"]', 'button:has-text("Reproducir")' ], 'album-reproducir');
+    const inicio = await esperarSonido();
+    paso('arranque desde el álbum', { ms: inicio.ms ?? 'NO SONÓ', total: Date.now() - t0, titulo: inicio.titulo, audios: inicio.audios });
+    await page.waitForTimeout(2500); await foto('sonando');
+
+    // 3. Siguiente pista x3 y anterior: cuánto tarda en sonar la nueva
+    for (let i = 1; i <= 3; i++) {
+        const antes = await estado();
+        const tc = Date.now();
+        const ok = await clic([ '.abp-mini [aria-label="Siguiente"]', '.abp-controls [aria-label="Siguiente"]', '[aria-label="Siguiente"]', '[title*="Siguiente" i]', '.btnNextTrack' ], 'siguiente-' + i);
+        const e = await esperarSonido(15000, antes.src);
+        paso(`siguiente ${i}`, { ok, ms: e.ms ?? 'NO CAMBIÓ', total: Date.now() - tc, titulo: e.titulo, mismoTitulo: e.titulo === antes.titulo });
+    }
+    { const antes = await estado(); await clic([ '.abp-mini [aria-label="Anterior"]', '.abp-controls [aria-label="Anterior"]', '[aria-label="Anterior"]', '.btnPreviousTrack' ], 'anterior'); const e = await esperarSonido(15000, antes.src); paso('anterior', { ms: e.ms ?? 'NO CAMBIÓ (¿reinició la pista?)', t: e.t }); }
+
+    // 4. Transición natural al final de una canción: silencio entre pistas
+    {
+        await page.evaluate(() => { const a = [...document.querySelectorAll('audio')].find(x => x.src && !x.paused); if (a && a.duration) a.currentTime = a.duration - 4; });
+        const antes = await estado();
+        let finVieja = null, inicioNueva = null; const tc = Date.now();
+        while (Date.now() - tc < 25000) {
+            const e = await estado();
+            if (!finVieja && (e.src !== antes.src || e.pausado || e.t < antes.t)) finVieja = Date.now();
+            if (e.src !== antes.src && !e.pausado && e.t > 0.05) { inicioNueva = Date.now(); break; }
+            await page.waitForTimeout(50);
+        }
+        paso('transición natural', { silencioMs: inicioNueva && finVieja ? inicioNueva - finVieja : 'no pasó a la siguiente', desdeSaltoMs: inicioNueva ? inicioNueva - tc : null });
+        await foto('tras-transicion');
+    }
+
+    // 5. Reproductor completo y sus pestañas
+    await clic([ '.abp-mini-cover', '.abp-mini-text', '.abp-mini' ], 'abrir-reproductor-completo');
+    await page.waitForTimeout(1500); await foto('reproductor-completo');
+    paso('botones del reproductor', { b: await page.evaluate(() => [...document.querySelectorAll('button,[role=tab]')].filter(e => { const r = e.getBoundingClientRect(); return r.width && r.top < innerHeight; }).map(e => e.getAttribute('aria-label') || e.title || e.innerText.trim()).filter(Boolean).slice(0, 45).join(' | ')) });
+    for (const [t, sel] of [ [ 'letra', 'Letra' ], [ 'ecualizador', 'Ecualizador' ], [ 'dj', 'DJ' ], [ 'analisis', 'Análisis' ], [ 'cola', 'Cola' ] ]) {
+        const l = page.getByRole('tab', { name: new RegExp(sel, 'i') }).or(page.getByRole('button', { name: new RegExp('^' + sel, 'i') })).first();
+        if (await l.count()) { await l.click().catch(() => {}); await page.waitForTimeout(2000); await foto('pestana-' + t); } else paso('sin pestaña ' + t, {});
+    }
+
+    // 6. Mezcla instantánea desde el artista
+    if (artista) {
+        await page.goto(BASE + `/web/#/details?id=${artista.Id}`); await page.getByText(artista.Name).first().waitFor({ timeout: 45000 }).catch(() => {}); await page.waitForTimeout(3000); await foto('artista');
+        paso('texto del artista', { t: await page.evaluate(() => document.body.innerText.replace(/\s+/g, ' ').slice(0, 400)) });
+        const antes = await estado();
+        await clic([ '[title*="Mix" i]', '[aria-label*="Mix" i]', '[title*="Mezcla" i]', 'button:has-text("Mix")', '.btnInstantMix' ], 'mezcla-instantanea');
+        const e = await esperarSonido(20000, antes.src);
+        paso('mezcla instantánea', { ms: e.ms ?? 'NO SONÓ', titulo: e.titulo });
+    }
+
+    // 7. Listas de reproducción
+    await page.goto(BASE + '/web/#/playlists'); await page.waitForTimeout(7000); await foto('listas');
+    if (listas[0]) { await page.goto(BASE + `/web/#/details?id=${listas[0].Id}`); await page.waitForTimeout(7000); await foto('lista-detalle'); }
+
+    // 8. Pausa y detener
+    await clic([ '.abp-mini [aria-label="Pausar"]', '[aria-label="Pausar"]', '[title="Pausar"]', '.btnPause' ], 'pausa');
+    paso('pausado', await estado());
+    await page.evaluate(() => document.querySelectorAll('audio').forEach(a => a.pause()));
+
+    r.log = [...new Set(log)].filter(l => !/TUNNEL|dictionary is empty/.test(l)).slice(0, 20);
+    console.log('LOG\n' + r.log.join('\n'));
+    fs.writeFileSync(path.join(DIR, 'resultado.json'), JSON.stringify(r, null, 1));
+    await b.close();
+})().catch(e => { console.error('FALLO', e); process.exit(1); });

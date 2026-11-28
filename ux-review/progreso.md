@@ -46,3 +46,25 @@ Lo actualiza `/aplicar-mejoras` después de cada mejora. Estados: **Pendiente**,
 | M5 · Escape en el reproductor y ayuda de atajos | jellyfin-web | Revisar (atajos en 8d237779fa) | |
 | M6 · Descargas en computadoras | jellyfin-web | Pendiente | |
 | M7 · Administración (GPU, respaldos, dispositivos) | jellyfin + jellyfin-web | Pendiente | |
+
+## Música y revisión general (`informes/2026-11-28-musica.md`)
+
+| Mejora | Repositorio | Estado | Commit |
+|---|---|---|---|
+| G1–G2 · Música sin topParentId vacía e icono "theater_comedy" | jellyfin-web | Pendiente | |
+| MA1 · Controles del reproductor (aleatorio, repetir, me gusta, sin Detener, Siguiente en el mini) | jellyfin-web | Pendiente | |
+| MA2 · Cola "A continuación" editable | jellyfin-web | Pendiente | |
+| MA3 · Sin pausas, transiciones suaves y volumen parejo | jellyfin-web | Pendiente | |
+| MA4 · Arranque más rápido | jellyfin-web + jellyfin | Pendiente | |
+| MA5 · Listas que sí son listas | jellyfin-web | Pendiente | |
+| MB1 · Tipos de lanzamiento y versiones | jellyfin + jellyfin-web | Pendiente | |
+| MB2 · Géneros, artistas invitados y biografías | jellyfin | Pendiente en jellyfin | |
+| MC1 · Motor de radios | jellyfin | Pendiente en jellyfin | |
+| MC2 · Pestaña Radio y radios en todas partes | jellyfin-web | Pendiente | |
+| MC3 · Mezclas personalizadas e Inicio de Música | jellyfin + jellyfin-web | Pendiente | |
+| MC4 · Listas inteligentes | jellyfin + jellyfin-web | Pendiente | |
+| MD1 · Página de artista | jellyfin-web | Pendiente | |
+| MD2 · Página de álbum | jellyfin-web | Pendiente | |
+| MD3 · Minirreproductor y navegación de Música en el celular | jellyfin-web | Pendiente | |
+| MD4 · Pantalla de bloqueo, auriculares y modo auto | jellyfin-web | Pendiente | |
+| ME1–ME5 · Extras (ambiente en TV, tu año, radio en vivo, letras, calificación) | jellyfin-web + jellyfin | Pendiente | |
