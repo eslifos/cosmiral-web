@@ -1,8 +1,9 @@
 /**
  * The player of the app (it replaces the classic now playing bar of Jellyfin): a small bar while something
- * plays, with play / pause and stop side by side, that opens a full player for audio: big cover over its
- * colours, rings and sound waves that move with the voice or the music, the queue (or the parts of an
- * audiobook) and a sleep timer. Audiobooks also get ±30 s, speed and the progress of the whole book, and open
+ * plays, with play / pause and next (swiped to the sides it changes the song, down it closes), that opens a
+ * full player for audio: big cover over its colours, rings and sound waves that move with the voice or the
+ * music, shuffle, repeat and "like" for songs, the queue (or the parts of an audiobook), a sleep timer and
+ * "⋯" (add to a playlist, close the player). Audiobooks also get ±30 s, speed and the progress of the whole book, and open
  * the full player by themselves. Videos open their own screen, except when they play on another device (a TV):
  * then the full player is the remote control, with the volume, the audio and the subtitles of that device.
  */
@@ -16,12 +17,15 @@ import React, { type FC, type ChangeEvent, useCallback, useEffect, useLayoutEffe
 import { createPortal } from 'react-dom';
 import { useLocation } from 'react-router-dom';
 
+import actionSheet from 'components/actionSheet/actionSheet';
 import layoutManager from 'components/layoutManager';
 import { playbackManager } from 'components/playback/playbackmanager';
 import { appRouter } from 'components/router/appRouter';
 import toast from 'components/toast/toast';
 import { useApi } from 'hooks/useApi';
+import { useToggleFavoriteMutation } from 'hooks/useFetchItems';
 import globalize from 'lib/globalize';
+import { openClassicDialog } from 'scripts/tvModals';
 import Events from 'utils/events';
 
 import { useBottomSpace } from '../FloatingNav/bottomSpace';
@@ -36,6 +40,11 @@ import { type Speech, type VoiceMeter, openVoiceMeter, simulateSpeech } from './
 import './player.scss';
 
 type Engine = object;
+
+type RepeatMode = 'RepeatNone' | 'RepeatAll' | 'RepeatOne';
+/** Repeat goes round: off, the whole queue, this song. */
+const REPEAT_NEXT: Record<RepeatMode, RepeatMode> = { RepeatNone: 'RepeatAll', RepeatAll: 'RepeatOne', RepeatOne: 'RepeatNone' };
+const REPEAT_LABEL: Record<RepeatMode, string> = { RepeatNone: 'ApRepeatOff', RepeatAll: 'RepeatAll', RepeatOne: 'RepeatOne' };
 
 /** The parts of the playback manager used here (it is plain JavaScript). */
 interface Playback {
@@ -67,6 +76,10 @@ interface Playback {
     setAudioStreamIndex: (index: number, player: Engine) => void;
     setSubtitleStreamIndex: (index: number, player: Engine) => void;
     setDefaultPlayerActive: () => void;
+    getRepeatMode: (player: Engine) => RepeatMode;
+    setRepeatMode: (mode: RepeatMode, player: Engine) => void;
+    getQueueShuffleMode: (player: Engine) => string;
+    setQueueShuffleMode: (mode: 'Shuffle' | 'Sorted', player: Engine) => void;
     beginPlayerUpdates: (player: Engine) => void;
     endPlayerUpdates: (player: Engine) => void;
 }
@@ -129,11 +142,21 @@ interface State {
     subtitles: MediaStream[];
     audioIndex: number | null;
     subtitleIndex: number | null;
+    repeat: RepeatMode;
+    shuffle: boolean;
 }
 
 const EMPTY: State = {
     item: null, positionMs: 0, durationMs: 0, paused: true, playlist: [], index: 0, rate: 1,
-    remote: false, device: '', volume: 100, muted: false, audio: [], subtitles: [], audioIndex: null, subtitleIndex: null
+    remote: false, device: '', volume: 100, muted: false, audio: [], subtitles: [], audioIndex: null, subtitleIndex: null,
+    repeat: 'RepeatNone', shuffle: false
+};
+
+/** Repeat and shuffle of the queue; another device may not know them yet, then its session tells them. */
+const readModes = (player: Engine, play?: { RepeatMode?: string | null, PlaybackOrder?: string | null }) => {
+    const repeat = attempt<string>(() => pm.getRepeatMode(player), play?.RepeatMode ?? 'RepeatNone');
+    const shuffle = attempt<string>(() => pm.getQueueShuffleMode(player), play?.PlaybackOrder ?? 'Sorted');
+    return { repeat: (repeat in REPEAT_NEXT ? repeat : 'RepeatNone') as RepeatMode, shuffle: shuffle === 'Shuffle' };
 };
 
 /** How long between two questions to the server about what another device plays. */
@@ -194,7 +217,8 @@ const readRemote = (player: Engine, asked: SessionInfoDto | null): Partial<State
         audio: streams.filter(s => s.Type === 'Audio'),
         subtitles: streams.filter(s => s.Type === 'Subtitle'),
         audioIndex: play.AudioStreamIndex ?? null,
-        subtitleIndex: play.SubtitleStreamIndex ?? null
+        subtitleIndex: play.SubtitleStreamIndex ?? null,
+        ...readModes(player, play)
     };
 };
 
@@ -214,7 +238,8 @@ const readLocal = (player: Engine): Partial<State> => {
         audio: [],
         subtitles: [],
         audioIndex: null,
-        subtitleIndex: null
+        subtitleIndex: null,
+        ...readModes(player)
     };
 };
 
@@ -378,6 +403,11 @@ const usePlayback = (api: Api | undefined) => {
                 watchDevice(asked);
             }).catch(() => undefined);
         };
+        // Shuffle also puts the queue in another order
+        const onModes = () => {
+            refresh();
+            loadQueue();
+        };
         const onStop = (_event?: unknown, stopped?: { NextItem?: unknown }) => {
             // Another song is coming: the screen waits for it
             if (stopped?.NextItem) return;
@@ -388,7 +418,8 @@ const usePlayback = (api: Api | undefined) => {
         const events: [string, (event?: unknown, stopped?: { NextItem?: unknown }) => void][] = [
             [ 'playbackstart', onStart ], [ 'playing', onPlaying ], [ 'statechange', onChange ], [ 'pause', refresh ], [ 'unpause', refresh ],
             [ 'timeupdate', onTime ], [ 'playbackstop', onStop ], [ 'playbackratechange', refresh ], [ 'volumechange', refresh ],
-            [ 'playlistitemadd', loadQueue ], [ 'playlistitemremove', loadQueue ], [ 'playlistitemmove', loadQueue ]
+            [ 'playlistitemadd', loadQueue ], [ 'playlistitemremove', loadQueue ], [ 'playlistitemmove', loadQueue ],
+            [ 'repeatmodechange', refresh ], [ 'shufflequeuemodechange', onModes ]
         ];
         const unbind = () => {
             stopWaiting();
@@ -512,6 +543,33 @@ const useSteadyHeight = (change: unknown) => {
     return box;
 };
 
+/**
+ * A row of buttons that slides (the options of the player on a phone): it fades at the side where more are hidden,
+ * so it is clear that there are more.
+ */
+const useMoreShadow = (row: React.RefObject<HTMLDivElement>) => {
+    useEffect(() => {
+        const element = row.current;
+        if (!element) return;
+        const update = () => {
+            const hidden = element.scrollWidth - element.clientWidth;
+            element.classList.toggle('more-end', hidden > 2 && element.scrollLeft < hidden - 2);
+            element.classList.toggle('more-start', hidden > 2 && element.scrollLeft > 2);
+        };
+        update();
+        // Chips that come later (the video of the song) change its width
+        const content = new MutationObserver(update);
+        content.observe(element, { childList: true, subtree: true });
+        element.addEventListener('scroll', update, { passive: true });
+        window.addEventListener('resize', update);
+        return () => {
+            content.disconnect();
+            element.removeEventListener('scroll', update);
+            window.removeEventListener('resize', update);
+        };
+    }, [ row ]);
+};
+
 const REST = 0.08;
 
 /** Sound waves that follow the voice while it plays and rest when paused. */
@@ -586,7 +644,78 @@ interface MiniProps {
 
 const playLabel = (playing: boolean) => globalize.translate(playing ? 'ButtonPause' : 'Play');
 
-/** The small bar: tap it to open the full player (or the video); its buttons work without opening it. */
+/** How far a finger goes on the small bar to change the song (to the sides) or to close it (down). */
+const SWIPE_PX = 56;
+
+/**
+ * A finger on the small bar: to the sides it changes the song, down it closes the player. The tap that ends a swipe
+ * does not open the full player. The bar follows the finger while it moves.
+ */
+const useMiniSwipe = (bar: React.RefObject<HTMLDivElement>, { song, canPrev, canNext, onPrev, onNext, onClose }: {
+    song: boolean, canPrev: boolean, canNext: boolean, onPrev: () => void, onNext: () => void, onClose: () => void
+}) => {
+    const swiped = useRef(false);
+    const latest = useRef({ song, canPrev, canNext, onPrev, onNext, onClose });
+    latest.current = { song, canPrev, canNext, onPrev, onNext, onClose };
+    useEffect(() => {
+        const element = bar.current;
+        if (!element) return;
+        let start: { x: number, y: number, id: number } | null = null;
+        const move = (dx: number, dy: number) => {
+            // "translate", not "transform": the bar is centered with its transform
+            element.style.translate = dx || dy ? `${dx}px ${dy}px` : '';
+            element.style.opacity = dy > 0 ? String(Math.max(0.3, 1 - (dy / 160))) : '';
+        };
+        const onDown = (e: PointerEvent) => {
+            if (e.pointerType === 'mouse') return;
+            start = { x: e.clientX, y: e.clientY, id: e.pointerId };
+            swiped.current = false;
+        };
+        const onMove = (e: PointerEvent) => {
+            if (start?.id !== e.pointerId) return;
+            const dx = e.clientX - start.x;
+            const dy = e.clientY - start.y;
+            if (Math.abs(dx) > Math.abs(dy)) move(latest.current.song ? dx * 0.5 : 0, 0);
+            else move(0, Math.max(0, dy) * 0.6);
+        };
+        const onUp = (e: PointerEvent) => {
+            if (start?.id !== e.pointerId) return;
+            const dx = e.clientX - start.x;
+            const dy = e.clientY - start.y;
+            start = null;
+            move(0, 0);
+            const now = latest.current;
+            if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) >= SWIPE_PX && now.song) {
+                swiped.current = true;
+                if (dx < 0 && now.canNext) now.onNext();
+                if (dx > 0 && now.canPrev) now.onPrev();
+            } else if (dy >= SWIPE_PX && dy > Math.abs(dx)) {
+                swiped.current = true;
+                now.onClose();
+            }
+        };
+        const onCancel = () => {
+            start = null;
+            move(0, 0);
+        };
+        element.addEventListener('pointerdown', onDown);
+        element.addEventListener('pointermove', onMove);
+        element.addEventListener('pointerup', onUp);
+        element.addEventListener('pointercancel', onCancel);
+        return () => {
+            element.removeEventListener('pointerdown', onDown);
+            element.removeEventListener('pointermove', onMove);
+            element.removeEventListener('pointerup', onUp);
+            element.removeEventListener('pointercancel', onCancel);
+        };
+    }, [ bar ]);
+    return swiped;
+};
+
+/**
+ * The small bar: tap it to open the full player (or the video); its buttons work without opening it. On a phone,
+ * swiping it to the sides changes the song and down closes the player.
+ */
 const MiniBar: FC<MiniProps> = ({ kind, title, line, cover, videoHost, percent, playing, canPrev, canNext, onOpen, onBack, onForward, onPrev, onNext, onPlayPause, onStop }) => {
     const stop = useCallback((e: React.SyntheticEvent) => e.stopPropagation(), []);
     const onKey = useCallback((e: React.KeyboardEvent) => {
@@ -598,8 +727,13 @@ const MiniBar: FC<MiniProps> = ({ kind, title, line, cover, videoHost, percent, 
     // The pages leave room at their end for it too
     const barRef = useRef<HTMLDivElement>(null);
     useBottomSpace('player', barRef, true);
+    const swiped = useMiniSwipe(barRef, { song: kind === 'audio', canPrev, canNext, onPrev, onNext, onClose: onStop });
+    const onTap = useCallback(() => {
+        if (swiped.current) swiped.current = false;
+        else onOpen();
+    }, [ onOpen, swiped ]);
     return (
-        <div ref={barRef} className='abp-mini' role='button' tabIndex={0} onClick={onOpen} onKeyDown={onKey} aria-label={title}>
+        <div ref={barRef} className='abp-mini' role='button' tabIndex={0} onClick={onTap} onKeyDown={onKey} aria-label={title}>
             <span className='abp-mini-progress' style={{ width: `${percent}%` }} />
             <span className={[ 'abp-mini-cover', playing && 'is-playing', videoHost && 'has-video' ].filter(Boolean).join(' ')}>
                 {videoHost ? <VideoSlot host={videoHost} /> : cover && <CoverLayers src={cover} />}
@@ -612,9 +746,8 @@ const MiniBar: FC<MiniProps> = ({ kind, title, line, cover, videoHost, percent, 
                 {kind === 'book' && <button type='button' className='abp-icon abp-hide-xs' onClick={onBack} aria-label={globalize.translate('ApBack30')}>↺<small>30</small></button>}
                 {kind === 'audio' && <button type='button' className='abp-icon abp-hide-xs' onClick={onPrev} disabled={!canPrev} aria-label={globalize.translate('ApPrevious')}>⏮</button>}
                 <button type='button' className='abp-icon abp-main-sm' onClick={onPlayPause} aria-label={playLabel(playing)}>{playing ? '❚❚' : '▶'}</button>
-                <button type='button' className='abp-icon abp-stop-sm' onClick={onStop} aria-label={globalize.translate('ApStop')} title={globalize.translate('ApStop')}>■</button>
                 {kind === 'book' && <button type='button' className='abp-icon abp-hide-xs' onClick={onForward} aria-label={globalize.translate('ApForward30')}>↻<small>30</small></button>}
-                {kind === 'audio' && <button type='button' className='abp-icon abp-hide-xs' onClick={onNext} disabled={!canNext} aria-label={globalize.translate('ApNext')}>⏭</button>}
+                {kind === 'audio' && <button type='button' className='abp-icon' onClick={onNext} disabled={!canNext} aria-label={globalize.translate('ApNext')}>⏭</button>}
             </span>
         </div>
     );
@@ -622,22 +755,59 @@ const MiniBar: FC<MiniProps> = ({ kind, title, line, cover, videoHost, percent, 
 
 interface Actions {
     onPlayPause: () => void;
+    /** Ends the playback: the player goes away ("⋯ → Close player", or swiping the small bar down). */
     onStop: () => void;
     onBack: () => void;
     onForward: () => void;
     onPrev: () => void;
     onNext: () => void;
+    onShuffle: () => void;
+    onRepeat: () => void;
 }
 
-/** Play / pause with stop right next to it; audiobooks and videos also get ±30 s, the parts are prev / next. */
-const Controls: FC<Actions & { isBook: boolean, skips: boolean, playing: boolean, canPrev: boolean, canNext: boolean }> = ({ isBook, skips, playing, canPrev, canNext, onPlayPause, onStop, onBack, onForward, onPrev, onNext }) => (
+const ShuffleIcon = () => <svg viewBox='0 0 24 24' aria-hidden='true'><path d='M3 7h3.5c2 0 3.2 1 4.3 2.7l2.4 4.6c1.1 1.7 2.3 2.7 4.3 2.7H21M3 17h3.5c1.4 0 2.4-.5 3.3-1.4M14.2 8.4c.9-.9 1.9-1.4 3.3-1.4H21M18 4l3 3-3 3M18 14l3 3-3 3' /></svg>;
+const RepeatIcon = () => <svg viewBox='0 0 24 24' aria-hidden='true'><path d='M17 3l3 3-3 3M20 6H8a4 4 0 0 0-4 4v1M7 21l-3-3 3-3M4 18h12a4 4 0 0 0 4-4v-1' /></svg>;
+
+/** Shuffle and repeat of a song, at the sides of the controls, lit while on (repeat one shows a "1"). */
+const ModeButtons: FC<{ side: 'shuffle' | 'repeat', shuffle: boolean, repeat: RepeatMode, onShuffle: () => void, onRepeat: () => void }> = ({ side, shuffle, repeat, onShuffle, onRepeat }) => {
+    if (side === 'shuffle') {
+        const label = globalize.translate('Shuffle');
+        return (
+            <button type='button' className={shuffle ? 'abp-icon abp-mode is-on' : 'abp-icon abp-mode'} onClick={onShuffle} aria-label={label} title={label} aria-pressed={shuffle}>
+                <ShuffleIcon />
+            </button>
+        );
+    }
+    const label = globalize.translate(REPEAT_LABEL[repeat]);
+    return (
+        <button type='button' className={repeat === 'RepeatNone' ? 'abp-icon abp-mode' : 'abp-icon abp-mode is-on'} onClick={onRepeat} aria-label={label} title={label} aria-pressed={repeat !== 'RepeatNone'}>
+            <RepeatIcon />
+            {repeat === 'RepeatOne' && <small className='abp-mode-one'>1</small>}
+        </button>
+    );
+};
+
+interface ControlsProps extends Actions {
+    isBook: boolean;
+    isSong: boolean;
+    skips: boolean;
+    playing: boolean;
+    canPrev: boolean;
+    canNext: boolean;
+    shuffle: boolean;
+    repeat: RepeatMode;
+}
+
+/** Play / pause in the middle; songs get shuffle and repeat at the sides, audiobooks and videos ±30 s; the parts are prev / next. */
+const Controls: FC<ControlsProps> = ({ isBook, isSong, skips, playing, canPrev, canNext, shuffle, repeat, onPlayPause, onBack, onForward, onPrev, onNext, onShuffle, onRepeat }) => (
     <div className='abp-controls'>
+        {isSong && <ModeButtons side='shuffle' shuffle={shuffle} repeat={repeat} onShuffle={onShuffle} onRepeat={onRepeat} />}
         <button type='button' className='abp-icon' onClick={onPrev} disabled={!canPrev} aria-label={globalize.translate(isBook ? 'ApPrevPart' : 'ApPrevious')}>⏮</button>
         {skips && <button type='button' className='abp-icon abp-skip' onClick={onBack} aria-label={globalize.translate('ApBack30')}>↺<small>30</small></button>}
         <button type='button' className='abp-play' data-tv-autofocus onClick={onPlayPause} aria-label={playLabel(playing)}>{playing ? '❚❚' : '▶'}</button>
-        <button type='button' className='abp-stop-big' onClick={onStop} aria-label={globalize.translate('ApStop')} title={globalize.translate('ApStop')}>■</button>
         {skips && <button type='button' className='abp-icon abp-skip' onClick={onForward} aria-label={globalize.translate('ApForward30')}>↻<small>30</small></button>}
         <button type='button' className='abp-icon' onClick={onNext} disabled={!canNext} aria-label={globalize.translate(isBook ? 'ApNextPart' : 'ApNext')}>⏭</button>
+        {isSong && <ModeButtons side='repeat' shuffle={shuffle} repeat={repeat} onShuffle={onShuffle} onRepeat={onRepeat} />}
     </div>
 );
 
@@ -758,7 +928,8 @@ const describe = (basePath: string, state: State, book: { total: number, done: n
         playing: !paused,
         percent: durationMs > 0 ? Math.min(100, (positionMs / durationMs) * 100) : 0,
         canPrev: count > 1,
-        canNext: count > 1 && index < count - 1,
+        // Repeating the whole queue, the last song goes on to the first
+        canNext: count > 1 && (index < count - 1 || state.repeat === 'RepeatAll'),
         queueTitle: globalize.translate(isBook ? 'ApParts' : 'ApQueue'),
         bookLine: showBook ? globalize.translate('ApBookProgress', book.percent, hoursLeft((book.total - book.done) / (rate || 1))) : undefined
     };
@@ -939,6 +1110,62 @@ const useSongShow = (api: Api, isSong: boolean, itemId?: string | null, cover?: 
     return { songInfo, audio, songWave, colors };
 };
 
+/** "Like" next to the title of a song: marks it as a favorite, or takes it off. */
+const LikeButton: FC<{ item: BaseItemDto }> = ({ item }) => {
+    const { mutate } = useToggleFavoriteMutation();
+    // What was chosen here shows at once; the song that plays is not read again from the server
+    const [ chosen, setChosen ] = useState<{ id?: string | null, on: boolean } | null>(null);
+    const on = chosen && chosen.id === item.Id ? chosen.on : !!item.UserData?.IsFavorite;
+    const onClick = useCallback(() => {
+        if (!item.Id) return;
+        const id = item.Id;
+        setChosen({ id, on: !on });
+        mutate({ itemId: id, isFavorite: on }, {
+            onError: () => {
+                setChosen({ id, on });
+                toast(globalize.translate('ApLikeFailed'));
+            }
+        });
+    }, [ item.Id, on, mutate ]);
+    const label = globalize.translate(on ? 'ApUnlike' : 'ApLike');
+    return (
+        <button type='button' className={on ? 'abp-icon abp-like is-on' : 'abp-icon abp-like'} onClick={onClick} aria-label={label} title={label} aria-pressed={on}>
+            <svg viewBox='0 0 24 24' aria-hidden='true'><path d='M12 20.5s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.7c0 5.6-7.5 10.2-7.5 10.2z' /></svg>
+        </button>
+    );
+};
+
+/** The dialog of the app to add an item to a playlist (closing it without choosing is fine). */
+const addToPlaylist = async (itemId: string, serverId: string) => {
+    const { default: PlaylistEditor } = await import('components/playlisteditor/playlisteditor');
+    await new PlaylistEditor().show({ items: [ itemId ], serverId }).catch(() => undefined);
+};
+
+/** "⋯": add what plays to a playlist, and close the player (it ends the playback; there is no stop button). */
+const MoreButton: FC<{ item: BaseItemDto, onStop: () => void }> = ({ item, onStop }) => {
+    const button = useRef<HTMLButtonElement>(null);
+    const onClick = useCallback(() => {
+        const canList = !!item.Id && (item.MediaType === 'Audio' || item.MediaType === 'Video');
+        const items = [
+            ...(canList ? [ { id: 'playlist', name: globalize.translate('AddToPlaylist'), icon: 'playlist_add' } ] : []),
+            { id: 'close', name: globalize.translate('ApClosePlayer'), icon: 'close' }
+        ];
+        void actionSheet.show({ items, positionTo: button.current }).then(id => {
+            if (id === 'close') {
+                onStop();
+                return;
+            }
+            if (id === 'playlist' && item.Id) void addToPlaylist(item.Id, item.ServerId ?? '');
+        }).catch(() => undefined);
+    }, [ item, onStop ]);
+    const label = globalize.translate('ApMore');
+    return (
+        <button ref={button} type='button' className='abp-round abp-more' onClick={onClick} aria-label={label} title={label} aria-haspopup='menu'>
+            <svg viewBox='0 0 24 24' aria-hidden='true'><path d='M6 12h.01M12 12h.01M18 12h.01' /></svg>
+        </button>
+    );
+};
+
 /** Opens the list; it is always there, also with a single song. */
 const QueueButton: FC<{ on: boolean, title: string, onClick: () => void }> = ({ on, title, onClick }) => (
     <button type='button' className={on ? 'abp-round is-on' : 'abp-round'} onClick={onClick} aria-label={title} title={title} aria-pressed={on}>
@@ -1060,6 +1287,7 @@ const FullPlayer: FC<FullProps> = ({ view, state, queue, sleepLabel, sleepOn, on
     }, []);
     const showSide = !!studio || queue;
     const extras = useSteadyHeight(`${item.Id}-${hasVideo}`);
+    useMoreShadow(extras);
     // Another device may not tell its queue: at least what plays is in the list
     const queuePanel = <QueuePanel title={queueTitle} playlist={state.playlist.length ? state.playlist : [ item ]} index={state.index} playing={playing} onPick={onPick} />;
     return (
@@ -1075,6 +1303,7 @@ const FullPlayer: FC<FullProps> = ({ view, state, queue, sleepLabel, sleepOn, on
                         <span aria-hidden='true'>?</span>
                     </button>
                     <PlayerShortcutsHelp open={keysOpen} onClose={closeKeys} />
+                    <MoreButton item={item} onStop={actions.onStop} />
                     {/* Minimize: back to the small bar, playback goes on */}
                     <button type='button' className='abp-round abp-minimize' onClick={onClose} aria-label={globalize.translate('ApClose')} title={globalize.translate('ApClose')}>
                         <svg viewBox='0 0 24 24' aria-hidden='true'><path d='M6 9l6 6 6-6' /></svg>
@@ -1099,11 +1328,12 @@ const FullPlayer: FC<FullProps> = ({ view, state, queue, sleepLabel, sleepOn, on
                             {subtitle && <p className='abp-author'>{subtitle}</p>}
                             {partLine && <p className='abp-part'>{partLine}</p>}
                         </div>
+                        {isSong && <LikeButton item={item} />}
                     </div>
 
                     {!videoHost && <PlayerWave view={view} isSong={isSong} wave={songWave} durationMs={state.durationMs} onSeekTo={onSeekTo} />}
                     <SeekBar positionMs={state.positionMs} durationMs={state.durationMs} percent={percent} bookLine={bookLine} wavy={isSong} playing={playing} onSeek={onSeek} />
-                    <Controls isBook={isBook} skips={isBook || isVideo} playing={playing} canPrev={canPrev} canNext={canNext} {...actions} />
+                    <Controls isBook={isBook} isSong={isSong} skips={isBook || isVideo} playing={playing} canPrev={canPrev} canNext={canNext} shuffle={state.shuffle} repeat={state.repeat} {...actions} />
 
                     <div ref={extras} className='abp-extras'>
                         {isBook && !state.remote && <button type='button' className={state.rate === 1 ? 'abp-chip' : 'abp-chip is-on'} onClick={onSpeed}>⚡ {state.rate}×</button>}
@@ -1492,8 +1722,8 @@ const Player: FC = () => {
     useEffect(() => {
         if (!open) return;
         const onKey = (e: KeyboardEvent) => {
-            // Not when the keyboard help used it (it closes only itself)
-            if (e.key === 'Escape' && !e.defaultPrevented) setOpen(false);
+            // Not when the keyboard help used it (it closes only itself), nor with a menu open over it ("⋯")
+            if (e.key === 'Escape' && !e.defaultPrevented && !openClassicDialog()) setOpen(false);
         };
         document.addEventListener('keydown', onKey);
         return () => document.removeEventListener('keydown', onKey);
@@ -1523,7 +1753,9 @@ const Player: FC = () => {
         onBack: useCallback(() => act(p => pm.seek(Math.max(0, positionMs - SKIP_MS) * TICKS_PER_MS, p)), [ act, positionMs ]),
         onForward: useCallback(() => act(p => pm.seek(Math.min(durationMs || Infinity, positionMs + SKIP_MS) * TICKS_PER_MS, p)), [ act, positionMs, durationMs ]),
         onPrev: useCallback(() => act(p => pm.previousTrack(p)), [ act ]),
-        onNext: useCallback(() => act(p => pm.nextTrack(p)), [ act ])
+        onNext: useCallback(() => act(p => pm.nextTrack(p)), [ act ]),
+        onShuffle: useCallback(() => act(p => pm.setQueueShuffleMode(state.shuffle ? 'Sorted' : 'Shuffle', p)), [ act, state.shuffle ]),
+        onRepeat: useCallback(() => act(p => pm.setRepeatMode(REPEAT_NEXT[state.repeat], p)), [ act, state.repeat ])
     };
     const onSeek = useCallback((e: ChangeEvent<HTMLInputElement>) => {
         const ms = Number(e.target.value);

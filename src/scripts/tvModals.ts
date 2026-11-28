@@ -4,6 +4,7 @@
  *    and the arrows stay inside it (it is marked as a focus container for the TV navigation).
  *  - Back closes the one on screen before anything else (see appRouter.handleBack).
  */
+import dialogHelper from 'components/dialogHelper/dialogHelper';
 import layoutManager from 'components/layoutManager';
 
 /** Dialogs and menus of Material UI, and the app's own ones marked for the remote (the search). */
@@ -36,10 +37,20 @@ let closing = false;
 
 export const isClosingModal = () => closing;
 
+/** A dialog of the classic app (an action sheet, the playlist picker…) on screen: the one opened last. */
+export const openClassicDialog = () => [ ...document.querySelectorAll<HTMLElement>('.dialogContainer > .dialog:not(.hide)') ].filter(isShown).pop() ?? null;
+
 /** Closes the menu or dialog on screen, as Escape does. Returns whether there was one. */
 export const closeOpenModal = () => {
     const modal = openModal();
     if (!modal) return false;
+    // A classic dialog opened from it (the "⋯" menu of the music player) is over it: that one closes first. Alone, a
+    // classic dialog closes as always, going back in the history.
+    const classic = openClassicDialog();
+    if (classic && !classic.contains(modal)) {
+        dialogHelper.close(classic);
+        return true;
+    }
     if (closing) return true;
     const target = modal.contains(document.activeElement) ? document.activeElement as HTMLElement : modal;
     closing = true;

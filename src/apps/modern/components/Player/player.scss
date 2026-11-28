@@ -36,6 +36,8 @@ html.abp-open body {
     box-shadow: 0 14px 40px rgba(0, 0, 0, 0.55), 0 0 26px rgba(255, 92, 138, 0.18);
     animation: abpUp 0.35s ease-out;
     transition: bottom 0.25s ease;
+    // Its swipes (to the sides: another song; down: close) are not scrolls of the page
+    touch-action: none;
 
     // The navigation bar stepped aside while scrolling: the small player takes its place
     .jf-bottom-bar-hidden & {
@@ -208,12 +210,6 @@ html.abp-open body {
         background: rgba(255, 122, 89, 0.25);
         transform: translateY(2px);
     }
-}
-
-// Stop: red so it is easy to find
-.abp-stop-sm {
-    font-size: 0.85rem;
-    color: #ff6b6b;
 }
 
 .abp-main-sm {
@@ -541,23 +537,45 @@ html.abp-open body {
     }
 }
 
-.abp-stop-big {
-    width: 54px;
-    height: 54px;
-    border: 1px solid rgba(255, 107, 107, 0.6);
-    border-radius: 50%;
-    color: #ff8a8a;
-    font-size: 1.15rem;
-    cursor: pointer;
-    background: rgba(229, 57, 53, 0.16);
-    transition: background 0.15s, color 0.15s, transform 0.15s;
+// "⋯": add to a playlist and close the player
+.abp-more svg {
+    stroke-width: 3.2;
+}
 
-    &:hover,
-    &:focus-visible {
-        color: #fff;
-        background: rgba(229, 57, 53, 0.6);
-        transform: scale(1.05);
+// Shuffle, repeat and like: drawn icons, lit (amber) while on
+.abp-mode,
+.abp-like {
+    color: var(--abp-soft);
+
+    // As big as the glyphs of the other controls (⏮ ⏭), which grow with the text on a TV
+    svg {
+        width: 1.05em;
+        height: 1.05em;
+        fill: none;
+        stroke: currentcolor;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
     }
+}
+
+// Repeat one: a "1" in a badge at its corner
+.abp-mode .abp-mode-one {
+    top: 4px;
+    right: 4px;
+    min-width: 1.5em;
+    height: 1.5em;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    color: #1a1020;
+    background: var(--abp-amber);
+    font-size: 0.5rem;
+    line-height: 1;
+}
+
+.abp-like.is-on svg {
+    fill: currentcolor;
 }
 
 .abp-extras {
@@ -1770,6 +1788,19 @@ html.abp-open body {
 
         .abp-chip {
             flex: 0 0 auto;
+        }
+
+        // It fades at the side where more options are hidden
+        &.more-end {
+            mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent);
+        }
+
+        &.more-start {
+            mask-image: linear-gradient(to right, transparent, #000 48px);
+        }
+
+        &.more-start.more-end {
+            mask-image: linear-gradient(to right, transparent, #000 48px, #000 calc(100% - 48px), transparent);
         }
     }
 }
