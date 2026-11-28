@@ -1,7 +1,6 @@
 import { OutboundWebSocketMessageType } from '@jellyfin/sdk/lib/websocket';
 
 import alert from 'components/alert';
-import focusManager from 'components/focusManager';
 import { playbackManager } from 'components/playback/playbackmanager';
 import { pluginManager } from 'components/pluginManager';
 import { appRouter } from 'components/router/appRouter';
@@ -9,6 +8,7 @@ import toast from 'components/toast/toast';
 import { PluginType } from 'constants/pluginType';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
 import inputManager from 'scripts/inputManager';
+import { receiveRemoteText } from 'scripts/remoteText';
 import Events from 'utils/events';
 
 const serverNotifications = {};
@@ -131,7 +131,7 @@ function processGeneralCommand(cmd, apiClient) {
             // todo
             break;
         case 'SendString':
-            focusManager.sendText(cmd.Arguments.String);
+            receiveRemoteText(cmd.Arguments.String ?? '');
             break;
         default:
             console.debug('processGeneralCommand does not recognize: ' + cmd.Name);

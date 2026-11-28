@@ -26,6 +26,9 @@ import { useApi } from 'hooks/useApi';
 import useSearchParam from 'hooks/useSearchParam';
 import globalize from 'lib/globalize';
 
+import { REMOTE_TEXT_EVENT } from './events';
+import PhoneControlCard from './PhoneControlCard';
+
 import './tvSearch.scss';
 
 const LETTERS = 'abcdefghijklmnopqrstuvwxyz';
@@ -106,6 +109,13 @@ const TvSearch: FC = () => {
         };
         window.addEventListener(VOICE_EVENT, onVoice);
         return () => window.removeEventListener(VOICE_EVENT, onVoice);
+    }, [ setQuery ]);
+
+    // The words typed on the phone that controls the TV, as they are typed (also when they are erased)
+    useEffect(() => {
+        const onRemoteText = (e: Event) => setQuery(normalizeSearch((e as CustomEvent<{ text?: string }>).detail?.text ?? ''));
+        window.addEventListener(REMOTE_TEXT_EVENT, onRemoteText);
+        return () => window.removeEventListener(REMOTE_TEXT_EVENT, onRemoteText);
     }, [ setQuery ]);
 
     const onPress = useCallback((value: string) => {
@@ -195,6 +205,7 @@ const TvSearch: FC = () => {
                     <Key value='symbols' label={symbols ? 'ABC' : '123'} title={globalize.translate(symbols ? 'TvKeyLetters' : 'TvKeyNumbers')} onPress={onPress} />
                     {voice && <Key value='voice' label={<MicRoundedIcon />} title={globalize.translate('TvVoiceSearch')} wide onPress={onPress} />}
                 </div>
+                <PhoneControlCard />
             </div>
             <div className='tvs-results'>{results}</div>
         </div>

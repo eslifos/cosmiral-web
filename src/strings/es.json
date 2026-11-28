@@ -3914,5 +3914,22 @@
     "TvGuideWatchHint": "OK para ver el canal",
     "TvGuideDetailsHint": "OK para ver los detalles",
     "TvGuideMinutesLeft": "Quedan {0} min",
-    "TvGuideEmpty": "Todavía no hay canales."
+    "TvGuideEmpty": "Todavía no hay canales.",
+    "RemoteTvTitle": "Controlar la tele",
+    "RemoteTvNone": "No hay ninguna tele con Jellyfin Cosmic abierta. Enciéndela y abre la app.",
+    "RemoteTvPick": "¿Qué tele quieres controlar?",
+    "RemoteTvChange": "Cambiar",
+    "RemoteTvType": "Escribe en la tele",
+    "RemoteTvTypeHint": "Lo que escribas aparece en la búsqueda de la tele.",
+    "RemoteTvOk": "OK",
+    "RemoteTvUp": "Arriba",
+    "RemoteTvDown": "Abajo",
+    "RemoteTvLeft": "Izquierda",
+    "RemoteTvRight": "Derecha",
+    "RemoteTvPlayPause": "Reproducir o pausar",
+    "RemoteTvVolumeUp": "Subir volumen",
+    "RemoteTvVolumeDown": "Bajar volumen",
+    "RemoteTvFailed": "La tele no respondió. Revisa que la app esté abierta.",
+    "RemoteTvScan": "Escanea para controlar con tu celular",
+    "RemoteTvScanHint": "Flechas, OK y un teclado para buscar, en tu celular."
 }
