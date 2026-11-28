@@ -19,8 +19,8 @@ Lo actualiza `/aplicar-mejoras` después de cada mejora. Estados: **Pendiente**,
 | P11 · Frecuencia de pantalla, audio por HDMI y HDR | jellyfin-cosmic-tv + jellyfin-web | Hecho | 16b427e6 (TV), de9b9d37cf (web) |
 | P12 · Pantallas nativas de arranque, conexión y ajustes | jellyfin-cosmic-tv + jellyfin-web | Hecho | 6567cd20 (TV), bfa12e2f81 (web) |
 | P13 · Salvapantallas Cosmic | jellyfin-cosmic-tv | Hecho | 0c0b6b76 (TV) |
-| P14 · Perfil infantil | jellyfin-web + jellyfin | Hecho (el servidor necesita reconstruir la imagen) | 2d0827f683 (web), 55cb827713 (servidor) |
-| P15 · Guía de TV en vivo para el control | jellyfin-web | Pendiente | |
+| P14 · Perfil infantil | jellyfin-web + jellyfin (+ jellyfin-cosmic-tv) | Hecho (servidor reconstruido; arreglos con el control probados en la BRAVIA) | 2d0827f683, 364d37dc53, d1910b510f, dbecb12133 (web), 55cb827713 (servidor), 717f33f8 (TV) |
+| P15 · Guía de TV en vivo para el control | jellyfin-web | Hecho (la vista previa muestra la imagen del programa, no el video del canal) | 7e256b56d6 |
 | P16 · Música a pantalla completa | jellyfin-web | Pendiente | |
 | P17 · Voz con el Asistente | jellyfin-cosmic-tv | Pendiente en jellyfin-cosmic-tv | |
 | P18 · Celular como control y teclado | jellyfin-web + jellyfin-cosmic-tv | Pendiente | |
