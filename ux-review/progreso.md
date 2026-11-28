@@ -21,7 +21,7 @@ Lo actualiza `/aplicar-mejoras` después de cada mejora. Estados: **Pendiente**,
 | P13 · Salvapantallas Cosmic | jellyfin-cosmic-tv | Hecho | 0c0b6b76 (TV) |
 | P14 · Perfil infantil | jellyfin-web + jellyfin (+ jellyfin-cosmic-tv) | Hecho (servidor reconstruido; arreglos con el control probados en la BRAVIA) | 2d0827f683, 364d37dc53, d1910b510f, dbecb12133 (web), 55cb827713 (servidor), 717f33f8 (TV) |
 | P15 · Guía de TV en vivo para el control | jellyfin-web | Hecho (la vista previa muestra la imagen del programa, no el video del canal) | 7e256b56d6 |
-| P16 · Música a pantalla completa | jellyfin-web | Pendiente | |
+| P16 · Música a pantalla completa | jellyfin-web | Hecho (portada, letra, colores del álbum y cola ya existían; ahora a pantalla completa en TV con el control) | 17ca54f16f |
 | P17 · Voz con el Asistente | jellyfin-cosmic-tv | Pendiente en jellyfin-cosmic-tv | |
 | P18 · Celular como control y teclado | jellyfin-web + jellyfin-cosmic-tv | Pendiente | |
 
