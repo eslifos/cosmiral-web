@@ -1,6 +1,8 @@
 import React, { FC, useCallback, useEffect, useRef } from 'react';
 import Box from '@mui/material/Box';
+import TvGuide from 'apps/modern/components/TvGuide/TvGuide';
 import Guide from 'components/guide/guide';
+import layoutManager from 'components/layoutManager';
 import 'material-design-icons-iconfont';
 import 'elements/emby-programcell/emby-programcell';
 import 'elements/emby-button/emby-button';
@@ -12,7 +14,8 @@ import 'components/guide/programs.scss';
 import 'styles/scrollstyles.scss';
 import 'styles/flexstyles.scss';
 
-const GuideView: FC = () => {
+/** The guide of the desktop and the phone (the one of always). */
+const DesktopGuideView: FC = () => {
     const guideInstance = useRef<Guide | null>();
     const tvGuideContainerRef = useRef<HTMLDivElement>(null);
 
@@ -58,5 +61,8 @@ const GuideView: FC = () => {
         }}
     />;
 };
+
+/** The guide: on a TV, the one made for the remote. */
+const GuideView: FC = () => (layoutManager.tv ? <TvGuide /> : <DesktopGuideView />);
 
 export default GuideView;

@@ -3907,5 +3907,12 @@
     "ProfileKidsSaveError": "No se pudo cambiar el perfil.",
     "ProfileKidsBadge": "Infantil",
     "ProfileKidsMake": "Infantil",
-    "ProfileKidsEdit": "Perfil infantil"
+    "ProfileKidsEdit": "Perfil infantil",
+    "TvGuideToday": "Hoy",
+    "TvGuideTomorrow": "Mañana",
+    "TvGuideNoInfo": "Sin información de la guía",
+    "TvGuideWatchHint": "OK para ver el canal",
+    "TvGuideDetailsHint": "OK para ver los detalles",
+    "TvGuideMinutesLeft": "Quedan {0} min",
+    "TvGuideEmpty": "Todavía no hay canales."
 }

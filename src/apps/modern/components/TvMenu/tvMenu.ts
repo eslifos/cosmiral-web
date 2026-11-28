@@ -70,6 +70,14 @@ const leaveMenu = () => {
     target.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: scrollBehavior() });
 };
 
+/** Keys a screen used itself, although the focus stayed where it was. */
+const usedKeys = new WeakSet<Event>();
+
+/** A screen used this key (left) without moving the focus: the menu does not open for it. */
+export const markKeyUsed = (e: Event) => {
+    usedKeys.add(e);
+};
+
 const onKeyDown = (e: KeyboardEvent) => {
     if (!layoutManager.tv || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || dialogOpen()) return;
     const active = document.activeElement as HTMLElement | null;
@@ -92,9 +100,10 @@ const onKeyDown = (e: KeyboardEvent) => {
     const before = active;
     if (e.key !== 'ArrowLeft') return;
     // Left: when the screen's own navigation finds nothing further left (the focus stays put), the menu opens on the
-    // entry of the screen (its entries are out of the focus order: nothing else reaches them)
+    // entry of the screen (its entries are out of the focus order: nothing else reaches them). Not when the screen
+    // used the key itself without moving the focus (markKeyUsed: the live TV guide moving its hours back)
     window.setTimeout(() => {
-        if (!dialogOpen() && document.activeElement === before) focusTvMenu(before);
+        if (!usedKeys.has(e) && !dialogOpen() && document.activeElement === before) focusTvMenu(before);
     }, 0);
 };
 

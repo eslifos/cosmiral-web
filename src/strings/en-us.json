@@ -3907,5 +3907,12 @@
     "ProfileKidsSaveError": "The profile could not be changed.",
     "ProfileKidsBadge": "Kids",
     "ProfileKidsMake": "Kids",
-    "ProfileKidsEdit": "Kids profile"
+    "ProfileKidsEdit": "Kids profile",
+    "TvGuideToday": "Today",
+    "TvGuideTomorrow": "Tomorrow",
+    "TvGuideNoInfo": "No guide information",
+    "TvGuideWatchHint": "OK to watch the channel",
+    "TvGuideDetailsHint": "OK to see the details",
+    "TvGuideMinutesLeft": "{0} min left",
+    "TvGuideEmpty": "There are no channels yet."
 }

@@ -1,0 +1,299 @@
+// The live TV guide for the remote (TV layout, 1080p): the program in focus above, then the hours and the grid of
+// channels. Sizes for reading from the couch (nothing under 20 px).
+
+.tvGuide {
+    --guide-accent: #00a4dc;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 8px 48px 0 24px;
+    color: #fff;
+}
+
+.tvGuide--message {
+    align-items: center;
+    justify-content: center;
+    min-height: 50vh;
+    font-size: 28px;
+    color: rgba(255, 255, 255, 0.75);
+}
+
+// The program in focus, its picture in the corner
+.tvGuide-preview {
+    display: flex;
+    justify-content: space-between;
+    gap: 32px;
+    height: 270px;
+}
+
+.tvGuide-previewText {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+    flex: 1;
+}
+
+.tvGuide-previewChannel {
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--guide-accent);
+}
+
+.tvGuide-previewTitle {
+    margin: 0;
+    font-size: 40px;
+    font-weight: 800;
+    line-height: 1.15;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.tvGuide-previewEpisode {
+    font-size: 24px;
+    color: rgba(255, 255, 255, 0.8);
+}
+
+.tvGuide-previewMeta {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    font-size: 24px;
+    color: rgba(255, 255, 255, 0.85);
+}
+
+.tvGuide-live {
+    padding: 2px 12px;
+    border-radius: 8px;
+    background: #e53935;
+    font-size: 20px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.tvGuide-progress {
+    width: 360px;
+    height: 6px;
+    border-radius: 3px;
+    background: rgba(255, 255, 255, 0.2);
+    overflow: hidden;
+
+    > div {
+        height: 100%;
+        background: var(--guide-accent);
+    }
+}
+
+.tvGuide-previewOverview {
+    margin: 0;
+    max-width: 900px;
+    font-size: 22px;
+    line-height: 1.35;
+    color: rgba(255, 255, 255, 0.75);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.tvGuide-hint {
+    margin-top: auto;
+    font-size: 20px;
+    color: rgba(255, 255, 255, 0.6);
+}
+
+.tvGuide-previewPicture {
+    flex-shrink: 0;
+    width: 448px;
+    height: 252px;
+    border-radius: 16px;
+    overflow: hidden;
+    background: rgba(255, 255, 255, 0.05);
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+}
+
+// Without a picture of the program or a logo: the channel, big
+.tvGuide-previewChannelName {
+    padding: 0 24px;
+    font-size: 40px;
+    font-weight: 800;
+    text-align: center;
+    color: rgba(255, 255, 255, 0.85);
+    background: linear-gradient(135deg, #00a4dc, #aa5cc3);
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+
+// The hours
+.tvGuide-times {
+    position: relative;
+    height: 40px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+.tvGuide-day,
+.tvGuide-time {
+    position: absolute;
+    top: 0;
+    font-size: 22px;
+    font-weight: 700;
+    line-height: 40px;
+}
+
+.tvGuide-day {
+    left: 0;
+    color: var(--guide-accent);
+    text-transform: capitalize;
+}
+
+.tvGuide-time {
+    padding-left: 8px;
+    border-left: 2px solid rgba(255, 255, 255, 0.25);
+    color: rgba(255, 255, 255, 0.85);
+}
+
+.tvGuide-earlier,
+.tvGuide-later {
+    position: absolute;
+    top: 0;
+    font-size: 32px;
+    line-height: 40px;
+    color: rgba(255, 255, 255, 0.5);
+}
+
+.tvGuide-earlier {
+    left: 270px;
+}
+
+.tvGuide-later {
+    right: -32px;
+}
+
+// The grid
+.tvGuide-grid {
+    display: flex;
+    flex-direction: column;
+}
+
+.tvGuide-row {
+    display: flex;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.tvGuide-channel {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 16px;
+    padding-right: 16px;
+    box-sizing: border-box;
+}
+
+.tvGuide-number {
+    min-width: 44px;
+    font-size: 22px;
+    font-weight: 700;
+    color: rgba(255, 255, 255, 0.6);
+    text-align: right;
+}
+
+.tvGuide-logo {
+    max-width: 180px;
+    max-height: 56px;
+    object-fit: contain;
+}
+
+.tvGuide-name {
+    font-size: 22px;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.tvGuide-track {
+    position: relative;
+    flex: 1;
+    overflow: hidden;
+}
+
+.tvGuide-cell {
+    position: absolute;
+    top: 6px;
+    bottom: 6px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    padding: 0 16px;
+    border: 0;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.07);
+    color: #fff;
+    font: inherit;
+    text-align: left;
+    overflow: hidden;
+    cursor: pointer;
+
+    &:focus {
+        outline: 4px solid #fff;
+        outline-offset: -4px;
+        background: rgba(0, 164, 220, 0.45);
+        box-shadow: 0 0 24px rgba(0, 164, 220, 0.6);
+        z-index: 1;
+    }
+}
+
+.tvGuide-cell--now {
+    background: rgba(0, 164, 220, 0.16);
+}
+
+// Started before the hours on screen: its edge shows it goes on to the left
+.tvGuide-cell--before {
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
+}
+
+.tvGuide-title {
+    font-size: 22px;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.tvGuide-hours {
+    font-size: 20px;
+    color: rgba(255, 255, 255, 0.65);
+}
+
+.tvGuide-loadingCell {
+    position: absolute;
+    inset: 6px 0;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.04);
+}
+
+// The line of now
+.tvGuide-now {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 3px;
+    margin-left: -1px;
+    background: #e53935;
+    pointer-events: none;
+    z-index: 2;
+}
