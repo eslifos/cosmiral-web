@@ -77,6 +77,45 @@ html.layout-tv {
         outline-offset: -4px;
     }
 
+    // The music screen and the player draw their own buttons: the same focus of the remote (without growing, as
+    // the player's controls sit close together)
+    :is(.mh, .abp) :is(button, a[href], [role="button"], input[type="range"])#{$tv}:focus,
+    .abp-mini#{$tv}:focus {
+        outline: 4px solid #fff !important;
+        outline-offset: 2px;
+        box-shadow: $focus-glow !important;
+        z-index: 1;
+    }
+
+    // What the remote focuses scrolls into view above the small player at the bottom, not under it
+    scroll-padding-bottom: var(--jf-bottom-bar-space, 0);
+
+    // The keyboard shortcuts of the player: there is no keyboard
+    .abp-keys#{$tv} {
+        display: none;
+    }
+
+    // The music player fills the TV: the cover and the controls on the left, the queue (or the lyrics, the
+    // equalizer...) on the right, inside the safe area
+    .abp-panel#{$tv} {
+        width: min(1824px, 100%);
+        max-height: none;
+        padding: 27px 48px;
+        // The safe area inside the height of the screen, not added to it
+        box-sizing: border-box;
+    }
+
+    .abp-panel.has-chapters#{$tv} {
+        grid-template-columns: minmax(0, 1fr) 640px;
+        column-gap: 72px;
+    }
+
+    // A slightly smaller cover, so the top bar, the song and all the controls fit in the 1080 lines of the screen
+    .abp-stage#{$tv} {
+        --abp-size: 300px;
+        width: var(--abp-size);
+    }
+
     // The rows of a list in a dialog (switches, check boxes): the border inside the row and no growing, so the focus
     // does not cover the title above them or the row next to it
     .cosmic-toggle-row.MuiButtonBase-root#{$tv}:focus {

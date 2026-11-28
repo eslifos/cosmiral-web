@@ -16,6 +16,7 @@ import React, { type FC, type ChangeEvent, useCallback, useEffect, useLayoutEffe
 import { createPortal } from 'react-dom';
 import { useLocation } from 'react-router-dom';
 
+import layoutManager from 'components/layoutManager';
 import { playbackManager } from 'components/playback/playbackmanager';
 import { appRouter } from 'components/router/appRouter';
 import toast from 'components/toast/toast';
@@ -633,7 +634,7 @@ const Controls: FC<Actions & { isBook: boolean, skips: boolean, playing: boolean
     <div className='abp-controls'>
         <button type='button' className='abp-icon' onClick={onPrev} disabled={!canPrev} aria-label={globalize.translate(isBook ? 'ApPrevPart' : 'ApPrevious')}>⏮</button>
         {skips && <button type='button' className='abp-icon abp-skip' onClick={onBack} aria-label={globalize.translate('ApBack30')}>↺<small>30</small></button>}
-        <button type='button' className='abp-play' onClick={onPlayPause} aria-label={playLabel(playing)}>{playing ? '❚❚' : '▶'}</button>
+        <button type='button' className='abp-play' data-tv-autofocus onClick={onPlayPause} aria-label={playLabel(playing)}>{playing ? '❚❚' : '▶'}</button>
         <button type='button' className='abp-stop-big' onClick={onStop} aria-label={globalize.translate('ApStop')} title={globalize.translate('ApStop')}>■</button>
         {skips && <button type='button' className='abp-icon abp-skip' onClick={onForward} aria-label={globalize.translate('ApForward30')}>↻<small>30</small></button>}
         <button type='button' className='abp-icon' onClick={onNext} disabled={!canNext} aria-label={globalize.translate(isBook ? 'ApNextPart' : 'ApNext')}>⏭</button>
@@ -1062,7 +1063,7 @@ const FullPlayer: FC<FullProps> = ({ view, state, queue, sleepLabel, sleepOn, on
     // Another device may not tell its queue: at least what plays is in the list
     const queuePanel = <QueuePanel title={queueTitle} playlist={state.playlist.length ? state.playlist : [ item ]} index={state.index} playing={playing} onPick={onPick} />;
     return (
-        <div className='abp' role='dialog' aria-modal='true' aria-label={title} style={songStyle(isSong, colors)}>
+        <div className='abp' role='dialog' aria-modal='true' aria-label={title} data-tv-modal style={songStyle(isSong, colors)}>
             {/* Background: the cover blurred, larger than the window so its soft edges never show */}
             <PlayerBackdrop isSong={isSong} background={background} />
             <div className={panelClassOf(showSide, isSong && showSide, !!studio)}>
@@ -1391,7 +1392,8 @@ const Player: FC = () => {
     const { state, playerRef, reset } = usePlayback(api);
     const timer = useSleepTimer(state, playerRef);
     const [ open, setOpen ] = useState(false);
-    const [ queue, setQueue ] = useState(false);
+    // TV: the queue shows on the right from the start (the screen is wide enough)
+    const [ queue, setQueue ] = useState(() => layoutManager.tv);
     const lastBook = useRef<string | null>(null);
     const volumeWanted = useRef<number | null>(null);
     const volumeTimer = useRef(0);
@@ -1408,6 +1410,35 @@ const Player: FC = () => {
         if (bookKey && bookKey !== lastBook.current) setOpen(true);
         lastBook.current = bookKey;
     }, [ bookKey ]);
+
+    // TV: music started here opens the full player, the screen of the music on a TV (each new list, not each song)
+    const musicKey = kind === 'audio' && layoutManager.tv && !remote ? (playlist[0]?.Id ?? item?.Id ?? null) : null;
+    const lastMusic = useRef<string | null>(null);
+    useEffect(() => {
+        if (musicKey && musicKey !== lastMusic.current) setOpen(true);
+        lastMusic.current = musicKey;
+    }, [ musicKey ]);
+
+    // TV: the remote starts on play in the full player (Back closes it: data-tv-modal), and goes back where it was
+    // when it closes, else to the small player
+    const focusBefore = useRef<HTMLElement | null>(null);
+    const wasOpen = useRef(open);
+    useEffect(() => {
+        // Only when it opens or closes (not when a page loads with the small player)
+        if (!layoutManager.tv || wasOpen.current === open) return;
+        wasOpen.current = open;
+        if (open) focusBefore.current = document.activeElement as HTMLElement | null;
+        const focusTimer = window.setTimeout(() => {
+            if (open) {
+                document.querySelector<HTMLElement>('.abp [data-tv-autofocus]')?.focus();
+                return;
+            }
+            const before = focusBefore.current;
+            if (before?.isConnected && before !== document.body) before.focus({ preventScroll: true });
+            else document.querySelector<HTMLElement>('.abp-mini')?.focus();
+        }, 60);
+        return () => window.clearTimeout(focusTimer);
+    }, [ open ]);
 
     // Nothing playing (or a video here, which has its own screen): no full player
     useEffect(() => {

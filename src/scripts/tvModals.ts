@@ -20,8 +20,13 @@ export const openModal = () => [ ...document.querySelectorAll<HTMLElement>(MODAL
 
 const isTextField = (el: Element) => el.matches('input:not([type="button"]):not([type="checkbox"]):not([type="radio"]), textarea, [contenteditable="true"]');
 
-/** Its first option; a button or item before a text field (that would bring up the keyboard of the TV on its own). */
+/**
+ * Its first option: the one it marks as the place to start (data-tv-autofocus, as play in the music player), else a
+ * button or item before a text field (that would bring up the keyboard of the TV on its own).
+ */
 const firstOption = (modal: HTMLElement) => {
+    const marked = modal.querySelector<HTMLElement>('[data-tv-autofocus]');
+    if (marked && isShown(marked)) return marked;
     const options = [ ...modal.querySelectorAll<HTMLElement>(OPTIONS) ].filter(isShown);
     return options.find(el => !isTextField(el)) ?? options[0] ?? null;
 };
