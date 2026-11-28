@@ -23,7 +23,7 @@ Lo actualiza `/aplicar-mejoras` después de cada mejora. Estados: **Pendiente**,
 | P15 · Guía de TV en vivo para el control | jellyfin-web | Hecho (la vista previa muestra la imagen del programa, no el video del canal) | 7e256b56d6 |
 | P16 · Música a pantalla completa | jellyfin-web | Hecho (portada, letra, colores del álbum y cola ya existían; ahora a pantalla completa en TV con el control) | 17ca54f16f |
 | P17 · Voz con el Asistente | jellyfin-cosmic-tv + jellyfin-web | Hecho (probado en la BRAVIA con el intent del Asistente) | f94fbe9e (TV), 74725f52f4 (web) |
-| P18 · Celular como control y teclado | jellyfin-web | Hecho (solo web; probado con dos navegadores en local y el QR en la BRAVIA; falta probarlo con un celular real) | 79ce1ecdd7 |
+| P18 · Celular como control y teclado | jellyfin-web | Hecho (solo web; probado con dos navegadores en local y el QR en la BRAVIA; falta probarlo con un celular real) | 90ac43e5c9 |
 
 ## Auditoría completa (`informes/2026-11-25-auditoria.md`)
 
