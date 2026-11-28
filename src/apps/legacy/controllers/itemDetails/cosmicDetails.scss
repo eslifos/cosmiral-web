@@ -588,8 +588,10 @@ $glass: rgba(8, 10, 22, 0.62);
         background: linear-gradient(135deg, rgba(170, 92, 195, 0.55), rgba(0, 164, 220, 0.45));
         border-color: rgba(200, 160, 255, 0.5);
 
-        .material-icons {
-            font-size: 1.2em;
+        .cosmicChip-icon {
+            flex: none;
+            width: 1.2em;
+            height: 1.2em;
         }
     }
 
