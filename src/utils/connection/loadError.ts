@@ -45,6 +45,33 @@ export const classifyLoadError = (error: unknown, online = typeof navigator === 
     return 'other';
 };
 
+const RELOAD_KEY = 'cosmic-update-reload';
+/** A new version found again this soon after reloading for it is not reloaded again (the button stays). */
+export const UPDATE_RELOAD_GAP_MS = 2 * 60 * 1000;
+
+/**
+ * A new version of the app was installed while it was open: reloads the page once so it takes it, without a
+ * button to press (the TV has the app open for days). Not again within a short while, so a piece that really
+ * fails to download cannot reload it in a loop. Returns whether it reloads.
+ */
+export const reloadForUpdateOnce = (
+    storage: Pick<Storage, 'getItem' | 'setItem'> | null = typeof sessionStorage === 'undefined' ? null : sessionStorage,
+    reload: () => void = () => window.location.reload(),
+    now = Date.now()
+): boolean => {
+    try {
+        if (!storage) return false;
+        const last = storage.getItem(RELOAD_KEY);
+        if (last !== null && now - Number(last) < UPDATE_RELOAD_GAP_MS) return false;
+        storage.setItem(RELOAD_KEY, String(now));
+    } catch {
+        // storage blocked: no automatic reload, the button stays
+        return false;
+    }
+    reload();
+    return true;
+};
+
 /**
  * Loads a piece of the app, trying once more after a short pause when it fails to download (a hiccup of the
  * network or the server). The second failure is thrown, for the error screen.

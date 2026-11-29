@@ -1,6 +1,41 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { classifyLoadError, isChunkLoadError, retryImport } from './loadError';
+import { UPDATE_RELOAD_GAP_MS, classifyLoadError, isChunkLoadError, reloadForUpdateOnce, retryImport } from './loadError';
+
+describe('reloadForUpdateOnce', () => {
+    const memory = () => {
+        const values = new Map<string, string>();
+        return {
+            getItem: (k: string) => values.get(k) ?? null,
+            setItem: (k: string, v: string) => {
+                values.set(k, v);
+            }
+        };
+    };
+
+    it('reloads once for a new version, and not again right after', () => {
+        const storage = memory();
+        const reload = vi.fn();
+        expect(reloadForUpdateOnce(storage, reload, 1000)).toBe(true);
+        expect(reloadForUpdateOnce(storage, reload, 1000 + 5000)).toBe(false);
+        expect(reload).toHaveBeenCalledTimes(1);
+        expect(reloadForUpdateOnce(storage, reload, 1000 + UPDATE_RELOAD_GAP_MS + 1)).toBe(true);
+        expect(reload).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not reload when it cannot remember it did (it could loop)', () => {
+        const reload = vi.fn();
+        expect(reloadForUpdateOnce(null, reload)).toBe(false);
+        const blocked = {
+            getItem: () => null,
+            setItem: () => {
+                throw new Error('blocked');
+            }
+        };
+        expect(reloadForUpdateOnce(blocked, reload)).toBe(false);
+        expect(reload).not.toHaveBeenCalled();
+    });
+});
 
 const chunkError = () => Object.assign(new Error('Loading chunk 123 failed.'), { name: 'ChunkLoadError' });
 

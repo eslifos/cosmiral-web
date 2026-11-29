@@ -13,12 +13,13 @@ import SystemUpdateAltRoundedIcon from '@mui/icons-material/SystemUpdateAltRound
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Typography from '@mui/material/Typography';
-import React, { type FC, useCallback } from 'react';
+import React, { type FC, useCallback, useEffect, useRef } from 'react';
 
+import layoutManager from 'components/layoutManager';
 import { useConnection, useConnectionRestored } from 'hooks/useConnection';
 import globalize from 'lib/globalize';
 import { TEXT_SECONDARY, TEXT_TERTIARY } from 'themes/cosmic/textColors';
-import { classifyLoadError, type LoadErrorKind } from 'utils/connection/loadError';
+import { classifyLoadError, type LoadErrorKind, reloadForUpdateOnce } from 'utils/connection/loadError';
 
 const REASONS: Record<LoadErrorKind, string> = {
     offline: 'LoadErrorReasonOffline',
@@ -78,6 +79,18 @@ const LoadErrorState: FC<LoadErrorStateProps> = ({ error, onRetry, variant = 'in
         if (!reload) onRetry();
     }, [ onRetry, reload ]));
 
+    // TV, a whole section that failed: the remote starts on its button (else OK does nothing). A row that failed
+    // inside a page does not take the focus from where it is.
+    const mainButton = useRef<HTMLButtonElement>(null);
+    useEffect(() => {
+        if (layoutManager.tv && page) mainButton.current?.focus();
+    }, [ page ]);
+
+    // A new version was installed while the app was open: it reloads by itself once (the button stays if it fails)
+    useEffect(() => {
+        if (reload) reloadForUpdateOnce();
+    }, [ reload ]);
+
     return (
         <Box
             role='alert'
@@ -102,7 +115,8 @@ const LoadErrorState: FC<LoadErrorStateProps> = ({ error, onRetry, variant = 'in
                 {globalize.translate(REASONS[kind])}
             </Typography>
             <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.25, justifyContent: 'center', mt: 1 }}>
-                <Button variant='contained' onClick={reload ? reloadPage : onRetry} startIcon={<RefreshRoundedIcon />} sx={ROUND_BUTTON}>
+                {/* TV: the remote starts on it (else OK does nothing and the arrows have to find it) */}
+                <Button ref={mainButton} variant='contained' onClick={reload ? reloadPage : onRetry} startIcon={<RefreshRoundedIcon />} sx={ROUND_BUTTON}>
                     {globalize.translate(reload ? 'LoadErrorReload' : 'Retry')}
                 </Button>
                 {onDownloads && (
