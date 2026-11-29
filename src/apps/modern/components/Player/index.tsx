@@ -35,6 +35,7 @@ import { OPEN_PLAYER_EVENT } from './events';
 import { StudioChips, StudioPanel, type StudioTab, VideoSlot, useMusicEngine, useSongInfo } from './MusicStudio';
 import { type SongColors, SongVisualizer, SongWave, decodeWave, standInWave, useCoverColors } from './MusicVisual';
 import PlayerShortcutsHelp from './PlayerShortcutsHelp';
+import { above } from './focusAbove';
 import QueuePanel, { type QueueEdit } from './QueuePanel';
 import { songVideoMode } from './songVideoMode';
 import { TICKS_PER_MS, clock } from './time';
@@ -1253,6 +1254,34 @@ const QueueButton: FC<{ on: boolean, title: string, onClick: () => void }> = ({ 
     </button>
 );
 
+const FOCUSABLE = 'button:not([disabled]), a[href], input, [tabindex="0"]';
+
+/**
+ * TV: up from the controls of the full player goes to what is above in that column, then to its header (list,
+ * "⋯", minimize), never across to the queue on the right, which the remote reaches with right.
+ */
+const useUpStaysInColumn = () => {
+    useEffect(() => {
+        if (!layoutManager.tv) return;
+        const onKey = (e: KeyboardEvent) => {
+            if (e.key !== 'ArrowUp' || e.defaultPrevented) return;
+            const from = document.activeElement as HTMLElement | null;
+            if (!from?.closest('.abp .abp-main')) return;
+            // A slider moves with up and down only when it says so: here up leaves it
+            const column = [ ...document.querySelectorAll<HTMLElement>(`.abp .abp-top :is(${FOCUSABLE}), .abp .abp-main :is(${FOCUSABLE})`) ]
+                .filter(el => el !== from && el.offsetParent !== null)
+                .map(el => ({ el, rect: el.getBoundingClientRect() }));
+            const target = above(from.getBoundingClientRect(), column);
+            if (!target) return;
+            e.preventDefault();
+            e.stopPropagation();
+            target.focus();
+        };
+        document.addEventListener('keydown', onKey, true);
+        return () => document.removeEventListener('keydown', onKey, true);
+    }, []);
+};
+
 /** Turning the DJ on opens the list, so the songs it adds can be seen. */
 const useListWithDj = (queue: boolean, onToggleQueue: () => void) => {
     const djOn = useSyncExternalStore(djStore.subscribe, () => djStore.get().on);
@@ -1344,6 +1373,7 @@ interface FullProps extends Actions, RemoteActions {
 const FullPlayer: FC<FullProps> = ({ view, state, queue, sleepLabel, sleepOn, onClose, onToggleQueue, onSeek, onSpeed, onSleep, onPick, queueEdit, onVolume, onMute, onAudio, onSubtitle, onDisconnect, api, engine, onSeekTo, hasVideo, videoChecked, videoMode, videoHost, onWatch, onSongOnly, onFullscreen, onVideoMode, ...actions }) => {
     const { item, isBook, isVideo, title, subtitle, partLine, cover, background, playing, percent, canPrev, canNext, queueTitle, bookLine } = view;
     useListWithDj(queue, onToggleQueue);
+    useUpStaysInColumn();
     const icon = iconOf(view);
     const label = topLabel(view, state);
     const isSong = item.Type === 'Audio';
