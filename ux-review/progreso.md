@@ -54,7 +54,7 @@ Lo actualiza `/aplicar-mejoras` después de cada mejora. Estados: **Pendiente**,
 | G1–G2 · Música sin topParentId vacía e icono "theater_comedy" | jellyfin-web | Hecho (probado en local a tamaño escritorio y celular; el icono, en la BRAVIA) | 5242d84a68 |
 | MA1 · Controles del reproductor (aleatorio, repetir, me gusta, sin Detener, Siguiente en el mini) | jellyfin-web | Hecho (probado en la BRAVIA con el control; los gestos del celular falta probarlos en un celular real) | f55ae2ab05 |
 | MA2 · Cola "A continuación" editable | jellyfin-web | Hecho (probado con pruebas de la interfaz: teclado, mouse, dedo, quitar, vaciar y guardar; falta verlo en la tele, que quedó bloqueada en el perfil infantil, y en un celular) | 14ecdf4430 |
-| MA3 · Sin pausas, transiciones suaves y volumen parejo | jellyfin-web | Pendiente | |
+| MA3 · Sin pausas, transiciones suaves y volumen parejo | jellyfin-web | Hecho (probado en la BRAVIA: el puente suena al terminar la canción y el relevo queda a ~60 ms; pausa en pleno cambio; falta medir el silencio en ms con musica.cjs y probar «Suaves» en la tele) | d0a0136063 |
 | MA4 · Arranque más rápido | jellyfin-web + jellyfin | Pendiente | |
 | MA5 · Listas que sí son listas | jellyfin-web | Pendiente | |
 | MB1 · Tipos de lanzamiento y versiones | jellyfin + jellyfin-web | Pendiente | |
