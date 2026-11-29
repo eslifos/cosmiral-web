@@ -35,6 +35,7 @@ import { TICKS_PER_SECOND } from 'constants/time';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
 import { OutboundWebSocketMessageType } from '@jellyfin/sdk/lib/websocket';
 import { MediaError } from 'types/mediaError';
+import globalize from 'lib/globalize';
 import { getMediaError } from 'utils/mediaError';
 import { bindSkipSegment } from './skipsegment.ts';
 import * as bitrateTest from 'utils/bitrateTest';
@@ -44,6 +45,14 @@ const UNLIMITED_ITEMS = -1;
 const PREPARE_NEXT_SONG_MS = 40000;
 /** A song prepared longer ago than this is asked for again. */
 const PREPARED_SONG_AGE_MS = 10 * 60 * 1000;
+
+// The radio that replaces the instant mix of each kind of music item
+const RADIO_OF_TYPE = {
+    Audio: 'track',
+    MusicAlbum: 'album',
+    MusicArtist: 'artist',
+    MusicGenre: 'genre'
+};
 
 function enableLocalPlaylistManagement(player) {
     if (player.getPlaylist) {
@@ -4358,6 +4367,19 @@ export class PlaybackManager {
     instantMix(item, player = this._currentPlayer) {
         if (player?.instantMix) {
             return player.instantMix(item);
+        }
+
+        // Music: the radio of the song, album, artist or genre (the instant mix of the server mixes by genre almost
+        // at random: the one of an artist brought Bee Gees and K-pop)
+        const radio = RADIO_OF_TYPE[item.Type];
+        const api = radio && ServerConnections.getApi(item.ServerId);
+        if (api) {
+            return import('apps/modern/components/MusicHub/radio').then(({ startRadio }) => startRadio(api, {
+                kind: radio,
+                seedId: radio === 'genre' ? undefined : item.Id,
+                genre: radio === 'genre' ? item.Name : undefined,
+                title: globalize.translate('MhRadioOf', item.Name)
+            }, item.ServerId));
         }
 
         const apiClient = ServerConnections.getApiClient(item.ServerId);

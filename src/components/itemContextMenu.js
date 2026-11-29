@@ -130,7 +130,8 @@ export async function getCommands(options) {
             && options.instantMix !== false && !itemHelper.isLocalItem(item)
     ) {
         commands.push({
-            name: globalize.translate('InstantMix'),
+            // It starts the radio of the item (playbackManager.instantMix)
+            name: globalize.translate('MhRadioStart'),
             id: 'instantmix',
             icon: 'explore'
         });

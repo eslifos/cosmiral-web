@@ -1,6 +1,7 @@
 import React, { type FC } from 'react';
 
 import LibraryFeed from 'apps/modern/components/HomeFeed/LibraryFeed';
+import RadioHub from 'apps/modern/components/MusicHub/RadioHub';
 import type { ParentId } from 'types/library';
 import { LibraryTab } from 'types/libraryTab';
 import type { LibraryTabContent } from 'types/libraryTabContent';
@@ -36,6 +37,10 @@ const PageTabContent: FC<PageTabContentProps> = ({ parentId, currentTab }) => {
         return (
             <LibraryFeed key={parentId ?? ''} parentId={parentId} collectionType={currentTab.collectionType} />
         );
+    }
+
+    if (currentTab.viewType === LibraryTab.Radio) {
+        return parentId ? <RadioHub key={parentId} parentId={parentId} /> : null;
     }
 
     if (currentTab.viewType === LibraryTab.Programs || currentTab.viewType === LibraryTab.Recordings || currentTab.viewType === LibraryTab.Schedule) {

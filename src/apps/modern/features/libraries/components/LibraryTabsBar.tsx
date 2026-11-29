@@ -29,6 +29,7 @@ import MusicNoteRoundedIcon from '@mui/icons-material/MusicNoteRounded';
 import PersonRoundedIcon from '@mui/icons-material/PersonRounded';
 import PhotoRoundedIcon from '@mui/icons-material/PhotoRounded';
 import QueueMusicRoundedIcon from '@mui/icons-material/QueueMusicRounded';
+import RadioRoundedIcon from '@mui/icons-material/RadioRounded';
 import RecommendRoundedIcon from '@mui/icons-material/RecommendRounded';
 import TvRoundedIcon from '@mui/icons-material/TvRounded';
 import VideoLibraryRoundedIcon from '@mui/icons-material/VideoLibraryRounded';
@@ -76,7 +77,8 @@ const ICONS: Partial<Record<LibraryTab, ReactNode>> = {
     [LibraryTab.MusicVideos]: <SmartDisplayRoundedIcon />,
     [LibraryTab.Mixed]: <DashboardRoundedIcon />,
     [LibraryTab.Channels]: <LiveTvRoundedIcon />,
-    [LibraryTab.Programs]: <LiveTvRoundedIcon />
+    [LibraryTab.Programs]: <LiveTvRoundedIcon />,
+    [LibraryTab.Radio]: <RadioRoundedIcon />
 };
 
 /** The start screen tab uses the icon of the library type */

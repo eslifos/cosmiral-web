@@ -13,6 +13,7 @@ export enum LibraryTab {
     Movies = 'movies',
     Playlists = 'playlists',
     Programs = 'programs',
+    Radio = 'radio',
     Recordings = 'recordings',
     Schedule = 'schedule',
     Series = 'series',

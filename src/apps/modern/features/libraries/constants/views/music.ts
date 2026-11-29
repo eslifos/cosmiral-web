@@ -65,6 +65,12 @@ const homeTabContent: LibraryTabContent = {
     collectionType: CollectionType.Music
 };
 
+/** Endless radios: the library, deep cuts, years, adventures, moods, genres and artists */
+const radioTabContent: LibraryTabContent = {
+    viewType: LibraryTab.Radio,
+    collectionType: CollectionType.Music
+};
+
 const musicViews: Record<number, LibraryTabContent> = {
     0: albumsTabContent,
     1: homeTabContent,
@@ -73,7 +79,8 @@ const musicViews: Record<number, LibraryTabContent> = {
     4: playlistsTabContent,
     5: songsTabContent,
     6: genresTabContent,
-    7: collectionsTabContent
+    7: collectionsTabContent,
+    8: radioTabContent
 };
 
 export default musicViews;

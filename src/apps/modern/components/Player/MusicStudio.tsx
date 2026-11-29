@@ -12,6 +12,7 @@ import toast from 'components/toast/toast';
 import globalize from 'lib/globalize';
 import { fadesInto, getTransitions } from 'scripts/musicTransitions';
 
+import { radioStore } from '../MusicHub/radio';
 import { get } from '../QuickHome/parts';
 import {
     DJ_MAX_SECONDS, DJ_MIN_SECONDS, EQ_BANDS, EQ_PRESETS, EQ_RANGE, applyEq, canProcess, crossfade, djStore, eqStore, stopTransition
@@ -444,6 +445,8 @@ export const useMusicEngine = (
             return;
         }
         if (!api || !item || !isSong || !itemId) return;
+        // A radio fills the queue by itself: the DJ only mixes its songs
+        if (radioStore.get()?.ids.includes(itemId)) return;
         const justOn = filled.current === null;
         if (!justOn && (songsAhead >= DJ_SONGS_AHEAD || filled.current === itemId)) return;
         filled.current = itemId;

@@ -18,7 +18,7 @@ const InstantMixButton: FC<InstantMixButtonProps> = ({ item }) => {
     return (
         <IconButton
             className='button-flat btnInstantMix'
-            title={globalize.translate('HeaderInstantMix')}
+            title={globalize.translate('MhRadioStart')}
             onClick={onInstantMixClick}
         >
             <ExploreIcon />

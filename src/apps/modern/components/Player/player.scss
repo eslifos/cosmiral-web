@@ -317,6 +317,29 @@ html.abp-open body {
     color: var(--abp-soft);
 }
 
+// A radio playing: its name and the button of its DJ, side by side
+.abp-radio {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    justify-content: center;
+    text-transform: none;
+    letter-spacing: 0.02em;
+    font-size: 0.85rem;
+}
+
+.abp-radio-name {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.abp-radio-dj {
+    flex: none;
+    min-height: 36px;
+    text-transform: none;
+}
+
 // On short screens (a phone, the remote control) it scrolls instead of cutting the bottom
 .abp-main {
     min-height: 0;

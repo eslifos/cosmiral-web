@@ -19,6 +19,8 @@ import { createPortal } from 'react-dom';
 import { useLocation } from 'react-router-dom';
 
 import actionSheet from 'components/actionSheet/actionSheet';
+import { useRadioRefill } from '../MusicHub/radio';
+import { TopLabel } from './RadioBadge';
 import layoutManager from 'components/layoutManager';
 import { playbackManager } from 'components/playback/playbackmanager';
 import { appRouter } from 'components/router/appRouter';
@@ -1409,7 +1411,7 @@ const FullPlayer: FC<FullProps> = ({ view, state, queue, sleepLabel, sleepOn, on
             <div className={panelClassOf(showSide, isSong && showSide, !!studio)}>
                 <header className='abp-top'>
                     <QueueButton on={queue} title={queueTitle} onClick={onToggleQueue} />
-                    <span className='abp-top-label'>{state.remote ? '📡' : icon} {label}</span>
+                    <TopLabel itemId={item.Id} icon={state.remote ? '📡' : icon} label={label} />
                     {/* Keyboard help, also for those without a keyboard to press "?" */}
                     <button type='button' className='abp-round abp-keys' onClick={openKeys} aria-label={globalize.translate('ApKeysOpen')} title={globalize.translate('ApKeysOpen')} aria-haspopup='dialog'>
                         <span aria-hidden='true'>?</span>
@@ -1962,6 +1964,9 @@ const Player: FC = () => {
     const onMixNext = useCallback(() => act(p => pm.nextTrack(p)), [ act ]);
     const pending = usePendingPlay();
     useMusicEngine(api, playerRef.current, item, { positionMs, durationMs, paused: state.paused, remote, songsAhead: Math.max(0, playlist.length - 1 - index), next: playlist[index + 1] ?? null, onNext: onMixNext });
+    // A radio fills the queue by itself before it runs out
+    const playlistIds = useMemo(() => playlist.flatMap(p => (p.Id ? [ p.Id ] : [])), [ playlist ]);
+    useRadioRefill(api, item?.Id, playlistIds, Math.max(0, playlist.length - 1 - index));
 
     // While a video plays in place of the song, the whole player follows the video
     const shown: State = playingVideo ? {

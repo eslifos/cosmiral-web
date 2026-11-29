@@ -23,7 +23,7 @@ interface Items {
     Items?: BaseItemDto[];
 }
 
-interface Mood {
+export interface Mood {
     Key: string;
     Count: number;
 }
@@ -78,7 +78,7 @@ const PlayButton: FC<{ item: BaseItemDto, label?: string }> = ({ item, label }) 
 };
 
 /** A section comes in when it reaches the screen. */
-const Section: FC<{ title: string, children: ReactNode }> = ({ title, children }) => {
+export const Section: FC<{ title: string, children: ReactNode }> = ({ title, children }) => {
     const box = useRef<HTMLElement>(null);
     const [ shown, setShown ] = useState(false);
     useEffect(() => {
@@ -104,7 +104,7 @@ const Section: FC<{ title: string, children: ReactNode }> = ({ title, children }
     );
 };
 
-const Cover: FC<{ api: Api, item: BaseItemDto }> = ({ api, item }) => {
+export const Cover: FC<{ api: Api, item: BaseItemDto }> = ({ api, item }) => {
     const image = imageOf(api, item);
     return image ? <img src={image} alt='' loading='lazy' /> : <span className='mh-empty' aria-hidden='true'>♪</span>;
 };
@@ -137,7 +137,7 @@ const QuickTile: FC<{ api: Api, item: BaseItemDto, serverId?: string }> = ({ api
     </div>
 );
 
-const MoodTile: FC<{ mood: Mood, index: number, busy: boolean, onPlay: (key: string) => void }> = ({ mood, index, busy, onPlay }) => {
+export const MoodTile: FC<{ mood: Mood, index: number, busy: boolean, onPlay: (key: string) => void }> = ({ mood, index, busy, onPlay }) => {
     const look = MOOD_LOOK[mood.Key] ?? MOOD_LOOK.chill;
     const onClick = useCallback(() => onPlay(mood.Key), [ mood.Key, onPlay ]);
     return (

@@ -37,6 +37,7 @@ import { getDefaultLibraryViewSettings } from '../utils/settings';
 /** Views that only show the menu, not the toolbar buttons */
 const MENU_ONLY_VIEWS = [
     LibraryTab.Home,
+    LibraryTab.Radio,
     LibraryTab.Genres,
     LibraryTab.Guide,
     LibraryTab.Suggestions,

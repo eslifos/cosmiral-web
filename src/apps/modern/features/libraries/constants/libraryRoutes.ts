@@ -155,6 +155,11 @@ export const LibraryRoutes: LibraryRoute[] = [
                 isDefault: true
             },
             {
+                index: 8,
+                label: 'MhRadio',
+                view: LibraryTab.Radio
+            },
+            {
                 index: 0,
                 label: 'Albums',
                 view: LibraryTab.Albums
