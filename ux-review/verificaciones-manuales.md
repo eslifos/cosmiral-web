@@ -14,6 +14,15 @@ Formato:
 
 ---
 
+## 2026-11-29 · MC4 · TV Sony BRAVIA (Android TV), app Cosmic, con el control remoto
+- [x] Tus listas muestra Me gusta y las 4 listas de ejemplo con ✨ y collage: Para correr (100), Agregadas este mes (200), Tus 100 más escuchadas (100), Nunca escuchadas de tus artistas favoritos (100), y Nueva lista inteligente
+- [x] OK en Para correr la reproduce
+- [x] Editar abre las reglas de la lista (BPM 150–175); Atrás cierra sin guardar y el foco vuelve a Editar
+- [ ] Editor: Energía salía Cualquiera y la etiqueta Ánimo tapaba el valor; Me gusta cubría la primera lista ← FALLA: corregido (08e2180bad)
+- Notas: en la tele, entrar a un campo numérico abre el teclado de números de Android; la matriz pide solo reproducir en TV, el editor se prueba en la computadora.
+- Resultado: pasa en TV (reproducir) → MC4 "Hecho (falta WIN: crear, editar y borrar una lista)"
+
+
 ## 2026-11-29 · MC3 · TV Sony BRAVIA (Android TV), app Cosmic, con el control remoto
 - [x] Música abre en Inicio; orden: Radio de tu biblioteca en el saludo, Escuchado recientemente, Tus mezclas, Según tu estado de ánimo, Radios de tus artistas, En repetición, Novedades de tus artistas, Viaje en el tiempo, Tus listas, Géneros principales
 - [x] Tus mezclas: 6 mezclas diarias con collage de 4 portadas y sus artistas ("Paty Cantú, #TocoParaVos y Alvaro Soler"…); OK en una la reproduce con sus 50 canciones en la cola
