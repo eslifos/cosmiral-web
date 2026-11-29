@@ -5,9 +5,65 @@ import cardBuilder from 'components/cardbuilder/cardBuilder';
 import imageLoader from 'components/images/imageLoader';
 import globalize from 'lib/globalize';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
+import { groupDiscography } from 'utils/releaseType';
 
 import 'elements/emby-itemscontainer/emby-itemscontainer';
 import 'elements/emby-button/emby-button';
+
+/** The albums of an artist, by kind of release. */
+const DISCOGRAPHY = 'Discography';
+
+/** Albums, newest first. */
+const ALBUMS_QUERY = {
+    MediaTypes: '',
+    IncludeItemTypes: 'MusicAlbum',
+    PersonTypes: '',
+    ArtistIds: '',
+    AlbumArtistIds: '',
+    SortOrder: 'Descending,Descending,Ascending',
+    SortBy: 'PremiereDate,ProductionYear,Sortname'
+};
+
+const ALBUM_CARDS = {
+    shape: 'overflowSquare',
+    playFromHere: true,
+    showTitle: true,
+    showYear: true,
+    coverImage: true,
+    centerText: true,
+    overlayPlayButton: true
+};
+
+/** Every album of an artist in one request (they are grouped here, not by the server). */
+const DISCOGRAPHY_LIMIT = 500;
+
+function getDiscographySectionHtml(section) {
+    let html = '<div class="verticalSection" data-type="MusicAlbum">';
+    html += '<div class="sectionTitleContainer sectionTitleContainer-cards">';
+    html += '<h2 class="sectionTitle sectionTitle-cards">' + globalize.translate(section.label) + '</h2>';
+    html += '</div>';
+    html += '<div is="emby-itemscontainer" class="itemsContainer padded-right vertical-wrap">';
+    html += cardBuilder.getCardsHtml({ ...ALBUM_CARDS, items: section.items });
+    html += '</div>';
+    html += '</div>';
+    return html;
+}
+
+/** The albums of an artist separated into albums, singles and EPs, live, compilations, remixes and other versions. */
+function loadDiscography(element, item) {
+    const query = getQuery({ ...ALBUMS_QUERY, Limit: DISCOGRAPHY_LIMIT }, item);
+    const apiClient = ServerConnections.getApiClient(item.ServerId);
+    apiClient.getItems(apiClient.getCurrentUserId(), query).then(function (result) {
+        const sections = groupDiscography(result.Items ?? []);
+        if (!sections.length) {
+            element.classList.add('hide');
+            return;
+        }
+
+        element.innerHTML = sections.map(getDiscographySectionHtml).join('');
+        imageLoader.lazyChildren(element);
+    });
+}
 
 function renderItems(page, item, user) {
     const sections = [];
@@ -55,9 +111,10 @@ function renderItems(page, item, user) {
     }
 
     if (item.AlbumCount) {
+        // An artist: the discography by kind of release (albums, singles and EPs, live…), with its other versions
         sections.push({
             name: globalize.translate('Albums'),
-            type: 'MusicAlbum'
+            type: item.Type === BaseItemKind.MusicArtist ? DISCOGRAPHY : 'MusicAlbum'
         });
     }
 
@@ -81,6 +138,9 @@ function renderItems(page, item, user) {
 
     const elem = page.querySelector('#childrenContent');
     elem.innerHTML = sections.map(function (section) {
+        // Its sections, with their titles, are made when the albums arrive
+        if (section.type === DISCOGRAPHY) return '<div data-type="' + DISCOGRAPHY + '"></div>';
+
         let html = '';
         let sectionClass = 'verticalSection';
 
@@ -100,7 +160,7 @@ function renderItems(page, item, user) {
         html += '</div>';
         return html;
     }).join('');
-    const sectionElems = elem.querySelectorAll('.verticalSection');
+    const sectionElems = elem.querySelectorAll(':scope > [data-type]');
 
     for (let i = 0, length = sectionElems.length; i < length; i++) {
         renderSection(item, sectionElems[i], sectionElems[i].getAttribute('data-type'), user);
@@ -203,23 +263,11 @@ function renderSection(item, element, type, user) {
             break;
 
         case 'MusicAlbum':
-            loadItems(element, item, type, {
-                MediaTypes: '',
-                IncludeItemTypes: 'MusicAlbum',
-                PersonTypes: '',
-                ArtistIds: '',
-                AlbumArtistIds: '',
-                SortOrder: 'Descending,Descending,Ascending',
-                SortBy: 'PremiereDate,ProductionYear,Sortname'
-            }, {
-                shape: 'overflowSquare',
-                playFromHere: true,
-                showTitle: true,
-                showYear: true,
-                coverImage: true,
-                centerText: true,
-                overlayPlayButton: true
-            });
+            loadItems(element, item, type, ALBUMS_QUERY, { ...ALBUM_CARDS });
+            break;
+
+        case DISCOGRAPHY:
+            loadDiscography(element, item);
             break;
 
         case 'Audiobook':

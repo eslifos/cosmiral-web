@@ -37,6 +37,7 @@ import { renderComponent } from 'utils/reactUtils';
 import { download } from 'scripts/fileDownloader';
 import { canDownloadItem } from 'apps/modern/features/downloads/support';
 import { getReadableSize } from 'utils/file';
+import { otherVersionsOf } from 'utils/releaseType';
 import libraryMenu from 'scripts/libraryMenu';
 import { arrangeTvSections, renderTvEpisodes, setTvPlayLabels } from './cosmicTvDetails';
 import * as userSettings from 'scripts/settings/userSettings';
@@ -1491,8 +1492,29 @@ function renderMoreFromSeason(view, item, apiClient, seasonId, seasonName) {
     }
 }
 
+/** A row of albums in a section of the page (shown). */
+function renderAlbumRow(section, albums, coverImage = true) {
+    section.classList.remove('hide');
+    cardBuilder.buildCards(albums, {
+        parentContainer: section,
+        itemsContainer: section.querySelector('.itemsContainer'),
+        shape: 'autooverflow',
+        sectionTitleTagName: 'h2',
+        scalable: true,
+        coverImage,
+        showTitle: true,
+        showParentTitle: false,
+        centerText: true,
+        overlayText: false,
+        overlayPlayButton: true,
+        showYear: true
+    });
+}
+
 function renderMoreFromArtist(view, item, apiClient) {
     const section = view.querySelector('.moreFromArtistSection');
+    const versionsSection = view.querySelector('.otherVersionsSection');
+    versionsSection?.classList.add('hide');
 
     if (section) {
         if (item.Type !== 'MusicArtist' && item.Type !== 'Audio' && (item.Type !== 'MusicAlbum' || !item.AlbumArtists || !item.AlbumArtists.length)) {
@@ -1515,12 +1537,16 @@ function renderMoreFromArtist(view, item, apiClient) {
         }
 
         apiClient.getItems(apiClient.getCurrentUserId(), query).then(function (result) {
-            if (!result.Items.length) {
+            // An album: its Deluxe, Remastered… versions apart, not mixed with the other albums of the artist
+            const versions = item.Type === 'MusicAlbum' ? otherVersionsOf(item, result.Items) : [];
+            const others = result.Items.filter(album => !versions.includes(album));
+
+            if (versionsSection && versions.length) renderAlbumRow(versionsSection, versions);
+
+            if (!others.length) {
                 section.classList.add('hide');
                 return;
             }
-
-            section.classList.remove('hide');
 
             if (item.Type === 'MusicArtist') {
                 section.querySelector('h2').innerText = globalize.translate('HeaderAppearsOn');
@@ -1528,20 +1554,7 @@ function renderMoreFromArtist(view, item, apiClient) {
                 section.querySelector('h2').innerText = globalize.translate('MoreFromValue', item.AlbumArtists[0].Name);
             }
 
-            cardBuilder.buildCards(result.Items, {
-                parentContainer: section,
-                itemsContainer: section.querySelector('.itemsContainer'),
-                shape: 'autooverflow',
-                sectionTitleTagName: 'h2',
-                scalable: true,
-                coverImage: item.Type === 'MusicArtist' || item.Type === 'MusicAlbum',
-                showTitle: true,
-                showParentTitle: false,
-                centerText: true,
-                overlayText: false,
-                overlayPlayButton: true,
-                showYear: true
-            });
+            renderAlbumRow(section, others, item.Type === 'MusicArtist' || item.Type === 'MusicAlbum');
         });
     }
 }

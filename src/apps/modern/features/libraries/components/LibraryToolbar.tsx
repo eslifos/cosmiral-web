@@ -1,3 +1,4 @@
+import { CollectionType } from '@jellyfin/sdk/lib/generated-client/models/collection-type';
 import FilterAltOff from '@mui/icons-material/FilterAltOff';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
@@ -18,6 +19,7 @@ import { formatNumber } from 'utils/localeNumber';
 
 import { touchGroupSx } from 'apps/modern/components/touchTarget';
 
+import AlbumsFilterChips from './AlbumsFilterChips';
 import FilterButton from './filter/FilterButton';
 import LibraryViewMenu from './LibraryViewMenu';
 import LibraryTabsBar from './LibraryTabsBar';
@@ -257,6 +259,13 @@ const LibraryToolbar: FC = () => {
                         </ButtonGroup>
 
                     </Stack>
+
+                    {viewType === LibraryTab.Albums && collectionType === CollectionType.Music && (
+                        <AlbumsFilterChips
+                            libraryViewSettings={libraryViewSettings}
+                            setLibraryViewSettings={setLibraryViewSettings}
+                        />
+                    )}
                 </>
             )}
         </Toolbar>

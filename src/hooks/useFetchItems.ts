@@ -1,7 +1,7 @@
 import type { AxiosRequestConfig } from 'axios';
 import type { LibraryApiGetItemsRequest } from '@jellyfin/sdk/lib/generated-client/api/library-api';
 import type { PlaylistApiMoveItemRequest } from '@jellyfin/sdk/lib/generated-client/api/playlist-api';
-import type { BaseItemKind } from '@jellyfin/sdk/lib/generated-client/models/base-item-kind';
+import { BaseItemKind } from '@jellyfin/sdk/lib/generated-client/models/base-item-kind';
 import { ImageType } from '@jellyfin/sdk/lib/generated-client/models/image-type';
 import { ItemFields } from '@jellyfin/sdk/lib/generated-client/models/item-fields';
 import { ItemFilter } from '@jellyfin/sdk/lib/generated-client/models/item-filter';
@@ -24,6 +24,7 @@ import datetime from 'scripts/datetime';
 
 import { type JellyfinApiContext, useApi } from './useApi';
 import { getAlphaPickerQuery, getFieldsQuery, getFiltersQuery, getLimitQuery } from 'utils/items';
+import { releaseTypesOfFilter } from 'utils/releaseType';
 import { getProgramSections, getSuggestionSections } from 'utils/sections';
 
 import type { LibraryViewSettings, ParentId } from 'types/library';
@@ -188,6 +189,13 @@ export const useGetQueryFilters = (
     });
 };
 
+/** Music, "Albums" tab: the kinds of release of its quick filter (albums by default; nothing for "All"). */
+const albumsReleaseTypesQuery = (viewType: LibraryTab, itemType: BaseItemKind[], libraryViewSettings: LibraryViewSettings) => {
+    if (viewType !== LibraryTab.Albums || !itemType.includes(BaseItemKind.MusicAlbum)) return undefined;
+    const types = releaseTypesOfFilter(libraryViewSettings.AlbumsFilter);
+    return types.length ? { releaseTypes: types.join(',') } : undefined;
+};
+
 /** The items of a library of the kinds of a tab, with its filters, sort and letter. */
 const fetchLibraryItems = (
     api: NonNullable<JellyfinApiContext['api']>,
@@ -215,7 +223,9 @@ const fetchLibraryItems = (
         startIndex: libraryViewSettings.StartIndex
     },
     {
-        signal: options?.signal
+        signal: options?.signal,
+        // Not in the SDK: the server of Cosmic filters albums by kind of release
+        params: albumsReleaseTypesQuery(viewType, itemType, libraryViewSettings)
     }
 );
 
