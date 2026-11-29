@@ -3,15 +3,16 @@
 // Uso: COSMIC_URL=... COSMIC_USER=... COSMIC_PASS=... node ux-review/scripts/auditoria/tv-recorrido.cjs
 const fs = require('fs');
 const path = require('path');
-const { BASE, OUT, login, abrir, api } = require('./comun.cjs');
+const { BASE, OUT, login, abrir, api, guardarResultado } = require('./comun.cjs');
+const DISPOSITIVO = process.argv[2] || 'tv';
 
-const DIR = path.join(OUT, 'tv');
+const DIR = path.join(OUT, 'tv', DISPOSITIVO);
 fs.mkdirSync(DIR, { recursive: true });
 
 (async () => {
     const s = await login('tvrec');
     const serie = (await api(s, `/Users/${s.userId}/Items?IncludeItemTypes=Series&Recursive=true&Limit=1&SortBy=DateCreated&SortOrder=Descending`)).Items[0];
-    const { b, page, log } = await abrir(s, 'tv');
+    const { b, page, log, perfil } = await abrir(s, DISPOSITIVO);
     const registro = [];
     let n = 0;
 
@@ -109,6 +110,9 @@ fs.mkdirSync(DIR, { recursive: true });
     }
     console.log('pantalla      pasos sinFoco fueraDePantalla sinMarcaVisible noSeMovio');
     for (const [k, v] of Object.entries(por)) console.log(k.padEnd(14), String(v.pasos).padStart(4), String(v.sinFoco).padStart(7), String(v.fuera).padStart(15), String(v.sinMarca).padStart(15), String(v.quieto).padStart(9));
+    const total = Object.values(por).reduce((a, v) => ({ pasos: a.pasos + v.pasos, sinFoco: a.sinFoco + v.sinFoco, fuera: a.fuera + v.fuera, sinMarca: a.sinMarca + v.sinMarca, quieto: a.quieto + v.quieto }), { pasos: 0, sinFoco: 0, fuera: 0, sinMarca: 0, quieto: 0 });
+    // "quieto" incluye los bordes reales de cada pantalla (por ejemplo ↑ en la portada): se informa, la meta lo tolera
+    guardarResultado('tv', DISPOSITIVO, { perfil, metricas: { ...total, porPantalla: por }, errores: [...new Set(log)].filter(l => !/TUNNEL|dictionary is empty/.test(l)) });
     console.log('\nLOG', [...new Set(log)].filter(l => !/TUNNEL|dictionary is empty/.test(l)).slice(0, 10).join('\n'));
     await b.close();
 })().catch(e => { console.error('FALLO', e); process.exit(1); });

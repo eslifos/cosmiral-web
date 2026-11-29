@@ -1,6 +1,6 @@
 # Auditoría completa — 2026-11-25
 
-**Cómo se revisó:** app en vivo en `https://jellyfin.famalvarez.com` (versión web desplegada el 24-11 a las 23:09; esos cambios **todavía no están en GitHub**, así que las rutas de archivo apuntan a la última versión publicada de `feature/cosmic-dark-v12.4` y conviene confirmarlas). Usuario administrador `prueba`.
+**Cómo se revisó:** app en vivo en tu servidor público (versión web desplegada el 24-11 a las 23:09; esos cambios **todavía no están en GitHub**, así que las rutas de archivo apuntan a la última versión publicada de `feature/cosmic-dark-v12.4` y conviene confirmarlas). Usuario administrador `prueba`.
 
 | Prueba | Qué se hizo |
 |---|---|

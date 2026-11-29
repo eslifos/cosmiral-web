@@ -1,17 +1,21 @@
 // Qué ve el usuario cuando falla la red o el servidor.
-const { BASE, login, abrir, foto } = require('./comun.cjs');
+const { BASE, login, abrir, foto, guardarResultado } = require('./comun.cjs');
 const esApi = (u) => u.startsWith(BASE) && !u.includes('/web/');
 const espera = (ms) => new Promise(r => setTimeout(r, ms));
 const texto = (page) => page.evaluate(() => document.body.innerText.replace(/\s+/g, ' ').slice(0, 300)).catch(() => '');
+// Hay contenido útil o un mensaje: más que la barra de navegación y un círculo de carga
+const conContenido = (t) => (t || '').replace(/Inicio|Buscar|Más|Próximamente|Programas|Películas|∙/g, '').trim().length > 25;
 
 (async () => {
     const s = await login('red');
     const disp = process.argv[2] || 'movil';
     const res = {};
+    let perfil = null;
 
     // 1. Se cae el wifi a mitad de uso.
     {
-        const { b, ctx, page, log } = await abrir(s, disp);
+        const { b, ctx, page, log, perfil: p0 } = await abrir(s, disp);
+        perfil = p0;
         await page.goto(BASE + '/web/#/home'); await page.waitForTimeout(9000);
         await ctx.setOffline(true);
         await page.evaluate(() => { location.hash = '#/movies'; }); await page.waitForTimeout(4000);
@@ -74,19 +78,37 @@ const texto = (page) => page.evaluate(() => document.body.innerText.replace(/\s+
     // 6. Red lenta (3G) desde cero.
     {
         const { b, ctx, page } = await abrir(s, disp);
-        const cdp = await ctx.newCDPSession(page);
-        await cdp.send('Network.enable');
-        await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 300, downloadThroughput: 1.6 * 1024 * 1024 / 8, uploadThroughput: 750 * 1024 / 8 });
+        // Red 3G: solo se puede simular en Chromium; en Safari/Firefox se omite
+        try {
+            const cdp = await ctx.newCDPSession(page);
+            await cdp.send('Network.enable');
+            await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 300, downloadThroughput: 1.6 * 1024 * 1024 / 8, uploadThroughput: 750 * 1024 / 8 });
+        } catch { res.redLentaOmitida = true; }
         let bytes = 0, reqs = 0;
         page.on('response', async r => { reqs++; const l = Number(r.headers()['content-length'] || 0); bytes += l; });
         const t0 = Date.now();
         await page.goto(BASE + '/web/#/home', { timeout: 120000 }).catch(() => {});
+        let util = null;
         for (const t of [3, 8, 15, 30]) {
-            await espera(Math.max(0, t * 1000 - (Date.now() - t0)));
+            while (Date.now() - t0 < t * 1000) {
+                if (!util && conContenido(await texto(page))) util = Date.now() - t0;
+                await espera(500);
+            }
             await foto(page, `${disp}-3g-${t}s`);
         }
+        res.lentaContenidoMs = util;
         res.lenta = { reqs, mb: (bytes / 1048576).toFixed(1), textoA30s: await texto(page) };
         await b.close();
     }
-    console.log(JSON.stringify(res, null, 1));
+    const metricas = {
+        blancoAlCaerRed: !conContenido(res.offlineNavegar) && !conContenido(res.offlineClic),
+        recuperaAlVolverRed: conContenido(res.recupera),
+        abreSinConexion: conContenido(res.recargaOfflineTexto),
+        mensajeServidor502: conContenido(res.servidor502),
+        mensajeServidorApagado: conContenido(res.servidorApagado),
+        sesionVencidaVaAlLogin: /login/.test(res.sesion401?.url || ''),
+        redLentaContenidoMs: res.lentaContenidoMs
+    };
+    guardarResultado('conectividad', disp, { perfil, metricas, detalle: res });
+    console.log(JSON.stringify({ metricas, ...res }, null, 1));
 })().catch(e => { console.error('FALLO', e); process.exit(1); });

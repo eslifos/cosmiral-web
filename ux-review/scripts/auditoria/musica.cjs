@@ -3,7 +3,7 @@
 // Uso: COSMIC_URL=... COSMIC_USER=... COSMIC_PASS=... node ux-review/scripts/auditoria/musica.cjs [escritorio|movil|tv]
 const fs = require('fs');
 const path = require('path');
-const { BASE, OUT, login, abrir, api } = require('./comun.cjs');
+const { BASE, OUT, login, abrir, api, guardarResultado } = require('./comun.cjs');
 
 const disp = process.argv[2] || 'escritorio';
 const DIR = path.join(OUT, 'musica', disp);
@@ -17,7 +17,7 @@ fs.mkdirSync(DIR, { recursive: true });
     const listas = (await api(s, `/Users/${s.userId}/Items?IncludeItemTypes=Playlist&Recursive=true&Limit=5`)).Items || [];
     console.log(`álbum: ${album.Name} (${album.ChildCount} pistas) · artista: ${artista?.Name} · listas: ${listas.map(l => l.Name).join(', ') || '(ninguna)'}`);
 
-    const { b, page, log } = await abrir(s, disp);
+    const { b, page, log, perfil } = await abrir(s, disp);
     const r = { disp, pasos: [] };
     let n = 0;
     const foto = async (nombre) => { n++; await page.screenshot({ path: path.join(DIR, `${String(n).padStart(2, '0')}-${nombre}.png`) }).catch(() => {}); };
@@ -45,6 +45,16 @@ fs.mkdirSync(DIR, { recursive: true });
         return false;
     };
 
+    // Clic sin esperas, para medir desde el instante del clic
+    const clicRapido = async (selectores) => {
+        for (const sel of selectores) {
+            const l = page.locator(sel + ':visible').first();
+            if (await l.count()) { const t = Date.now(); await l.click({ timeout: 4000 }).catch(() => {}); return t; }
+        }
+        return null;
+    };
+    const m = { arranqueMs: null, siguienteMs: [], silencioMs: null, mezclaMs: null, controles: {} };
+
     // 1. Biblioteca de música
     const vista = (await api(s, `/Users/${s.userId}/Views`)).Items.find(v => v.CollectionType === 'music');
     await page.goto(BASE + `/web/#/music?topParentId=${vista?.Id}&collectionType=music`); await page.waitForTimeout(9000); await foto('musica-al-entrar');
@@ -60,19 +70,25 @@ fs.mkdirSync(DIR, { recursive: true });
     await page.getByText(album.Name.slice(0, 15)).first().waitFor({ timeout: 45000 }).catch(() => {});
     paso('álbum visible', { ms: Date.now() - ta });
     await page.waitForTimeout(2500); await foto('album');
-    const t0 = Date.now();
-    await clic([ '.detailPagePrimaryContainer .btnPlay', '.btnPlay', '[title="Reproducir"]', '[aria-label="Reproducir"]', 'button:has-text("Reproducir")' ], 'album-reproducir');
+    const t0 = (await clicRapido([ '.detailPagePrimaryContainer .btnPlay', '.btnPlay', '[title="Reproducir"]', '[aria-label="Reproducir"]', 'button:has-text("Reproducir")' ])) || Date.now();
     const inicio = await esperarSonido();
-    paso('arranque desde el álbum', { ms: inicio.ms ?? 'NO SONÓ', total: Date.now() - t0, titulo: inicio.titulo, audios: inicio.audios });
+    m.arranqueMs = inicio.ms === null ? null : inicio.ms;
+    await foto('album-reproducir');
+    paso('arranque desde el álbum', { ms: inicio.ms ?? 'NO SONÓ', titulo: inicio.titulo, audios: inicio.audios });
     await page.waitForTimeout(2500); await foto('sonando');
+    // ¿El minirreproductor tiene botón Siguiente visible?
+    const siguienteEnMini = await page.evaluate(() => { const b = document.querySelector('.abp-mini [aria-label="Siguiente"]'); return !!b && b.getBoundingClientRect().width > 0; });
 
     // 3. Siguiente pista x3 y anterior: cuánto tarda en sonar la nueva
     for (let i = 1; i <= 3; i++) {
         const antes = await estado();
         const tc = Date.now();
-        const ok = await clic([ '.abp-mini [aria-label="Siguiente"]', '.abp-controls [aria-label="Siguiente"]', '[aria-label="Siguiente"]', '[title*="Siguiente" i]', '.btnNextTrack' ], 'siguiente-' + i);
+        const ok = !!(await clicRapido([ '.abp-mini [aria-label="Siguiente"]', '.abp-controls [aria-label="Siguiente"]', '[aria-label="Siguiente"]', '[title*="Siguiente" i]', '.btnNextTrack' ]));
+        if (!ok) paso('no encontrado: siguiente-' + i, {});
         const e = await esperarSonido(15000, antes.src);
-        paso(`siguiente ${i}`, { ok, ms: e.ms ?? 'NO CAMBIÓ', total: Date.now() - tc, titulo: e.titulo, mismoTitulo: e.titulo === antes.titulo });
+        m.siguienteMs.push(ok ? e.ms : null);
+        await foto('siguiente-' + i);
+        paso(`siguiente ${i}`, { ok, ms: e.ms ?? 'NO CAMBIÓ', titulo: e.titulo, mismoTitulo: e.titulo === antes.titulo });
     }
     { const antes = await estado(); await clic([ '.abp-mini [aria-label="Anterior"]', '.abp-controls [aria-label="Anterior"]', '[aria-label="Anterior"]', '.btnPreviousTrack' ], 'anterior'); const e = await esperarSonido(15000, antes.src); paso('anterior', { ms: e.ms ?? 'NO CAMBIÓ (¿reinició la pista?)', t: e.t }); }
 
@@ -87,6 +103,7 @@ fs.mkdirSync(DIR, { recursive: true });
             if (e.src !== antes.src && !e.pausado && e.t > 0.05) { inicioNueva = Date.now(); break; }
             await page.waitForTimeout(50);
         }
+        m.silencioMs = inicioNueva && finVieja ? inicioNueva - finVieja : null;
         paso('transición natural', { silencioMs: inicioNueva && finVieja ? inicioNueva - finVieja : 'no pasó a la siguiente', desdeSaltoMs: inicioNueva ? inicioNueva - tc : null });
         await foto('tras-transicion');
     }
@@ -94,6 +111,12 @@ fs.mkdirSync(DIR, { recursive: true });
     // 5. Reproductor completo y sus pestañas
     await clic([ '.abp-mini-cover', '.abp-mini-text', '.abp-mini' ], 'abrir-reproductor-completo');
     await page.waitForTimeout(1500); await foto('reproductor-completo');
+    m.controles = await page.evaluate(() => {
+        const n = [...document.querySelectorAll('button, [role=button], [role=tab]')].filter(e => e.getBoundingClientRect().width).map(e => ((e.getAttribute('aria-label') || '') + ' ' + (e.title || '') + ' ' + e.innerText).toLowerCase());
+        const hay = (re) => n.some(t => re.test(t));
+        return { aleatorio: hay(/aleatori|shuffle/), repetir: hay(/repetir|repeat/), meGusta: hay(/me gusta|favorit/), agregarLista: hay(/agregar a.*lista|añadir a.*lista/), detener: hay(/detener|stop/), siguiente: hay(/siguiente/), cola: hay(/a continuaci|cola/) };
+    });
+    m.controles.siguienteEnMini = siguienteEnMini;
     paso('botones del reproductor', { b: await page.evaluate(() => [...document.querySelectorAll('button,[role=tab]')].filter(e => { const r = e.getBoundingClientRect(); return r.width && r.top < innerHeight; }).map(e => e.getAttribute('aria-label') || e.title || e.innerText.trim()).filter(Boolean).slice(0, 45).join(' | ')) });
     for (const [t, sel] of [ [ 'letra', 'Letra' ], [ 'ecualizador', 'Ecualizador' ], [ 'dj', 'DJ' ], [ 'analisis', 'Análisis' ], [ 'cola', 'Cola' ] ]) {
         const l = page.getByRole('tab', { name: new RegExp(sel, 'i') }).or(page.getByRole('button', { name: new RegExp('^' + sel, 'i') })).first();
@@ -107,6 +130,7 @@ fs.mkdirSync(DIR, { recursive: true });
         const antes = await estado();
         await clic([ '[title*="Mix" i]', '[aria-label*="Mix" i]', '[title*="Mezcla" i]', 'button:has-text("Mix")', '.btnInstantMix' ], 'mezcla-instantanea');
         const e = await esperarSonido(20000, antes.src);
+        m.mezclaMs = e.ms;
         paso('mezcla instantánea', { ms: e.ms ?? 'NO SONÓ', titulo: e.titulo });
     }
 
@@ -122,5 +146,6 @@ fs.mkdirSync(DIR, { recursive: true });
     r.log = [...new Set(log)].filter(l => !/TUNNEL|dictionary is empty/.test(l)).slice(0, 20);
     console.log('LOG\n' + r.log.join('\n'));
     fs.writeFileSync(path.join(DIR, 'resultado.json'), JSON.stringify(r, null, 1));
+    guardarResultado('musica', disp, { perfil, metricas: m, pasos: r.pasos, log: r.log });
     await b.close();
 })().catch(e => { console.error('FALLO', e); process.exit(1); });

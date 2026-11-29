@@ -32,6 +32,14 @@ Los informes viven en el repositorio de la web (`eslifos/jellyfin-web`, rama `fe
 
 ## 3. Hacerla
 
+0. **Lee la matriz de dispositivos** (`ux-review/matriz-dispositivos.md` en `jellyfin-web`, o descárgala con `curl -fsSL $B/matriz-dispositivos.md`): la fila de la mejora en la sección 6 dice qué comprobar y en qué aparatos. Para la app de TV importan sobre todo:
+   - **TVG:** la BRAVIA con Google TV, el aparato de referencia;
+   - **CCG:** un Chromecast con Google TV de 2 GB, gama baja;
+   - **FTV:** Fire TV, **sin servicios de Google**; lo que dependa de Google debe ocultarse o tener alternativa, nunca fallar;
+   - **ATV:** Android TV antiguo;
+   - **APP:** la app en un celular Android.
+
+   Lo que agregues no debe romper el uso en el celular.
 1. **Lee el prompt completo** del informe y trátalo como la instrucción principal. Si el código cambió desde que se escribió, adáptate al código actual y anota la diferencia.
 2. **Sigue el estilo del proyecto:** Kotlin, inyección con Koin, Compose donde ya se use y las reglas de `detekt.yaml` y `android-lint.xml`.
 3. **TV y celular:**
@@ -44,27 +52,41 @@ Los informes viven en el repositorio de la web (`eslifos/jellyfin-web`, rama `fe
 
 ## 4. Comprobarla
 
-```bash
-./gradlew :app:assembleDebug
-./gradlew :app:testDebugUnitTest
-./gradlew detekt
-./gradlew :app:lintDebug
-```
+No la des por hecha si algo falla. Si un fallo no tiene que ver con tu cambio, dilo con la salida.
 
-- No la des por hecha si algo falla. Si un fallo no tiene que ver con tu cambio, dilo con la salida.
-- Si no hay Android SDK o JDK disponibles, dilo y no la marques como hecha.
-- **Prueba en la tele:**
-  - si hay un emulador de Android TV o un televisor conectado por `adb` (`adb devices`), instala con `./gradlew :app:installDebug` y prueba el flujo solo con el D-pad (`adb shell input keyevent DPAD_DOWN`, `DPAD_CENTER`, `BACK`), con capturas (`adb exec-out screencap -p > captura.png`);
-  - si no hay ninguno, deja escritos los pasos de la prueba manual para el usuario.
+1. **Compilación y pruebas:**
+   ```bash
+   ./gradlew :app:assembleDebug
+   ./gradlew :app:testDebugUnitTest
+   ./gradlew detekt
+   ./gradlew :app:lintDebug
+   ```
+   Si no hay Android SDK o JDK disponibles, dilo y no la marques como hecha.
+2. **Verificación de la web en modo TV:** si la mejora cambia algo que la web muestra (puente nativo, voz, teclado, arranque), corre desde `jellyfin-web`:
+   ```bash
+   node ux-review/scripts/verificar.cjs --area tv,legibilidad --disp tv,tv-barata
+   ```
+3. **En la tele real (obligatorio para lo nativo):** con un aparato conectado por `adb` (`adb devices`):
+   - instala con `./gradlew :app:installDebug`;
+   - recorre la lista de la sección 7.5 (BRAVIA) o 7.6 (tele económica) de la matriz que corresponda a la mejora, con `adb shell input keyevent DPAD_UP|DPAD_DOWN|DPAD_LEFT|DPAD_RIGHT|DPAD_CENTER|BACK|MEDIA_PLAY_PAUSE` y capturas (`adb exec-out screencap -p > paso.png`);
+   - mide la memoria tras el uso (`adb shell dumpsys meminfo org.jellyfin.cosmic`) y el arranque (`adb shell am start -W org.jellyfin.cosmic/org.jellyfin.mobile.MainActivity`).
+4. **Aparatos que faltan:** Fire TV, Android TV antiguo y la app en un celular. Si la mejora los afecta y no están conectados, deja los pasos exactos para el usuario y anótalos en `jellyfin-web/ux-review/verificaciones-manuales.md`.
 
 ## 5. Cerrar
 
 1. **Commit** en la rama actual, con un mensaje en español que diga qué cambia y que mencione la mejora (por ejemplo "TV: el celular como control y teclado (informe TV, P18)").
-2. **Avance:** marca la mejora en `.claude/progreso-tv.md` como "Hecho" con el hash del commit (o "Parcial" con lo que falta), en el mismo commit o en uno inmediato.
+2. **Avance:** marca la mejora en `.claude/progreso-tv.md` con los estados de la sección 8 de la matriz, en el mismo commit o en uno inmediato:
+   - **"Hecho en simulación":** compila y pasa las pruebas, pero falta la tele real;
+   - **"Hecho":** probado en los aparatos obligatorios;
+   - **"Hecho (falta X)":** solo falta el aparato X;
+   - **"Parcial":** falta parte, con el motivo.
+
+   Agrega el hash del commit.
 3. **Push:** sube la rama solo si el usuario lo pidió en esta sesión.
 4. **Responde al usuario con:**
    - qué cambió en la tele;
-   - qué comprobaste y el resultado;
+   - qué comprobaste y en qué aparatos, y el resultado;
+   - las pruebas manuales que faltan, por aparato (BRAVIA, Chromecast, Fire TV, celular);
    - lo que necesita la web (para pegar en `/aplicar-mejoras` de `jellyfin-web`);
    - cómo instalar la nueva versión en la tele;
    - cuál es la siguiente mejora de la app de TV.

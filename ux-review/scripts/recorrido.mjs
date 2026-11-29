@@ -18,6 +18,7 @@ import { createRequire } from 'node:module';
 
 // Playwright puede estar instalado en el proyecto o de forma global (npm i -g playwright).
 const require = createRequire(import.meta.url);
+const comun = require('./auditoria/comun.cjs');
 let chromium;
 try {
     ({ chromium } = require('playwright'));
@@ -159,27 +160,32 @@ async function main() {
     let rutas = [...RUTAS_USUARIO.map((r) => ({ ruta: r, nombre: r })), ...detalles];
     if (sesion.esAdmin) rutas.push(...RUTAS_ADMIN.map((r) => ({ ruta: r, nombre: r.replace(/\//g, '_') })));
     if (soloRutas) rutas = rutas.filter((r) => soloRutas.some((s) => r.nombre.startsWith(s)));
-    const dispositivos = Object.entries(DISPOSITIVOS).filter(([k]) => !opt('solo') || opt('solo').includes(k));
+    const pedidos = opt('solo') || Object.keys(DISPOSITIVOS);
+    const desconocidos = pedidos.filter((k) => !comun.DISP[k]);
+    if (desconocidos.length) throw new Error(`Perfiles desconocidos: ${desconocidos.join(', ')}. Disponibles: ${Object.keys(comun.DISP).join(', ')}`);
+    const dispositivos = pedidos.map((k) => [k, comun.DISP[k]]);
 
     const credenciales = JSON.stringify({
         Servers: [{ Id: sesion.serverId, AccessToken: sesion.token, UserId: sesion.userId, ManualAddress: BASE, LocalAddress: BASE, LastConnectionMode: 2, DateLastAccessed: Date.now() }]
     });
 
-    const browser = await chromium.launch();
     const resultado = { url: BASE, fecha: new Date().toISOString(), usuario: USER, esAdmin: sesion.esAdmin, pantallas: [] };
+    void credenciales;
 
     for (const [disp, conf] of dispositivos) {
-        const { layout, ...ctxOpts } = conf;
-        const ctx = await browser.newContext({ ...ctxOpts, locale: 'es-MX', colorScheme: 'dark' });
-        await ctx.addInitScript(([cred, lay]) => {
-            try {
-                localStorage.setItem('jellyfin_credentials', cred);
-                if (lay) localStorage.setItem('layout', lay);
-            } catch { /* sin storage */ }
-        }, [credenciales, layout]);
+        // Mismos perfiles que las pruebas de auditoría (motor, tamaño, procesador y red)
+        const { b: browser, ctx, page: primera, perfil } = await comun.abrir(sesion, disp, { colorScheme: 'dark' });
+        await primera.close();
+        const perfilesUsados = resultado.perfiles ||= {};
+        perfilesUsados[disp] = perfil;
 
         for (const { ruta, nombre } of rutas) {
             const page = await ctx.newPage();
+            if (perfil.motorReal === 'chromium' && (perfil.cpu > 1 || perfil.red !== 'normal')) {
+                const cdp = await ctx.newCDPSession(page);
+                if (perfil.cpu > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: perfil.cpu });
+                if (perfil.red !== 'normal') { await cdp.send('Network.enable'); await cdp.send('Network.emulateNetworkConditions', { offline: false, ...comun.REDES[perfil.red] }); }
+            }
             const errores = [];
             const fallos = [];
             page.on('console', (m) => { if (m.type() === 'error') errores.push(m.text().slice(0, 300)); });
@@ -201,7 +207,7 @@ async function main() {
             // Primera pantalla (lo que ve el usuario al entrar) y página completa.
             await page.screenshot({ path: path.join(SALIDA, 'capturas', archivo.replace('.png', '__vista.png')) }).catch(() => {});
             await page.screenshot({ path: path.join(SALIDA, 'capturas', archivo), fullPage: true }).catch(() => {});
-            const hallazgos = cargo ? await page.evaluate(revisarPagina, !!conf.isMobile).catch((e) => [{ tipo: 'error-revision', detalle: e.message }]) : [];
+            const hallazgos = cargo ? await page.evaluate(revisarPagina, /celular|tableta/.test(perfil.grupo)).catch((e) => [{ tipo: 'error-revision', detalle: e.message }]) : [];
             if (ms > 6000) hallazgos.push({ tipo: 'pantalla-lenta', detalle: `Tardó ${(ms / 1000).toFixed(1)} s en quedar lista` });
             const enLogin = page.url().includes('login') || await page.locator('input[type=password]:visible').count().catch(() => 0) > 0;
             if (enLogin && !/login|password|userprofile/.test(ruta)) hallazgos.push({ tipo: 'sesion-perdida', detalle: 'Mandó al inicio de sesión' });
@@ -211,8 +217,29 @@ async function main() {
             await page.close();
         }
         await ctx.close();
+        await browser.close();
+        // Resumen para verificar.cjs
+        const mias = resultado.pantallas.filter((p) => p.dispositivo === disp);
+        const cuenta = (tipo) => mias.reduce((n, p) => n + p.hallazgos.filter((h) => h.tipo === tipo).length, 0);
+        comun.guardarResultado('recorrido', disp, {
+            perfil,
+            metricas: {
+                pantallas: mias.length,
+                erroresConsola: mias.reduce((n, p) => n + p.errores.filter((e) => !/TUNNEL|gstatic|cast_sender/i.test(e)).length, 0),
+                fallosRed: mias.reduce((n, p) => n + p.fallosRed.length, 0),
+                scrollHorizontal: cuenta('scroll-horizontal'),
+                imagenesRotas: cuenta('imagen-rota'),
+                imagenesSinAlt: cuenta('imagen-sin-alt'),
+                botonesSinNombre: cuenta('boton-sin-nombre'),
+                clavesSinTraducir: cuenta('clave-sin-traducir'),
+                textoRoto: cuenta('texto-roto'),
+                // Redes tiene su propio campo de contraseña: no cuenta como sesión perdida
+                sesionPerdida: mias.filter((p) => !/networking/.test(p.ruta)).reduce((n, p) => n + p.hallazgos.filter((h) => h.tipo === 'sesion-perdida').length, 0),
+                pantallasLentas: cuenta('pantalla-lenta')
+            },
+            detalle: mias.map((p) => ({ ruta: p.ruta, ms: p.ms, errores: p.errores, fallosRed: p.fallosRed, hallazgos: p.hallazgos.filter((h) => !/clic-sin-teclado|boton-pequeno/.test(h.tipo)) }))
+        });
     }
-    await browser.close();
 
     fs.writeFileSync(path.join(SALIDA, 'hallazgos.json'), JSON.stringify(resultado, null, 2));
     const total = resultado.pantallas.reduce((n, p) => n + p.hallazgos.length + p.errores.length, 0);

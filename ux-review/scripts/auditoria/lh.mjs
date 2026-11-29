@@ -1,7 +1,7 @@
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
-const { login, BASE, OUT } = require('./comun.cjs');
+const { login, BASE, OUT, guardarResultado } = require('./comun.cjs');
 import path from 'node:path';
 const lighthouse = (await import('lighthouse')).default // npm i --no-save lighthouse;
 import fs from 'node:fs';
@@ -23,6 +23,7 @@ for (const r of rutas) {
     const l = out.lhr;
     const a = l.audits;
     res[`${r}:${ff}`] = {
+      lcpMs: Math.round(a['largest-contentful-paint'].numericValue), tbtMs: Math.round(a['total-blocking-time'].numericValue), ttiMs: Math.round(a['interactive']?.numericValue || 0), cls: +a['cumulative-layout-shift'].numericValue.toFixed(3), pesoKB: Math.round(a['total-byte-weight'].numericValue / 1024), pruebaVelocidadKB: Math.round((a['network-requests']?.details?.items || []).filter(i => /BitrateTest/.test(i.url)).reduce((t, i) => t + (i.transferSize || 0), 0) / 1024),
       perf: Math.round(l.categories.performance.score * 100), a11y: Math.round(l.categories.accessibility.score * 100), bp: Math.round(l.categories['best-practices'].score * 100),
       FCP: a['first-contentful-paint'].displayValue, LCP: a['largest-contentful-paint'].displayValue, TBT: a['total-blocking-time'].displayValue, CLS: a['cumulative-layout-shift'].displayValue, SI: a['speed-index'].displayValue,
       peso: a['total-byte-weight'].displayValue, jsSinUsar: a['unused-javascript']?.displayValue, imgs: a['uses-responsive-images']?.displayValue, mainThread: a['mainthread-work-breakdown']?.displayValue, bootup: a['bootup-time']?.displayValue,
@@ -36,4 +37,8 @@ for (const r of rutas) {
   }
 }
 console.log(JSON.stringify(res, null, 1));
+for (const ff of ['mobile', 'desktop']) {
+  const paginas = Object.fromEntries(Object.entries(res).filter(([k]) => k.endsWith(':' + ff)).map(([k, v]) => [k.split(':')[0].split('?')[0], v]));
+  guardarResultado('rendimiento', ff === 'mobile' ? 'movil' : 'escritorio', { perfil: { disp: ff === 'mobile' ? 'movil' : 'escritorio', grupo: ff === 'mobile' ? 'celular' : 'computadora', motor: 'chromium', simulado: true, nota: 'Lighthouse simula un celular promedio con CPU 4x más lenta y red 4G' }, metricas: paginas });
+}
 await b.close();
