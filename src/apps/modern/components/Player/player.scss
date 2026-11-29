@@ -802,6 +802,84 @@ html.abp-open body {
     }
 }
 
+// "Up next" of the songs played here: each row has its handle (drag, or OK and the arrows) and ✕ to take it out
+.abp-queue.is-editable {
+    li {
+        display: flex;
+        align-items: center;
+        gap: 2px;
+        border-radius: 12px;
+        transition: background 0.15s;
+        // A finger going up or down scrolls the list; to the side it swipes the row out
+        touch-action: pan-y;
+
+        &.is-dragging {
+            position: relative;
+            z-index: 1;
+            background: rgba(40, 24, 60, 0.95);
+            box-shadow: 0 10px 26px rgba(0, 0, 0, 0.5);
+        }
+
+        &.is-moving {
+            background: rgba(255, 179, 71, 0.16);
+            outline: 2px solid var(--abp-amber);
+            outline-offset: -2px;
+        }
+    }
+
+    .abp-q-pick {
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+
+    .abp-q-handle,
+    .abp-q-remove {
+        width: 40px;
+        height: 40px;
+        flex: 0 0 auto;
+        justify-content: center;
+        padding: 0;
+        color: var(--abp-soft);
+    }
+
+    .abp-q-handle {
+        cursor: grab;
+        touch-action: none;
+
+        svg {
+            width: 20px;
+            height: 20px;
+            fill: none;
+            stroke: currentcolor;
+            stroke-width: 2.2;
+            stroke-linecap: round;
+        }
+
+        &[aria-pressed="true"] {
+            color: var(--abp-amber);
+        }
+    }
+
+    // ✕ shows on the row under the mouse or with the focus; on a phone the row is swiped out instead
+    .abp-q-remove {
+        font-size: 0.9rem;
+        opacity: 0;
+    }
+
+    li:hover .abp-q-remove,
+    li:focus-within .abp-q-remove {
+        opacity: 1;
+    }
+}
+
+.abp-q-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    padding: 10px 6px 4px;
+}
+
 .abp-ch-n {
     width: 26px;
     flex: 0 0 auto;

@@ -32,9 +32,11 @@ import { useBottomSpace } from '../FloatingNav/bottomSpace';
 import { djStore, stopTransition } from './audioEngine';
 import { OPEN_PLAYER_EVENT } from './events';
 import { StudioChips, StudioPanel, type StudioTab, VideoSlot, useMusicEngine, useSongInfo } from './MusicStudio';
-import { type SongColors, SongVisualizer, SongWave, centerInside, decodeWave, standInWave, useCoverColors } from './MusicVisual';
+import { type SongColors, SongVisualizer, SongWave, decodeWave, standInWave, useCoverColors } from './MusicVisual';
 import PlayerShortcutsHelp from './PlayerShortcutsHelp';
+import QueuePanel, { type QueueEdit } from './QueuePanel';
 import { songVideoMode } from './songVideoMode';
+import { TICKS_PER_MS, clock } from './time';
 import { type Speech, type VoiceMeter, openVoiceMeter, simulateSpeech } from './voiceMeter';
 
 import './player.scss';
@@ -62,6 +64,9 @@ interface Playback {
     getPlaylist: (player: Engine) => Promise<BaseItemDto[]>;
     getCurrentPlaylistIndex: (player: Engine) => number;
     setCurrentPlaylistItem: (id: string, player: Engine) => void;
+    movePlaylistItem: (playlistItemId: string, newIndex: number, player: Engine) => void;
+    removeFromPlaylist: (playlistItemIds: string[], player: Engine) => void;
+    clearQueue: (clearCurrentItem: boolean, player: Engine) => void;
     setPlaybackRate: (rate: number, player: Engine) => void;
     getPlaybackRate: (player: Engine) => number;
     getPlayerInfo: () => { id?: string, name?: string, deviceName?: string } | null;
@@ -95,7 +100,6 @@ const attempt = <T,>(read: () => T, fallback: T): T => {
     }
 };
 
-const TICKS_PER_MS = 10000;
 const SKIP_MS = 30000;
 const SPEEDS = [ 0.75, 1, 1.25, 1.5, 1.75, 2 ];
 /** Sleep timer steps, in minutes; -1 is "at the end of this part". */
@@ -107,16 +111,6 @@ const sleepText = (sleep: number, sleepAt: number | null) => {
     if (sleep === -1) return globalize.translate('ApSleepEnd');
     if (sleep > 0 && sleepAt) return `${Math.max(1, Math.ceil((sleepAt - Date.now()) / 60000))} min`;
     return globalize.translate('ApSleep');
-};
-
-const clock = (ms: number) => {
-    const total = Math.max(0, Math.floor(ms / 1000));
-    const h = Math.floor(total / 3600);
-    const m = Math.floor((total % 3600) / 60);
-    const s = total % 60;
-    const mm = h ? String(m).padStart(2, '0') : String(m);
-    const hours = h ? String(h) + ':' : '';
-    return hours + mm + ':' + String(s).padStart(2, '0');
 };
 
 const hoursLeft = (ms: number) => {
@@ -811,30 +805,6 @@ const Controls: FC<ControlsProps> = ({ isBook, isSong, skips, playing, canPrev, 
     </div>
 );
 
-/** The queue, or the parts of an audiobook: tap one to jump to it. It keeps what plays in sight. */
-const QueuePanel: FC<{ title: string, playlist: BaseItemDto[], index: number, playing: boolean, onPick: (e: React.MouseEvent<HTMLButtonElement>) => void }> = ({ title, playlist, index, playing, onPick }) => {
-    const list = useRef<HTMLOListElement>(null);
-    useEffect(() => {
-        centerInside(list.current, list.current?.querySelector('.is-current'));
-    }, [ index, playlist.length ]);
-    return (
-        <aside className='abp-chapters abp-queue'>
-            <h3>{title}</h3>
-            <ol ref={list}>
-                {playlist.map((p, i) => (
-                    <li key={p.PlaylistItemId ?? p.Id}>
-                        <button type='button' data-id={p.PlaylistItemId ?? ''} className={i === index ? 'is-current' : undefined} onClick={onPick}>
-                            <span className='abp-ch-n'>{i === index && playing ? <span className='abp-eq'><i /><i /><i /></span> : i + 1}</span>
-                            <span className='abp-ch-name'>{p.Name}</span>
-                            {p.RunTimeTicks ? <span className='abp-ch-time'>{clock(p.RunTimeTicks / TICKS_PER_MS)}</span> : null}
-                        </button>
-                    </li>
-                ))}
-            </ol>
-        </aside>
-    );
-};
-
 interface SeekProps {
     positionMs: number;
     durationMs: number;
@@ -1135,10 +1105,10 @@ const LikeButton: FC<{ item: BaseItemDto }> = ({ item }) => {
     );
 };
 
-/** The dialog of the app to add an item to a playlist (closing it without choosing is fine). */
-const addToPlaylist = async (itemId: string, serverId: string) => {
+/** The dialog of the app to add items to a playlist, or make a new one with them (closing it without choosing is fine). */
+const addToPlaylist = async (itemIds: string[], serverId: string) => {
     const { default: PlaylistEditor } = await import('components/playlisteditor/playlisteditor');
-    await new PlaylistEditor().show({ items: [ itemId ], serverId }).catch(() => undefined);
+    await new PlaylistEditor().show({ items: itemIds, serverId }).catch(() => undefined);
 };
 
 /** "⋯": add what plays to a playlist, and close the player (it ends the playback; there is no stop button). */
@@ -1155,7 +1125,7 @@ const MoreButton: FC<{ item: BaseItemDto, onStop: () => void }> = ({ item, onSto
                 onStop();
                 return;
             }
-            if (id === 'playlist' && item.Id) void addToPlaylist(item.Id, item.ServerId ?? '');
+            if (id === 'playlist' && item.Id) void addToPlaylist([ item.Id ], item.ServerId ?? '');
         }).catch(() => undefined);
     }, [ item, onStop ]);
     const label = globalize.translate('ApMore');
@@ -1243,6 +1213,8 @@ interface FullProps extends Actions, RemoteActions {
     onSpeed: () => void;
     onSleep: () => void;
     onPick: (e: React.MouseEvent<HTMLButtonElement>) => void;
+    /** The songs played here: the list can be changed. */
+    queueEdit: QueueEdit | null;
     api: Api;
     engine: Engine | null;
     onSeekTo: (ms: number) => void;
@@ -1259,7 +1231,7 @@ interface FullProps extends Actions, RemoteActions {
 }
 
 /** The full player: cover, waves, position, controls, speed and sleep timer, queue; and the remote control of another device. */
-const FullPlayer: FC<FullProps> = ({ view, state, queue, sleepLabel, sleepOn, onClose, onToggleQueue, onSeek, onSpeed, onSleep, onPick, onVolume, onMute, onAudio, onSubtitle, onDisconnect, api, engine, onSeekTo, hasVideo, videoChecked, videoMode, videoHost, onWatch, onSongOnly, onFullscreen, onVideoMode, ...actions }) => {
+const FullPlayer: FC<FullProps> = ({ view, state, queue, sleepLabel, sleepOn, onClose, onToggleQueue, onSeek, onSpeed, onSleep, onPick, queueEdit, onVolume, onMute, onAudio, onSubtitle, onDisconnect, api, engine, onSeekTo, hasVideo, videoChecked, videoMode, videoHost, onWatch, onSongOnly, onFullscreen, onVideoMode, ...actions }) => {
     const { item, isBook, isVideo, title, subtitle, partLine, cover, background, playing, percent, canPrev, canNext, queueTitle, bookLine } = view;
     useListWithDj(queue, onToggleQueue);
     const icon = iconOf(view);
@@ -1289,7 +1261,7 @@ const FullPlayer: FC<FullProps> = ({ view, state, queue, sleepLabel, sleepOn, on
     const extras = useSteadyHeight(`${item.Id}-${hasVideo}`);
     useMoreShadow(extras);
     // Another device may not tell its queue: at least what plays is in the list
-    const queuePanel = <QueuePanel title={queueTitle} playlist={state.playlist.length ? state.playlist : [ item ]} index={state.index} playing={playing} onPick={onPick} />;
+    const queuePanel = <QueuePanel title={queueTitle} playlist={state.playlist.length ? state.playlist : [ item ]} index={state.index} playing={playing} onPick={onPick} edit={state.playlist.length ? queueEdit : null} />;
     return (
         <div className='abp' role='dialog' aria-modal='true' aria-label={title} data-tv-modal style={songStyle(isSong, colors)}>
             {/* Background: the cover blurred, larger than the window so its soft edges never show */}
@@ -1354,6 +1326,27 @@ const FullPlayer: FC<FullProps> = ({ view, state, queue, sleepLabel, sleepOn, on
             </div>
         </div>
     );
+};
+
+/**
+ * "Up next": the songs played here can be moved, taken out, cleared and kept as a playlist. Not on another device
+ * (it may not let its list be changed), nor for an audiobook (its parts) or a video.
+ */
+const useQueueEdit = (act: (fn: (player: Engine) => void) => void, { item, remote, playlist }: State) => {
+    const canEdit = !!item && kindOf(item) === 'audio' && !remote;
+    const serverId = item?.ServerId ?? '';
+    return useMemo<QueueEdit | null>(() => {
+        if (!canEdit) return null;
+        return {
+            onMove: (id, to) => act(p => pm.movePlaylistItem(id, to, p)),
+            onRemove: id => act(p => pm.removeFromPlaylist([ id ], p)),
+            onClear: () => act(p => pm.clearQueue(false, p)),
+            onSave: () => {
+                const ids = playlist.map(p => p.Id).filter((id): id is string => !!id);
+                if (ids.length) void addToPlaylist(ids, serverId);
+            }
+        };
+    }, [ canEdit, act, playlist, serverId ]);
 };
 
 /** Sleep timer: pauses when the time is up, or at the end of the part. */
@@ -1770,6 +1763,7 @@ const Player: FC = () => {
         const id = e.currentTarget.dataset.id;
         if (id) act(p => pm.setCurrentPlaylistItem(id, p));
     }, [ act ]);
+    const queueEdit = useQueueEdit(act, state);
     const remoteActions: RemoteActions = {
         // While the bar is dragged the device gets the volume a few times a second, always the last one
         onVolume: useCallback((value: number) => {
@@ -1855,6 +1849,7 @@ const Player: FC = () => {
                 onSpeed={onSpeed}
                 onSleep={timer.next}
                 onPick={onPick}
+                queueEdit={queueEdit}
                 api={api}
                 engine={playerRef.current}
                 onSeekTo={onSeekTo}
