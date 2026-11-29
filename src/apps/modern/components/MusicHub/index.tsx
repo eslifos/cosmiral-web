@@ -19,9 +19,11 @@ import { Cover, imageOf, type Mood, MoodTile, Section } from './hubParts';
 import { type Mix, type MixKind, MixCard, mixName, playMix, useMixes, useMixSongs } from './Mixes';
 import { type RadioSeed, startRadio } from './radio';
 import { ArtistRadio, TimeTravelChips, useRadioArtists } from './RadioHub';
+import { NewSmartList, type SmartList, SmartListCard, SmartListEditor, useSmartLists } from './SmartLists';
 
 import './musicHub.scss';
 import './mixes.scss';
+import './smartLists.scss';
 
 interface Items {
     Items?: BaseItemDto[];
@@ -171,6 +173,11 @@ const MusicHub: FC<{ parentId: string, name: string }> = ({ parentId, name }) =>
     const { data: liked } = useLikedCount();
     const { data: mixes } = useMixes(api, user?.Id);
     const { data: artists } = useRadioArtists(api, user?.Id, parentId);
+    const { data: smartLists } = useSmartLists(api, user?.Id);
+    // The smart list being edited: null closed, 'new' a new one
+    const [ editing, setEditing ] = useState<SmartList | 'new' | null>(null);
+    const onNewSmart = useCallback(() => setEditing('new'), []);
+    const onCloseSmart = useCallback(() => setEditing(null), []);
     // The playlists of songs of the user, the ones changed last first (they are not inside the library)
     const { data: playlists } = useQuery({
         queryKey: [ 'MusicHub', user?.Id, 'playlists' ],
@@ -271,14 +278,15 @@ const MusicHub: FC<{ parentId: string, name: string }> = ({ parentId, name }) =>
                 <TimeTravelChips busy={busy} onStart={onStart} />
             </Section>
 
-            {(!!playlists?.length || !!liked) && (
-                <Section title={globalize.translate('MhYourPlaylists')}>
-                    <div className='mh-row'>
-                        <LikedSongs compact />
-                        {playlists?.map(i => <AlbumCard key={i.Id} api={api} item={i} serverId={serverId} />)}
-                    </div>
-                </Section>
-            )}
+            <Section title={globalize.translate('MhYourPlaylists')}>
+                <div className='mh-row'>
+                    {!!liked && <LikedSongs compact />}
+                    {smartLists?.map(i => <SmartListCard key={i.List.Id} api={api} info={i} serverId={serverId} onEdit={setEditing} />)}
+                    {playlists?.map(i => <AlbumCard key={i.Id} api={api} item={i} serverId={serverId} />)}
+                    <NewSmartList onNew={onNewSmart} />
+                </div>
+            </Section>
+            {editing && <SmartListEditor api={api} userId={user.Id} list={editing === 'new' ? undefined : editing} onClose={onCloseSmart} />}
 
             {!!mainGenres?.length && (
                 <Section title={globalize.translate('MhTopGenres')}>

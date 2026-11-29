@@ -1,0 +1,57 @@
+// Smart lists on the start of music: ✨ on the collage, an edit button under it, and the card that creates one.
+.sl-card {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+}
+
+.sl-spark {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    font-size: 1rem;
+    background: rgba(0, 0, 0, 0.6);
+}
+
+.sl-edit {
+    align-self: flex-start;
+    min-height: 36px;
+    padding: 4px 14px;
+    font-size: 0.85rem;
+}
+
+.sl-new {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    align-items: center;
+    justify-content: center;
+    aspect-ratio: 1;
+    padding: 12px;
+    border: 2px dashed rgba(255, 255, 255, 0.3);
+    border-radius: 10px;
+    color: #fff;
+    font: inherit;
+    text-align: center;
+    cursor: pointer;
+    background: rgba(255, 255, 255, 0.04);
+
+    span {
+        font-size: 2rem;
+    }
+
+    &:hover {
+        background: rgba(255, 255, 255, 0.1);
+    }
+
+    &:focus-visible {
+        outline: 3px solid #fff;
+        outline-offset: 3px;
+    }
+}
