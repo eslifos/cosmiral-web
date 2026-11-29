@@ -173,7 +173,7 @@ const QueueRow: FC<RowProps> = ({ item, place, current, playing, editable, movin
                     >
                         <HandleIcon />
                     </button>
-                    {!current && (
+                    {current ? <span className='abp-q-space' aria-hidden='true' /> : (
                         <button type='button' data-id={id} className='abp-q-remove' onClick={onRemove} aria-label={globalize.translate('ApQueueRemove', name)} title={globalize.translate('ApQueueRemove', name)}>✕</button>
                     )}
                 </>
