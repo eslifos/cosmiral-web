@@ -107,6 +107,25 @@ const withValue = (items: { value: string; label: string }[], value: string) => 
     items.some(i => i.value === value) ? items : [ ...items, { value, label: value } ]
 );
 
+/** What the player does on one kind of segment (intro, credits…). */
+const SegmentSelect: FC<{
+    type: MediaSegmentType;
+    segments: Record<string, string>;
+    setSegments: React.Dispatch<React.SetStateAction<Record<string, string>>>;
+}> = ({ type, segments, setSegments }) => {
+    const id = getSegmentId(type);
+    const onChange = useCallback((v: string) => setSegments(prev => ({ ...prev, [id]: v })), [ id, setSegments ]);
+    return (
+        <Sel label={globalize.translate('LabelMediaSegmentsType', globalize.translate(`MediaSegmentType.${type}`))}
+            value={segments[id] ?? MediaSegmentAction.None}
+            onChange={onChange}>
+            {Object.values(MediaSegmentAction).map(a => (
+                <MenuItem key={a} value={a}>{globalize.translate(`MediaSegmentAction.${a}`)}</MenuItem>
+            ))}
+        </Sel>
+    );
+};
+
 const PlaybackPreferencesPage: FC = () => {
     const { user: currentUser, __legacyApiClient__: apiClient } = useApi();
     const [ searchParams ] = useSearchParams();
@@ -121,6 +140,7 @@ const PlaybackPreferencesPage: FC = () => {
     const [ loaded, setLoaded ] = useState(false);
     const [ saving, setSaving ] = useState(false);
     const [ saved, setSaved ] = useState(false);
+    const closeSaved = useCallback(() => setSaved(false), []);
     const [ expanded, setExpanded ] = useState<Record<string, boolean>>({
         audio: true, videoQuality: true, musicQuality: true, behavior: true, skip: true, segments: true, videoAdvanced: true, audioAdvanced: true
     });
@@ -240,7 +260,9 @@ const PlaybackPreferencesPage: FC = () => {
         };
 
         load().catch(err => console.error('[PlaybackPreferences] failed to load settings', err));
-        return () => { cancelled = true; };
+        return () => {
+            cancelled = true;
+        };
     }, [ apiClient, userId, settings ]);
 
     const handleSave = useCallback(async () => {
@@ -273,11 +295,13 @@ const PlaybackPreferencesPage: FC = () => {
             settings.limitSegmentLength(limitSegmentLength);
             settings.enableCinemaMode(cinemaMode);
             settings.selectAudioNormalization(audioNormalization);
-        setTransitions({ mode: transitionMode as TransitionMode, seconds: Number(transitionSeconds) });
+            setTransitions({ mode: transitionMode as TransitionMode, seconds: Number(transitionSeconds) });
             settings.enableNextVideoInfoOverlay(nextVideoOverlay);
             settings.skipForwardLength(skipForward);
             settings.skipBackLength(skipBack);
-            Object.entries(segments).forEach(([ id, value ]) => { settings.set(id, value, false); });
+            Object.entries(segments).forEach(([ id, value ]) => {
+                settings.set(id, value, false);
+            });
 
             u.Configuration.AudioLanguagePreference = audioLanguage;
             u.Configuration.PlayDefaultAudioTrack = playDefaultAudio;
@@ -421,18 +445,9 @@ const PlaybackPreferencesPage: FC = () => {
                         </Card>
 
                         <Card id='segments' title={globalize.translate('HeaderMediaSegmentActions')} icon={<SkipNextIcon />} accentColor={C.segments} open={expanded.segments} onToggle={toggle}>
-                            {SEGMENT_TYPES.map(type => {
-                                const id = getSegmentId(type);
-                                return (
-                                    <Sel key={id} label={globalize.translate('LabelMediaSegmentsType', globalize.translate(`MediaSegmentType.${type}`))}
-                                        value={segments[id] ?? MediaSegmentAction.None}
-                                        onChange={v => setSegments(prev => ({ ...prev, [id]: v }))}>
-                                        {Object.values(MediaSegmentAction).map(a => (
-                                            <MenuItem key={a} value={a}>{globalize.translate(`MediaSegmentAction.${a}`)}</MenuItem>
-                                        ))}
-                                    </Sel>
-                                );
-                            })}
+                            {SEGMENT_TYPES.map(type => (
+                                <SegmentSelect key={type} type={type} segments={segments} setSegments={setSegments} />
+                            ))}
                         </Card>
 
                         <Card id='videoAdvanced' title={globalize.translate('HeaderVideoAdvanced')} icon={<MovieFilterIcon />} accentColor={C.videoAdvanced} open={expanded.videoAdvanced} onToggle={toggle}>
@@ -498,7 +513,7 @@ const PlaybackPreferencesPage: FC = () => {
                 <SaveButton saving={saving} onClick={handleSave} />
             </Box>
 
-            <SavedSnackbar open={saved} onClose={() => setSaved(false)} />
+            <SavedSnackbar open={saved} onClose={closeSaved} />
         </Page>
     );
 };

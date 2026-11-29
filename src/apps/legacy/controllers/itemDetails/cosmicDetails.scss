@@ -336,7 +336,7 @@ $glass: rgba(8, 10, 22, 0.62);
 
         &:hover {
             color: #fff;
-            background: linear-gradient(135deg, #14b4ec 0%, #0088cc 100%);
+            background: linear-gradient(135deg, #14b4ec 0%, #08c 100%);
             box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5), 0 0 32px rgba(0, 164, 220, 0.75);
         }
     }
@@ -498,6 +498,34 @@ $glass: rgba(8, 10, 22, 0.62);
         transform: scale(1.05);
         box-shadow: 0 14px 32px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(0, 164, 220, 0.55), 0 0 20px rgba(0, 164, 220, 0.3);
     }
+
+    // Main genre chip in the banner
+    .cosmicChip-genre {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35em;
+        color: #fff;
+        background: linear-gradient(135deg, rgba(170, 92, 195, 0.55), rgba(0, 164, 220, 0.45));
+        border-color: rgba(200, 160, 255, 0.5);
+
+        .cosmicChip-icon {
+            flex: none;
+            width: 1.2em;
+            height: 1.2em;
+        }
+    }
+
+    // Rows (cast, more like this...) stay inside their card
+    .detailVerticalSection:not(.hide) .emby-scroller {
+        margin-left: 0 !important;
+        margin-right: 0 !important;
+        padding-left: 0 !important;
+        padding-right: 0 !important;
+    }
+
+    .detailVerticalSection:not(.hide) > .sectionTitle {
+        padding-right: 0;
+    }
 }
 
 // Quality picker: Automatic / 4K / 1080P ...
@@ -575,36 +603,6 @@ $glass: rgba(8, 10, 22, 0.62);
     .material-icons {
         font-size: 1.25em;
         color: #00a4dc;
-    }
-}
-
-#itemDetailPage {
-    // Main genre chip in the banner
-    .cosmicChip-genre {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.35em;
-        color: #fff;
-        background: linear-gradient(135deg, rgba(170, 92, 195, 0.55), rgba(0, 164, 220, 0.45));
-        border-color: rgba(200, 160, 255, 0.5);
-
-        .cosmicChip-icon {
-            flex: none;
-            width: 1.2em;
-            height: 1.2em;
-        }
-    }
-
-    // Rows (cast, more like this...) stay inside their card
-    .detailVerticalSection:not(.hide) .emby-scroller {
-        margin-left: 0 !important;
-        margin-right: 0 !important;
-        padding-left: 0 !important;
-        padding-right: 0 !important;
-    }
-
-    .detailVerticalSection:not(.hide) > .sectionTitle {
-        padding-right: 0;
     }
 }
 
@@ -831,19 +829,6 @@ $glass: rgba(8, 10, 22, 0.62);
         }
     }
 
-    // The border of the focus on the picture itself (the card does not grow: nothing beside it moves or is covered)
-    .cosmicTvEpisode:focus {
-        outline: none;
-
-        .cosmicTvEpisode-image {
-            box-shadow: 0 0 0 4px #fff, 0 0 0 6px rgba(0, 164, 220, 0.9), 0 0 28px rgba(0, 164, 220, 0.65);
-        }
-
-        .cosmicTvEpisode-title {
-            color: #fff;
-        }
-    }
-
     .cosmicTvEpisode-progress {
         position: absolute;
         right: 0;
@@ -888,6 +873,19 @@ $glass: rgba(8, 10, 22, 0.62);
         font-weight: 700;
         text-overflow: ellipsis;
         white-space: nowrap;
+    }
+
+    // The border of the focus on the picture itself (the card does not grow: nothing beside it moves or is covered)
+    .cosmicTvEpisode:focus {
+        outline: none;
+
+        .cosmicTvEpisode-image {
+            box-shadow: 0 0 0 4px #fff, 0 0 0 6px rgba(0, 164, 220, 0.9), 0 0 28px rgba(0, 164, 220, 0.65);
+        }
+
+        .cosmicTvEpisode-title {
+            color: #fff;
+        }
     }
 
     // Hidden until the synopses button shows them
