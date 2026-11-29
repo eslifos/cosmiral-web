@@ -54,9 +54,9 @@ const AlbumsFilterChips: FC<AlbumsFilterChipsProps> = ({ libraryViewSettings, se
                 // On a phone they scroll sideways instead of taking several lines
                 overflowX: 'auto',
                 scrollbarWidth: 'none',
-                // Room for the focus ring (the scrolling box clips what goes out of it), aligned with the toolbar
+                // Room for the focus ring (the scrolling box clips what goes out of it); no negative margin, which
+                // on TV hides the first chip under the side menu
                 p: 0.75,
-                mx: -0.75,
                 // A focused card grows: it does not cover the chips
                 mb: { xs: 0.5, md: 1.5 }
             }}
