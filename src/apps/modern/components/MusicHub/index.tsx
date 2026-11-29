@@ -14,6 +14,7 @@ import globalize from 'lib/globalize';
 
 import { GenreTile } from '../HomeFeed/FeedWidgets';
 import { get, href } from '../QuickHome/parts';
+import LikedSongs, { useLikedCount } from './LikedSongs';
 
 import './musicHub.scss';
 import { prefersReducedMotion } from 'utils/reducedMotion';
@@ -242,6 +243,14 @@ const MusicHub: FC<{ parentId: string, name: string }> = ({ parentId, name }) =>
     const { data: recent } = useMusicItems(parentId, 'recent', `${album}&sortBy=DateCreated&sortOrder=Descending&limit=20`);
     const { data: discover } = useMusicItems(parentId, 'discover', `${album}&sortBy=Random&limit=20`);
     const { data: favorites } = useMusicItems(parentId, 'favorites', `${album}&filters=IsFavorite&sortBy=SortName&limit=20`);
+    const { data: liked } = useLikedCount();
+    // The playlists of songs of the user, the ones changed last first (they are not inside the library)
+    const { data: playlists } = useQuery({
+        queryKey: [ 'MusicHub', user?.Id, 'playlists' ],
+        queryFn: async ({ signal }) => (await get<Items>(api!, `/Items?userId=${user?.Id}&recursive=true&includeItemTypes=Playlist&mediaTypes=Audio&sortBy=DateLastContentAdded,SortName&sortOrder=Descending&limit=20`, signal)).Items ?? [],
+        enabled: !!api && !!user?.Id,
+        staleTime: 5 * 60 * 1000
+    });
     const { data: artists } = useQuery({
         queryKey: [ 'MusicHub', user?.Id, parentId, 'artists' ],
         queryFn: async ({ signal }) => (await get<Items>(api!, `/Artists/AlbumArtists?userId=${user?.Id}&parentId=${parentId}&sortBy=Random&limit=18&enableImages=true`, signal)).Items ?? [],
@@ -312,6 +321,15 @@ const MusicHub: FC<{ parentId: string, name: string }> = ({ parentId, name }) =>
             {!!moods?.length && (
                 <Section title={globalize.translate('MhMoods')}>
                     <div className='mh-moods'>{moods.map((m, i) => <MoodTile key={m.Key} mood={m} index={i} busy={busy} onPlay={onMood} />)}</div>
+                </Section>
+            )}
+
+            {(!!playlists?.length || !!liked) && (
+                <Section title={globalize.translate('MhYourPlaylists')}>
+                    <div className='mh-row'>
+                        <LikedSongs compact />
+                        {playlists?.map(i => <AlbumCard key={i.Id} api={api} item={i} serverId={serverId} />)}
+                    </div>
                 </Section>
             )}
 

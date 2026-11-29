@@ -1,5 +1,6 @@
 import { BaseItemKind } from '@jellyfin/sdk/lib/generated-client/models/base-item-kind';
 import { CollectionType } from '@jellyfin/sdk/lib/generated-client/models/collection-type';
+import { MediaType } from '@jellyfin/sdk/lib/generated-client/models/media-type';
 
 import { LibraryTab } from 'types/libraryTab';
 import type { LibraryTabContent } from 'types/libraryTabContent';
@@ -30,7 +31,10 @@ const playlistsTabContent: LibraryTabContent = {
     isBtnGridListEnabled: false,
     isBtnNewPlaylistEnabled: true,
     isAlphabetPickerEnabled: false,
-    itemType: [BaseItemKind.Playlist]
+    itemType: [BaseItemKind.Playlist],
+    // The playlists of songs of the user (not everything in the library)
+    mediaTypes: [MediaType.Audio],
+    noItemsMessage: 'MessageNoPlaylistsAvailable'
 };
 
 const songsTabContent: LibraryTabContent = {

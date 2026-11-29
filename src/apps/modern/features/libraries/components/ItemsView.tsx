@@ -1,10 +1,12 @@
 import { ImageType } from '@jellyfin/sdk/lib/generated-client/models/image-type';
 import { ItemSortBy } from '@jellyfin/sdk/lib/generated-client/models/item-sort-by';
+import { MediaType } from '@jellyfin/sdk/lib/generated-client/models/media-type';
 import Box from '@mui/material/Box';
 import classNames from 'classnames';
 import CircularProgress from '@mui/material/CircularProgress';
 import React, { type FC, SetStateAction, useCallback, useEffect, useMemo, useRef } from 'react';
 
+import LikedSongs from 'apps/modern/components/MusicHub/LikedSongs';
 import { useLibrary } from 'apps/modern/features/libraries/hooks/useLibrary';
 import { getDefaultLibraryViewSettings } from 'apps/modern/features/libraries/utils/settings';
 import Cards from 'components/cardbuilder/Card/Cards';
@@ -249,6 +251,11 @@ const ItemsView: FC = () => {
                     value={libraryViewSettings.Alphabet}
                     onChange={handleAlphabetChange}
                 />
+            )}
+
+            {/* Playlists of music: the automatic one of the liked songs first */}
+            {viewType === LibraryTab.Playlists && content?.mediaTypes?.includes(MediaType.Audio) && (
+                <Box className='padded-left padded-right'><LikedSongs /></Box>
             )}
 
             {itemsBody}

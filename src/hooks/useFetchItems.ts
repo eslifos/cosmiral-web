@@ -5,6 +5,7 @@ import type { BaseItemKind } from '@jellyfin/sdk/lib/generated-client/models/bas
 import { ImageType } from '@jellyfin/sdk/lib/generated-client/models/image-type';
 import { ItemFields } from '@jellyfin/sdk/lib/generated-client/models/item-fields';
 import { ItemFilter } from '@jellyfin/sdk/lib/generated-client/models/item-filter';
+import type { MediaType } from '@jellyfin/sdk/lib/generated-client/models/media-type';
 import { PersonKind } from '@jellyfin/sdk/lib/generated-client/models/person-kind';
 import { ItemSortBy } from '@jellyfin/sdk/lib/generated-client/models/item-sort-by';
 import { SortOrder } from '@jellyfin/sdk/lib/generated-client/models/sort-order';
@@ -187,13 +188,45 @@ export const useGetQueryFilters = (
     });
 };
 
+/** The items of a library of the kinds of a tab, with its filters, sort and letter. */
+const fetchLibraryItems = (
+    api: NonNullable<JellyfinApiContext['api']>,
+    userId: string,
+    viewType: LibraryTab,
+    parentId: ParentId,
+    itemType: BaseItemKind[],
+    libraryViewSettings: LibraryViewSettings,
+    options?: AxiosRequestConfig
+) => getLibraryApi(api).getItems(
+    {
+        userId,
+        recursive: true,
+        imageTypeLimit: 1,
+        parentId: parentId ?? undefined,
+        enableImageTypes: [libraryViewSettings.ImageType, ImageType.Backdrop],
+        ...getFieldsQuery(viewType, libraryViewSettings),
+        ...getFiltersQuery(viewType, libraryViewSettings),
+        ...getLimitQuery(),
+        ...getAlphaPickerQuery(libraryViewSettings),
+        isFavorite: viewType === LibraryTab.Favorites ? true : undefined,
+        sortBy: libraryViewSettings.SortBy,
+        sortOrder: [libraryViewSettings.SortOrder],
+        includeItemTypes: itemType,
+        startIndex: libraryViewSettings.StartIndex
+    },
+    {
+        signal: options?.signal
+    }
+);
+
 const fetchGetItemsViewByType = async (
     currentApi: JellyfinApiContext,
     viewType: LibraryTab | undefined,
     parentId: ParentId,
     itemType: BaseItemKind[],
     libraryViewSettings: LibraryViewSettings,
-    options?: AxiosRequestConfig
+    options?: AxiosRequestConfig,
+    mediaTypes?: MediaType[]
 ) => {
     const { api, user } = currentApi;
     if (api && user?.Id && viewType) {
@@ -317,6 +350,32 @@ const fetchGetItemsViewByType = async (
                 );
                 break;
             }
+            case LibraryTab.Playlists:
+                if (mediaTypes?.length) {
+                    // The playlists of the user of this kind; they are not inside the folder of the library, and asked
+                    // with it the server answered everything it holds
+                    response = await getLibraryApi(api).getItems(
+                        {
+                            userId: user.Id,
+                            recursive: true,
+                            imageTypeLimit: 1,
+                            enableImageTypes: [libraryViewSettings.ImageType, ImageType.Backdrop],
+                            ...getFieldsQuery(viewType, libraryViewSettings),
+                            ...getLimitQuery(),
+                            sortBy: libraryViewSettings.SortBy,
+                            sortOrder: [libraryViewSettings.SortOrder],
+                            includeItemTypes: itemType,
+                            mediaTypes,
+                            startIndex: libraryViewSettings.StartIndex
+                        },
+                        {
+                            signal: options?.signal
+                        }
+                    );
+                    break;
+                }
+                response = await fetchLibraryItems(api, user.Id, viewType, parentId, itemType, libraryViewSettings, options);
+                break;
             case LibraryTab.SeriesTimers:
                 response = await getLiveTvApi(api).getSeriesTimers(
                     {
@@ -329,27 +388,7 @@ const fetchGetItemsViewByType = async (
                 );
                 break;
             default: {
-                response = await getLibraryApi(api).getItems(
-                    {
-                        userId: user.Id,
-                        recursive: true,
-                        imageTypeLimit: 1,
-                        parentId: parentId ?? undefined,
-                        enableImageTypes: [libraryViewSettings.ImageType, ImageType.Backdrop],
-                        ...getFieldsQuery(viewType, libraryViewSettings),
-                        ...getFiltersQuery(viewType, libraryViewSettings),
-                        ...getLimitQuery(),
-                        ...getAlphaPickerQuery(libraryViewSettings),
-                        isFavorite: viewType === LibraryTab.Favorites ? true : undefined,
-                        sortBy: libraryViewSettings.SortBy,
-                        sortOrder: [libraryViewSettings.SortOrder],
-                        includeItemTypes: itemType,
-                        startIndex: libraryViewSettings.StartIndex
-                    },
-                    {
-                        signal: options?.signal
-                    }
-                );
+                response = await fetchLibraryItems(api, user.Id, viewType, parentId, itemType, libraryViewSettings, options);
                 break;
             }
         }
@@ -363,7 +402,8 @@ export const useGetItemsViewByType = (
     viewType: LibraryTab | undefined,
     parentId: ParentId,
     itemType: BaseItemKind[] = [],
-    libraryViewSettings: LibraryViewSettings
+    libraryViewSettings: LibraryViewSettings,
+    mediaTypes?: MediaType[]
 ) => {
     const currentApi = useApi();
     // Pages are loaded while scrolling, so the start index of the settings is not part of the query
@@ -378,6 +418,7 @@ export const useGetItemsViewByType = (
             viewType,
             {
                 itemType,
+                mediaTypes,
                 libraryViewSettings: settingsKey
             }
         ],
@@ -389,7 +430,8 @@ export const useGetItemsViewByType = (
                 parentId,
                 itemType,
                 { ...libraryViewSettings, StartIndex: pageParam },
-                { signal }
+                { signal },
+                mediaTypes
             ),
         getNextPageParam: (lastPage, allPages) => {
             const loaded = allPages.reduce((n, p) => n + (p?.Items?.length ?? 0), 0);

@@ -12,6 +12,7 @@ import type { BaseItemDto } from '@jellyfin/sdk/lib/generated-client/models/base
 import type { MediaStream } from '@jellyfin/sdk/lib/generated-client/models/media-stream';
 import type { SessionInfoDto } from '@jellyfin/sdk/lib/generated-client/models/session-info-dto';
 import { getSessionApi } from '@jellyfin/sdk/lib/utils/api/session-api';
+import { useQueryClient } from '@tanstack/react-query';
 import React, { type FC, type ChangeEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 
 import { createPortal } from 'react-dom';
@@ -1147,6 +1148,8 @@ const useSongShow = (api: Api, isSong: boolean, itemId?: string | null, cover?: 
 /** "Like" next to the title of a song: marks it as a favorite, or takes it off. */
 const LikeButton: FC<{ item: BaseItemDto }> = ({ item }) => {
     const { mutate } = useToggleFavoriteMutation();
+    const { user } = useApi();
+    const queryClient = useQueryClient();
     // What was chosen here shows at once; the song that plays is not read again from the server
     const [ chosen, setChosen ] = useState<{ id?: string | null, on: boolean } | null>(null);
     const on = chosen && chosen.id === item.Id ? chosen.on : !!item.UserData?.IsFavorite;
@@ -1155,12 +1158,14 @@ const LikeButton: FC<{ item: BaseItemDto }> = ({ item }) => {
         const id = item.Id;
         setChosen({ id, on: !on });
         mutate({ itemId: id, isFavorite: on }, {
+            // "Liked songs" (its count, in the playlists of music) changes with it
+            onSuccess: () => queryClient.invalidateQueries({ queryKey: [ 'User', user?.Id, 'Items', 'LikedSongs' ] }),
             onError: () => {
                 setChosen({ id, on });
                 toast(globalize.translate('ApLikeFailed'));
             }
         });
-    }, [ item.Id, on, mutate ]);
+    }, [ item.Id, on, mutate, queryClient, user?.Id ]);
     const label = globalize.translate(on ? 'ApUnlike' : 'ApLike');
     return (
         <button type='button' className={on ? 'abp-icon abp-like is-on' : 'abp-icon abp-like'} onClick={onClick} aria-label={label} title={label} aria-pressed={on}>

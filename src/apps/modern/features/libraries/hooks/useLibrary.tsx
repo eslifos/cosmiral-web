@@ -54,7 +54,8 @@ export const LibraryProvider: FC<PropsWithChildren<unknown>> = ({ children }) =>
         viewType,
         libraryId,
         content?.itemType,
-        viewSettings
+        viewSettings,
+        content?.mediaTypes
     );
 
     const state = useMemo(() => ({
