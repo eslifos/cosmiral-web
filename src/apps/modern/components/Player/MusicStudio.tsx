@@ -10,6 +10,7 @@ import React, { type ChangeEvent, type FC, useCallback, useEffect, useLayoutEffe
 import { playbackManager } from 'components/playback/playbackmanager';
 import toast from 'components/toast/toast';
 import globalize from 'lib/globalize';
+import { fadesInto, getTransitions } from 'scripts/musicTransitions';
 
 import { get } from '../QuickHome/parts';
 import {
@@ -394,14 +395,24 @@ export const VideoSlot: FC<{ host: HTMLElement }> = ({ host }) => {
     return <div ref={slot} className='abp-video-slot' />;
 };
 
-/** Keeps the sound settings on through the songs and starts the mix near the end of each one. */
+/**
+ * Keeps the sound settings on through the songs and starts the mix near the end of each one: the DJ's, or the smooth
+ * transition chosen in the playback settings (not between songs of the same album).
+ */
 export const useMusicEngine = (
     api: Api | undefined,
     player: object | null,
     item: BaseItemDto | null,
-    { positionMs, durationMs, paused, remote, songsAhead, onNext }: { positionMs: number, durationMs: number, paused: boolean, remote: boolean, songsAhead: number, onNext: () => void }
+    { positionMs, durationMs, paused, remote, songsAhead, next, onNext }: {
+        positionMs: number, durationMs: number, paused: boolean, remote: boolean, songsAhead: number, next: BaseItemDto | null, onNext: () => void
+    }
 ) => {
-    const dj = useSyncExternalStore(djStore.subscribe, djStore.get);
+    const djSettings = useSyncExternalStore(djStore.subscribe, djStore.get);
+    const transitions = getTransitions();
+    const smooth = !djSettings.on && fadesInto(transitions, item, next);
+    // The mix of the DJ, else the smooth transition, else none (the songs follow without a gap)
+    const dj = useMemo(() => ({ on: djSettings.on || smooth, seconds: djSettings.on ? djSettings.seconds : transitions.seconds }),
+        [ djSettings.on, djSettings.seconds, smooth, transitions.seconds ]);
     const eq = useSyncExternalStore(eqStore.subscribe, eqStore.get);
     const mixed = useRef<string | null>(null);
     const filled = useRef<string | null>(null);
@@ -428,7 +439,7 @@ export const useMusicEngine = (
 
     // Turning the DJ on adds songs to the list at once, and it is filled again before it runs out
     useEffect(() => {
-        if (!dj.on) {
+        if (!djSettings.on) {
             filled.current = null;
             return;
         }
@@ -441,7 +452,7 @@ export const useMusicEngine = (
         }).catch(() => {
             if (justOn) toast(globalize.translate('MhNoSimilar'));
         });
-    }, [ api, dj.on, isSong, item, itemId, player, songsAhead ]);
+    }, [ api, djSettings.on, isSong, item, itemId, player, songsAhead ]);
 
     useEffect(() => {
         if (!dj.on || !isSong || paused || !hasNext || !itemId || mixed.current === itemId) return;

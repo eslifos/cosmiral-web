@@ -33,6 +33,7 @@ import globalize from 'lib/globalize';
 import { ID as STILL_WATCHING_ID, StillWatchingConfiguration, StillWatchingOptions } from 'plugins/stillWatching/constants';
 import rawAppSettings from 'scripts/settings/appSettings';
 import browser from 'scripts/browser';
+import { TRANSITION_SECONDS, type TransitionMode, getTransitions, setTransitions } from 'scripts/musicTransitions';
 import * as userSettings from 'scripts/settings/userSettings';
 import { queryClient } from 'utils/query/queryClient';
 
@@ -167,6 +168,8 @@ const PlaybackPreferencesPage: FC = () => {
     const [ transcodeAudioCodec, setTranscodeAudioCodec ] = useState('');
     // Advanced audio
     const [ audioNormalization, setAudioNormalization ] = useState('Off');
+    const [ transitionMode, setTransitionMode ] = useState<string>(() => getTransitions().mode);
+    const [ transitionSeconds, setTransitionSeconds ] = useState(() => String(getTransitions().seconds));
     const [ remuxFlac, setRemuxFlac ] = useState(false);
     const [ remuxMp3, setRemuxMp3 ] = useState(false);
 
@@ -270,6 +273,7 @@ const PlaybackPreferencesPage: FC = () => {
             settings.limitSegmentLength(limitSegmentLength);
             settings.enableCinemaMode(cinemaMode);
             settings.selectAudioNormalization(audioNormalization);
+        setTransitions({ mode: transitionMode as TransitionMode, seconds: Number(transitionSeconds) });
             settings.enableNextVideoInfoOverlay(nextVideoOverlay);
             settings.skipForwardLength(skipForward);
             settings.skipBackLength(skipBack);
@@ -292,7 +296,7 @@ const PlaybackPreferencesPage: FC = () => {
         }
     }, [ apiClient, userId, settings, externalPlayer, chromecastQuality, maxVideoWidth, limitResolution, transcodeVideoCodec, transcodeAudioCodec,
         enableDts, enableTrueHd, enableHi10p, disableVbr, remuxFlac, remuxMp3, videoInNetwork, videoInternet, musicInternet, audioChannels,
-        stillWatching, preferFmp4, limitSegmentLength, cinemaMode, audioNormalization, nextVideoOverlay, skipForward, skipBack, segments,
+        stillWatching, preferFmp4, limitSegmentLength, cinemaMode, audioNormalization, transitionMode, transitionSeconds, nextVideoOverlay, skipForward, skipBack, segments,
         audioLanguage, playDefaultAudio, autoPlayNext, rememberAudio, rememberSubs, castReceiver ]);
 
     if (!loaded || !user) return <Loading />;
@@ -466,9 +470,21 @@ const PlaybackPreferencesPage: FC = () => {
                             {!browser.iOS && (
                                 <Sel label={globalize.translate('LabelSelectAudioNormalization')} value={audioNormalization} onChange={setAudioNormalization}
                                     helper={globalize.translate('SelectAudioNormalizationHelp')}>
+                                    <MenuItem value='Auto'>{globalize.translate('LabelNormalizationAuto')}</MenuItem>
                                     <MenuItem value='Off'>{globalize.translate('Off')}</MenuItem>
                                     <MenuItem value='TrackGain'>{globalize.translate('LabelTrackGain')}</MenuItem>
                                     <MenuItem value='AlbumGain'>{globalize.translate('LabelAlbumGain')}</MenuItem>
+                                </Sel>
+                            )}
+                            <Sel label={globalize.translate('LabelMusicTransitions')} value={transitionMode} onChange={setTransitionMode}
+                                helper={globalize.translate('MusicTransitionsHelp')}>
+                                <MenuItem value='gapless'>{globalize.translate('MusicTransitionGapless')}</MenuItem>
+                                <MenuItem value='smooth'>{globalize.translate('MusicTransitionSmooth')}</MenuItem>
+                                <MenuItem value='none'>{globalize.translate('MusicTransitionNone')}</MenuItem>
+                            </Sel>
+                            {transitionMode === 'smooth' && (
+                                <Sel label={globalize.translate('LabelMusicTransitionSeconds')} value={transitionSeconds} onChange={setTransitionSeconds}>
+                                    {TRANSITION_SECONDS.map(s => <MenuItem key={s} value={String(s)}>{globalize.translate('ValueSeconds', s)}</MenuItem>)}
                                 </Sel>
                             )}
                             <Check label={globalize.translate('LabelAlwaysRemuxFlacAudioFiles')} desc={globalize.translate('AlwaysRemuxFlacAudioFilesHelp')}

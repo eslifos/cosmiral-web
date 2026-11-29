@@ -6,6 +6,7 @@ import browser from '../../scripts/browser';
 import { appHost } from '../../components/apphost';
 import * as htmlMediaHelper from '../../components/htmlMediaHelper';
 import profileBuilder from '../../scripts/browserDeviceProfile';
+import { getTransitions, normalizationFor, playsWithoutGap } from '../../scripts/musicTransitions';
 import { getIncludeCorsCredentials } from '../../scripts/settings/webSettings';
 import Events from '../../utils/events.ts';
 
@@ -20,6 +21,30 @@ const SONG_IN_SECONDS = 0.14;
 /** How long a difference of level between two songs takes to settle. */
 const LEVEL_SECONDS = 0.05;
 const SILENT_GAIN = 0.0001;
+/** How long the player takes over from the bridge (the next song already sounding), so the change is not heard. */
+const HANDOVER_SECONDS = 0.12;
+/** The player starts the next song this much ahead of the bridge: it takes a moment to load. */
+const BRIDGE_LEAD_SECONDS = 0.3;
+/** Close enough to the bridge to take over without moving. */
+const ALIGNED_SECONDS = 0.04;
+/** The longest the bridge plays alone (the player could not start the next song). */
+const BRIDGE_MAX_MS = 20000;
+
+/** The normalization of a song in the queue: "Auto" is by album with its album and by song in a mix. */
+async function queueNormalization(setting, item) {
+    if (setting !== 'Auto') return setting;
+    const { playbackManager } = await import('../../components/playback/playbackmanager');
+    const queue = playbackManager._playQueueManager?.getPlaylist() ?? [];
+    const id = item.PlaylistItemId ?? item.Id;
+    return normalizationFor(setting, queue, queue.findIndex(q => (q.PlaylistItemId ?? q.Id) === id));
+}
+
+/** The gain of a song (in dB) for a normalization, or null without one. */
+function normalizationDb(mode, item, mediaSource) {
+    if (mode === 'TrackGain') return item.NormalizationGain ?? mediaSource.albumNormalizationGain;
+    if (mode === 'AlbumGain') return mediaSource.albumNormalizationGain ?? item.NormalizationGain;
+    return null;
+}
 
 let fadeTimeout;
 function fade(instance, elem, startingVolume) {
@@ -122,21 +147,15 @@ class HtmlAudioPlayer {
 
             let val = options.url;
             console.debug('playing url: ' + val);
-            import('../../scripts/settings/userSettings').then((userSettings) => {
+            import('../../scripts/settings/userSettings').then(async (userSettings) => {
                 if (browser.iOS) {
                     // createMediaElementSource breaks playbackRate and pitch on iOS WebKit
                     return;
                 }
 
-                let normalizationGain;
-                if (userSettings.selectAudioNormalization() == 'TrackGain') {
-                    normalizationGain = options.item.NormalizationGain
-                        ?? options.mediaSource.albumNormalizationGain;
-                } else if (userSettings.selectAudioNormalization() == 'AlbumGain') {
-                    normalizationGain =
-                        options.mediaSource.albumNormalizationGain
-                        ?? options.item.NormalizationGain;
-                } else {
+                const mode = await queueNormalization(userSettings.selectAudioNormalization(), options.item);
+                const normalizationGain = normalizationDb(mode, options.item, options.mediaSource);
+                if (mode !== 'TrackGain' && mode !== 'AlbumGain') {
                     console.debug('normalization disabled');
                     self.normalizationGain = 1;
                     if (self.gainNode && !self._gainLowered) rampGain(restingGain(elem), LEVEL_SECONDS);
@@ -170,6 +189,16 @@ class HtmlAudioPlayer {
             const knownRoute = self._nextRoute?.url === val ? self._nextRoute : null;
             self._nextRoute = null;
             if (!knownRoute) releaseNextSong();
+
+            // The bridge already plays this song: the player starts it silent where the bridge is, and takes over
+            // when it sounds (onPlaying). Another song was chosen meanwhile: the bridge stops. The song is known by
+            // its id, as the server gives each playback its own address.
+            if (self._bridge && (self._bridge.itemId !== options.item.Id || seconds)) stopBridge();
+            if (self._bridge) {
+                val += '#t=' + (self._bridge.elem.currentTime + BRIDGE_LEAD_SECONDS).toFixed(2);
+                self._gainLowered = true;
+                rampGain(SILENT_GAIN, 0.01);
+            }
 
             const crossOrigin = htmlMediaHelper.getCrossOriginValue(options.mediaSource);
             if (crossOrigin) {
@@ -255,7 +284,102 @@ class HtmlAudioPlayer {
             next.crossOrigin = includeCorsCredentials ? 'use-credentials' : htmlMediaHelper.getCrossOriginValue(streamInfo.mediaSource);
             next.src = url;
             self._nextSong = next;
+            self._nextSongItemId = streamInfo.item.Id;
+            // Its level, for when it sounds in place of the player (the bridge)
+            self._nextSongLevel = 1;
+            try {
+                const userSettings = await import('../../scripts/settings/userSettings');
+                const mode = await queueNormalization(userSettings.selectAudioNormalization(), streamInfo.item);
+                const db = normalizationDb(mode, streamInfo.item, streamInfo.mediaSource);
+                if (self._nextSong === next && db) self._nextSongLevel = Math.min(1, Math.pow(10, db / 20));
+            } catch {
+                // its normal level
+            }
         };
+
+        /**
+         * No gap between songs: the next song, loading ahead, sounds from the instant this one ends, in its own
+         * element (the bridge), while the player asks for it and loads it. Not when transitions are off, nor on
+         * iPhone and iPad, where the sound of the player cannot be lowered for the change.
+         */
+        function startBridge(ended) {
+            const next = self._nextSong;
+            if (!next || browser.iOS || !playsWithoutGap(getTransitions())) return;
+            // The player is lowered while it catches up with the bridge: its gain is made now if nothing made it before
+            // (normalization off and no equalizer)
+            if (!self.gainNode) {
+                addGainElement(ended);
+                self.audioContext?.resume().catch(() => undefined);
+            }
+            // Phones and TVs load only the beginning of a song that does not play (its metadata): it is enough, the
+            // rest comes as it plays, much sooner than the player asking for the song again
+            if (!self.gainNode || next.readyState < 1) return;
+            self._nextSong = null;
+            next.volume = Math.min(1, ended.volume * (self._nextSongLevel ?? 1));
+            next.muted = ended.muted;
+            const bridge = { itemId: self._nextSongItemId, elem: next, timer: 0, fade: 0, handing: false, paused: false };
+            self._bridge = bridge;
+            bridge.timer = setTimeout(function () {
+                if (self._bridge === bridge) stopBridge();
+            }, BRIDGE_MAX_MS);
+            next.play().catch(function () {
+                if (self._bridge === bridge) stopBridge();
+            });
+        }
+
+        function stopBridge() {
+            const bridge = self._bridge;
+            self._bridge = null;
+            if (!bridge) return;
+            clearTimeout(bridge.timer);
+            clearInterval(bridge.fade);
+            bridge.elem.pause();
+            bridge.elem.removeAttribute('src');
+            bridge.elem.load();
+        }
+
+        /**
+         * The player sounds the song the bridge plays: it goes to the same moment (still silent), then comes up
+         * while the bridge fades out.
+         */
+        function handOver(elem) {
+            const bridge = self._bridge;
+            if (bridge.handing) return;
+            bridge.handing = true;
+            const finish = function () {
+                if (self._bridge !== bridge) return;
+                // Paused while the bridge played: the player stays paused at that moment
+                if (bridge.paused) {
+                    elem.pause();
+                    stopBridge();
+                    self._gainLowered = false;
+                    rampGain(restingGain(elem), LEVEL_SECONDS);
+                    return;
+                }
+                self._gainLowered = false;
+                rampGain(restingGain(elem), HANDOVER_SECONDS);
+                const from = bridge.elem.volume;
+                const started = performance.now();
+                bridge.fade = setInterval(function () {
+                    const left = 1 - ((performance.now() - started) / (HANDOVER_SECONDS * 1000));
+                    if (left <= 0) stopBridge();
+                    else bridge.elem.volume = from * left;
+                }, 20);
+            };
+            if (bridge.elem.ended || Math.abs(bridge.elem.currentTime - elem.currentTime) < ALIGNED_SECONDS) {
+                finish();
+                return;
+            }
+            let limit = 0;
+            const aligned = function () {
+                clearTimeout(limit);
+                elem.removeEventListener('seeked', aligned);
+                finish();
+            };
+            limit = setTimeout(aligned, 1500);
+            elem.addEventListener('seeked', aligned);
+            elem.currentTime = bridge.elem.currentTime + 0.03;
+        }
 
         /** Moves the level gradually: an instant change is heard as a jump. */
         function rampGain(value, seconds) {
@@ -305,6 +429,8 @@ class HtmlAudioPlayer {
 
         self.stop = function (destroyPlayer) {
             cancelFadeTimeout();
+            // Stopping (not going on to the next song) ends the bridge too
+            if (destroyPlayer) stopBridge();
 
             const elem = self._mediaElement;
             const src = self._currentSrc;
@@ -356,6 +482,7 @@ class HtmlAudioPlayer {
         self.destroy = function () {
             self._nextRoute = null;
             releaseNextSong();
+            stopBridge();
             unBindEvents(self._mediaElement);
             htmlMediaHelper.resetSrc(self._mediaElement);
         };
@@ -419,6 +546,7 @@ class HtmlAudioPlayer {
         };
 
         function onEnded() {
+            startBridge(this);
             htmlMediaHelper.onEndedInternal(self, this, onError);
         }
 
@@ -444,7 +572,9 @@ class HtmlAudioPlayer {
         }
 
         function onPlaying(e) {
-            if (self._gainLowered) {
+            if (self._bridge) {
+                handOver(this);
+            } else if (self._gainLowered) {
                 self._gainLowered = false;
                 rampGain(restingGain(this), SONG_IN_SECONDS);
             }
@@ -536,7 +666,14 @@ class HtmlAudioPlayer {
         if (mediaElement) {
             if (val != null) {
                 mediaElement.currentTime = val / 1000;
+                // The bridge goes there too: the player takes over from where the bridge is
+                if (this._bridge) this._bridge.elem.currentTime = val / 1000;
                 return;
+            }
+
+            // While the bridge sounds the song, the time is where it is (the player is still catching up, silent)
+            if (this._bridge && !this._bridge.elem.ended) {
+                return this._bridge.elem.currentTime * 1000;
             }
 
             const currentTime = this._currentTime;
@@ -596,6 +733,11 @@ class HtmlAudioPlayer {
         if (mediaElement) {
             mediaElement.pause();
         }
+        // Paused while the next song sounds in the bridge: it is paused too, and the player stays paused there
+        if (this._bridge) {
+            this._bridge.paused = true;
+            this._bridge.elem.pause();
+        }
     }
 
     // This is a retry after error
@@ -607,6 +749,10 @@ class HtmlAudioPlayer {
         const mediaElement = this._mediaElement;
         if (mediaElement) {
             mediaElement.play();
+        }
+        if (this._bridge?.paused) {
+            this._bridge.paused = false;
+            this._bridge.elem.play().catch(() => undefined);
         }
     }
 

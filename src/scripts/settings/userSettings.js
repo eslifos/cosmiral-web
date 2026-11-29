@@ -301,7 +301,7 @@ export class UserSettings {
             return this.set('selectAudioNormalization', val, false);
         }
 
-        return this.get('selectAudioNormalization', false) || 'TrackGain';
+        return this.get('selectAudioNormalization', false) || 'Auto';
     }
 
     /**

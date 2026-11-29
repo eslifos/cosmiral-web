@@ -1820,7 +1820,7 @@ const Player: FC = () => {
         else act(p => pm.seek(ms * TICKS_PER_MS, p));
     }, [ act, playingVideo, seekVideo ]);
     const onMixNext = useCallback(() => act(p => pm.nextTrack(p)), [ act ]);
-    useMusicEngine(api, playerRef.current, item, { positionMs, durationMs, paused: state.paused, remote, songsAhead: Math.max(0, playlist.length - 1 - index), onNext: onMixNext });
+    useMusicEngine(api, playerRef.current, item, { positionMs, durationMs, paused: state.paused, remote, songsAhead: Math.max(0, playlist.length - 1 - index), next: playlist[index + 1] ?? null, onNext: onMixNext });
 
     // While a video plays in place of the song, the whole player follows the video
     const shown: State = playingVideo ? {
