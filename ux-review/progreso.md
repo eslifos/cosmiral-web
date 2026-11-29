@@ -59,7 +59,7 @@ Lo actualiza `/aplicar-mejoras` después de cada mejora. Estados: **Pendiente**,
 | MA5 · Listas que sí son listas | jellyfin-web + jellyfin | Hecho (probado en la BRAVIA: solo listas del usuario, Nueva lista, «Me gusta» con su canción y Reproducir; el servidor ya no borra los favoritos de lo que suena, 94fd4bb3cb; collage de portadas: lo hace el servidor) | 2312e7c0b5, 16f2a44d05 (web), 94fd4bb3cb (servidor) |
 | MB1 · Tipos de lanzamiento y versiones | jellyfin + jellyfin-web | Hecho (falta WIN y celular; pruebas unitarias ✅ 82 servidor + 19 web; TV ✅; 14,807 álbumes clasificados: 3,326 álbumes, 9,812 sencillos, 748 EP, 239 recopilaciones, 215 en vivo, 467 remixes) | 1f790b298b (web); 5edf47309c, 6001342a7c, 7236cbcd83, d2bd3e68db (servidor) |
 | MB2 · Géneros, artistas invitados y biografías | jellyfin (+ jellyfin-web para la sección de Salud) | Hecho en el servidor (pruebas ✅; desplegado: géneros separados y unificados al guardar, 5,114 invitados en canciones, collage de portadas para artistas sin foto, biografías ya en español con Last.fm/Wikipedia). Falta en la web: sección "Álbumes con artistas mezclados" en Salud de bibliotecas con GET /LibraryHealth/MixedArtistAlbums | 11ba3ac639, 8feb84c653, df79fba777, e7b6c27017 (servidor) |
-| MC1 · Motor de radios | jellyfin | Pendiente en jellyfin | |
+| MC1 · Motor de radios | jellyfin | Hecho en simulación en el servidor (pruebas ✅; 13–360 ms con 70,000 canciones; falta usarlo desde la web en MC2) | 7ce1d3bbcf (servidor) |
 | MC2 · Pestaña Radio y radios en todas partes | jellyfin-web | Pendiente | |
 | MC3 · Mezclas personalizadas e Inicio de Música | jellyfin + jellyfin-web | Pendiente | |
 | MC4 · Listas inteligentes | jellyfin + jellyfin-web | Pendiente | |
