@@ -11,7 +11,7 @@ import { useApi } from 'hooks/useApi';
 import globalize from 'lib/globalize';
 
 import { get } from '../QuickHome/parts';
-import { Cover, type Mood, MoodTile, Section } from '.';
+import { Cover, type Mood, MoodTile, Section } from './hubParts';
 import { type RadioSeed, startRadio } from './radio';
 
 import './musicHub.scss';
@@ -41,6 +41,40 @@ export const artistsOfSongs = (songs: BaseItemDto[], limit: number) => {
     return artists;
 };
 
+const Chip: FC<{ seed: RadioSeed, label: string, busy: boolean, onStart: (seed: RadioSeed) => void }> = ({ seed, label, busy, onStart }) => {
+    const onClick = useCallback(() => onStart(seed), [ seed, onStart ]);
+    return <button type='button' className='rh-chip' onClick={onClick} disabled={busy}>{label}</button>;
+};
+
+/** The artists the listener plays most, with their pictures; with nothing played yet, artists that have a photo. */
+export const useRadioArtists = (api: Api | undefined, userId: string | undefined, parentId: string) => useQuery({
+    queryKey: [ 'MusicHub', userId, parentId, 'radio-artists' ],
+    queryFn: async ({ signal }) => {
+        const played = (await get<Items>(api!, `/Items?userId=${userId}&parentId=${parentId}&recursive=true&includeItemTypes=Audio&filters=IsPlayed&sortBy=PlayCount,DatePlayed&sortOrder=Descending&limit=200`, signal)).Items ?? [];
+        const ids = artistsOfSongs(played, 12).flatMap(a => (a.Id ? [ a.Id ] : []));
+        if (ids.length) {
+            const found = (await get<Items>(api!, `/Items?userId=${userId}&ids=${ids.join(',')}`, signal)).Items ?? [];
+            // The server does not keep the order asked: most played first
+            return [ ...found ].sort((x, y) => ids.indexOf(x.Id ?? '') - ids.indexOf(y.Id ?? ''));
+        }
+        return (await get<Items>(api!, `/Artists/AlbumArtists?userId=${userId}&parentId=${parentId}&imageTypes=Primary&sortBy=Random&limit=12`, signal)).Items ?? [];
+    },
+    enabled: !!api && !!userId,
+    staleTime: 15 * 60 * 1000
+});
+
+/** Time travel: every year or a decade. */
+export const TimeTravelChips: FC<{ busy: boolean, onStart: (seed: RadioSeed) => void }> = ({ busy, onStart }) => {
+    const all = useMemo<RadioSeed>(() => ({ kind: 'timetravel', title: globalize.translate('MhRadioTimeTravel') }), []);
+    const decades = useMemo(() => DECADES.map(decade => ({ kind: 'timetravel' as const, decade, title: decadeName(decade) })), []);
+    return (
+        <div className='rh-chips'>
+            <Chip seed={all} label={globalize.translate('MhRadioAllYears')} busy={busy} onStart={onStart} />
+            {decades.map(d => <Chip key={d.decade} seed={d} label={d.title} busy={busy} onStart={onStart} />)}
+        </div>
+    );
+};
+
 const RadioCard: FC<{ seed: RadioSeed, icon: string, help?: string, big?: boolean, busy: boolean, onStart: (seed: RadioSeed) => void }> = ({
     seed, icon, help, big, busy, onStart
 }) => {
@@ -56,12 +90,7 @@ const RadioCard: FC<{ seed: RadioSeed, icon: string, help?: string, big?: boolea
     );
 };
 
-const Chip: FC<{ seed: RadioSeed, label: string, busy: boolean, onStart: (seed: RadioSeed) => void }> = ({ seed, label, busy, onStart }) => {
-    const onClick = useCallback(() => onStart(seed), [ seed, onStart ]);
-    return <button type='button' className='rh-chip' onClick={onClick} disabled={busy}>{label}</button>;
-};
-
-const ArtistRadio: FC<{ api: Api, artist: BaseItemDto, busy: boolean, onStart: (seed: RadioSeed) => void }> = ({ api, artist, busy, onStart }) => {
+export const ArtistRadio: FC<{ api: Api, artist: BaseItemDto, busy: boolean, onStart: (seed: RadioSeed) => void }> = ({ api, artist, busy, onStart }) => {
     const seed = useMemo<RadioSeed>(() => ({ kind: 'artist', seedId: artist.Id ?? '', title: globalize.translate('MhRadioOf', artist.Name ?? '') }), [ artist ]);
     const onClick = useCallback(() => onStart(seed), [ seed, onStart ]);
     return (
@@ -163,23 +192,7 @@ const RadioHub: FC<{ parentId: string }> = ({ parentId }) => {
         enabled: !!api && !!user?.Id,
         staleTime: 15 * 60 * 1000
     });
-    const { data: artists } = useQuery({
-        queryKey: [ 'MusicHub', user?.Id, parentId, 'radio-artists' ],
-        queryFn: async ({ signal }) => {
-            const played = (await get<Items>(api!, `/Items?userId=${user?.Id}&parentId=${parentId}&recursive=true&includeItemTypes=Audio&filters=IsPlayed&sortBy=PlayCount,DatePlayed&sortOrder=Descending&limit=200`, signal)).Items ?? [];
-            const ids = artistsOfSongs(played, 12).flatMap(a => (a.Id ? [ a.Id ] : []));
-            // The artists themselves, with their pictures
-            if (ids.length) {
-                const found = (await get<Items>(api!, `/Items?userId=${user?.Id}&ids=${ids.join(',')}`, signal)).Items ?? [];
-                // The server does not keep the order asked: most played first
-                return [ ...found ].sort((x, y) => ids.indexOf(x.Id ?? '') - ids.indexOf(y.Id ?? ''));
-            }
-            // Nothing played yet: some artists of the library
-            return (await get<Items>(api!, `/Artists/AlbumArtists?userId=${user?.Id}&parentId=${parentId}&sortBy=Random&limit=12`, signal)).Items ?? [];
-        },
-        enabled: !!api && !!user?.Id,
-        staleTime: 15 * 60 * 1000
-    });
+    const { data: artists } = useRadioArtists(api, user?.Id, parentId);
 
     const onStart = useCallback((seed: RadioSeed) => {
         if (!api) return;
@@ -190,8 +203,6 @@ const RadioHub: FC<{ parentId: string }> = ({ parentId }) => {
 
     const library = useMemo<RadioSeed>(() => ({ kind: 'library', title: globalize.translate('MhRadioLibrary') }), []);
     const deepCuts = useMemo<RadioSeed>(() => ({ kind: 'deepcuts', title: globalize.translate('MhRadioDeepCuts') }), []);
-    const timeTravel = useMemo<RadioSeed>(() => ({ kind: 'timetravel', title: globalize.translate('MhRadioTimeTravel') }), []);
-    const decades = useMemo(() => DECADES.map(decade => ({ kind: 'timetravel' as const, decade, title: decadeName(decade) })), []);
     // The genres with most music first are not known: the ones with a name that is not a mix of several
     const genreSeeds = useMemo(() => (genres ?? [])
         .filter(g => g.Name && !/[;/,]/.test(g.Name))
@@ -207,10 +218,7 @@ const RadioHub: FC<{ parentId: string }> = ({ parentId }) => {
             </div>
 
             <Section title={globalize.translate('MhRadioTimeTravel')}>
-                <div className='rh-chips'>
-                    <Chip seed={timeTravel} label={globalize.translate('MhRadioAllYears')} busy={busy} onStart={onStart} />
-                    {decades.map(d => <Chip key={d.decade} seed={d} label={d.title} busy={busy} onStart={onStart} />)}
-                </div>
+                <TimeTravelChips busy={busy} onStart={onStart} />
             </Section>
 
             <Section title={globalize.translate('MhRadioAdventure')}>

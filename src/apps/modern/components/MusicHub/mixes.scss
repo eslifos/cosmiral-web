@@ -1,0 +1,89 @@
+// The personal mixes on the start of music: a collage of four covers with the name of the mix on it.
+.mx-cover {
+    position: relative;
+    aspect-ratio: 1;
+    margin-bottom: 9px;
+    overflow: hidden;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.07);
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.4);
+    transition: transform 0.15s ease;
+}
+
+.mx-card {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    color: #fff;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    background: none;
+
+    &:focus-visible {
+        outline: none;
+
+        .mx-cover {
+            outline: 3px solid #fff;
+            outline-offset: 3px;
+        }
+    }
+
+    &:hover .mx-cover {
+        transform: scale(1.03);
+    }
+}
+
+.mx-collage {
+    display: grid;
+    width: 100%;
+    height: 100%;
+
+    &.is-four {
+        grid-template-columns: 1fr 1fr;
+        grid-template-rows: 1fr 1fr;
+    }
+
+    img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+}
+
+// The name over the covers, readable on any of them
+.mx-badge {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    padding: 22px 10px 9px;
+    font-size: 0.95rem;
+    font-weight: 900;
+    line-height: 1.15;
+    background: linear-gradient(transparent, rgba(0, 0, 0, 0.82));
+}
+
+.mx-title {
+    overflow: hidden;
+    font-size: 0.9rem;
+    font-weight: 700;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.mx-artists {
+    display: -webkit-box;
+    overflow: hidden;
+    color: rgba(255, 255, 255, 0.62);
+    font-size: 0.8rem;
+    line-height: 1.35;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+}
+
+.mx-play-all {
+    margin-bottom: 10px;
+}
