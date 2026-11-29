@@ -61,7 +61,7 @@ Lo actualiza `/aplicar-mejoras` después de cada mejora. Estados: **Pendiente**,
 | MB2 · Géneros, artistas invitados y biografías | jellyfin (+ jellyfin-web para la sección de Salud) | Hecho en el servidor (pruebas ✅; desplegado: géneros separados y unificados al guardar, 5,114 invitados en canciones, collage de portadas para artistas sin foto, biografías ya en español con Last.fm/Wikipedia). Falta en la web: sección "Álbumes con artistas mezclados" en Salud de bibliotecas con GET /LibraryHealth/MixedArtistAlbums | 11ba3ac639, 8feb84c653, df79fba777, e7b6c27017 (servidor) |
 | MC1 · Motor de radios | jellyfin | Hecho en simulación en el servidor (pruebas ✅; 13–360 ms con 70,000 canciones; falta usarlo desde la web en MC2) | 7ce1d3bbcf (servidor) |
 | MC2 · Pestaña Radio y radios en todas partes | jellyfin-web | Hecho en simulación (lint, tipos y 343 pruebas ✅; publicado; falta verificar.cjs --area musica sin COSMIC_URL, y probar en TV, Android e iPhone: la tele estaba en uso) | 2f0247ba94 |
-| MC3 · Mezclas personalizadas e Inicio de Música | jellyfin + jellyfin-web | Pendiente | |
+| MC3 · Mezclas personalizadas e Inicio de Música | jellyfin + jellyfin-web | Hecho (falta WIN y AND; TV ✅; tarea "Preparar tus mezclas" desplegada: 5 usuarios en 18 s; pruebas ✅ 7 servidor + 2 web) | 118dc82843, 3d2605a5d4 (web); a0c7f4b570 (servidor) |
 | MC4 · Listas inteligentes | jellyfin + jellyfin-web | Pendiente | |
 | MD1 · Página de artista | jellyfin-web | Pendiente | |
 | MD2 · Página de álbum | jellyfin-web | Pendiente | |
