@@ -3689,6 +3689,7 @@
     "ApQueueRemove": "Remove {0} from the queue",
     "ApQueueClear": "Clear",
     "ApQueueSave": "Save as playlist",
+    "ApStarting": "Starting {0}",
     "ApClose": "Close",
     "ApParts": "Parts",
     "ApPosition": "Position",

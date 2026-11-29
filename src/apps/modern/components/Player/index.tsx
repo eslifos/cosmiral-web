@@ -747,6 +747,70 @@ const MiniBar: FC<MiniProps> = ({ kind, title, line, cover, videoHost, percent, 
     );
 };
 
+/** The longest the bar of something asked to play stays without it starting (an error says the rest). */
+const PENDING_MS = 30000;
+const MUSIC_TYPES = new Set([ 'MusicAlbum', 'MusicArtist', 'MusicGenre', 'AudioBook' ]);
+
+/**
+ * What was just asked to play (an album, an artist, a song…), until it sounds: the small bar shows it at once, with
+ * its cover, while the songs and the first one are fetched. Only music and audiobooks (videos have their own screen).
+ */
+const usePendingPlay = () => {
+    const [ pending, setPending ] = useState<BaseItemDto | null>(null);
+    useEffect(() => {
+        let timer = 0;
+        const clear = () => {
+            window.clearTimeout(timer);
+            setPending(null);
+        };
+        const onRequest = (_e: unknown, item?: BaseItemDto) => {
+            if (!item || (item.MediaType !== 'Audio' && !MUSIC_TYPES.has(item.Type ?? ''))) return;
+            window.clearTimeout(timer);
+            setPending(item);
+            timer = window.setTimeout(clear, PENDING_MS);
+        };
+        const events: [string, (e: unknown, item?: BaseItemDto) => void][] = [
+            [ 'playbackrequest', onRequest ], [ 'playbackstart', clear ], [ 'playbackcancelled', clear ], [ 'playbackerror', clear ]
+        ];
+        for (const [ name, fn ] of events) Events.on(playbackManager, name, fn);
+        return () => {
+            window.clearTimeout(timer);
+            for (const [ name, fn ] of events) Events.off(playbackManager, name, fn);
+        };
+    }, []);
+    return pending;
+};
+
+/** The small bar while what was asked starts: its cover and name, and a turning circle in place of play. */
+const PendingBar: FC<{ title: string, line: string, cover?: string }> = ({ title, line, cover }) => {
+    const barRef = useRef<HTMLDivElement>(null);
+    useBottomSpace('player', barRef, true);
+    return (
+        <div ref={barRef} className='abp-mini is-pending' role='status' aria-label={globalize.translate('ApStarting', title)}>
+            <span className='abp-mini-cover'>{cover && <CoverLayers src={cover} />}</span>
+            <span className='abp-mini-text abp-text-in'>
+                <span className='abp-mini-title'>{title}</span>
+                <span className='abp-mini-sub'>{line}</span>
+            </span>
+            <span className='abp-mini-actions'>
+                <span className='abp-icon abp-main-sm abp-loading' aria-hidden='true' />
+            </span>
+        </div>
+    );
+};
+
+/** The bar of what is starting, drawn in the page body as the small player is. */
+const PendingPortal: FC<{ item: BaseItemDto, basePath: string }> = ({ item, basePath }) => createPortal(
+    <PendingBar title={item.Name ?? ''} line={item.AlbumArtist || item.Artists?.[0] || ''} cover={coverOf(basePath, item, 120)} />,
+    document.body
+);
+
+/** The bar of what is starting, unless the full player is open or a video has its screen. */
+const pendingBar = (pending: BaseItemDto | null, api: Api | undefined, open: boolean, path: string) => {
+    if (!pending || !api || open || path === '/video') return null;
+    return <PendingPortal item={pending} basePath={api.basePath} />;
+};
+
 interface Actions {
     onPlayPause: () => void;
     /** Ends the playback: the player goes away ("⋯ → Close player", or swiping the small bar down). */
@@ -1820,6 +1884,7 @@ const Player: FC = () => {
         else act(p => pm.seek(ms * TICKS_PER_MS, p));
     }, [ act, playingVideo, seekVideo ]);
     const onMixNext = useCallback(() => act(p => pm.nextTrack(p)), [ act ]);
+    const pending = usePendingPlay();
     useMusicEngine(api, playerRef.current, item, { positionMs, durationMs, paused: state.paused, remote, songsAhead: Math.max(0, playlist.length - 1 - index), next: playlist[index + 1] ?? null, onNext: onMixNext });
 
     // While a video plays in place of the song, the whole player follows the video
@@ -1831,11 +1896,13 @@ const Player: FC = () => {
     } : state;
     const shownActions: Actions = playingVideo ? { ...actions, onPlayPause: songVideo.toggle } : actions;
     const view = api ? describe(api.basePath, shown, book) : null;
+    // Something was just asked to play: its bar shows at once, while it starts (over what played before)
+    const starting = pendingBar(pending, api, open, location.pathname);
     // The video screen has its own controls
-    if (!view || !kind || !api || location.pathname === '/video') return null;
+    if (!view || !kind || !api || location.pathname === '/video') return starting;
 
     // Drawn straight in the page body: inside the app a parent box would clip the fixed full player
-    return createPortal(
+    return starting ?? createPortal(
         open ? (
             <FullPlayer
                 view={view}

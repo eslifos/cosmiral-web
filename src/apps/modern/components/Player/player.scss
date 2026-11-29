@@ -212,6 +212,21 @@ html.abp-open body {
     }
 }
 
+// Something asked to play is starting: a turning ring in place of play
+.abp-loading::after {
+    content: '';
+    width: 45%;
+    height: 45%;
+    border: 3px solid rgba(26, 16, 32, 0.25);
+    border-top-color: #1a1020;
+    border-radius: 50%;
+    animation: abpSpin 0.8s linear infinite;
+}
+
+.abp-mini.is-pending {
+    cursor: default;
+}
+
 .abp-main-sm {
     font-size: 0.95rem;
     color: #1a1020;

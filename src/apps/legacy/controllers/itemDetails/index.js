@@ -2354,6 +2354,10 @@ export default function (view, params) {
         playItem(item, mode === ItemAction.Resume ? (item.UserData?.PlaybackPositionTicks || 0) : 0);
     }
 
+    function onPlayFocus() {
+        if (currentItem) playbackManager.prefetchForPlayback(currentItem);
+    }
+
     function onPlayClick() {
         let actionElem = this;
         let action = actionElem.getAttribute('data-action');
@@ -2486,6 +2490,10 @@ export default function (view, params) {
         arrangeTvSections(view);
 
         bindAll(view, '.btnPlay', 'click', onPlayClick);
+        // The songs of an album, an artist or a playlist are asked for when Play gets the focus (on a TV, as the page
+        // opens) or the mouse: pressing it then starts at once
+        bindAll(view, '.btnPlay', 'focus', onPlayFocus);
+        bindAll(view, '.btnPlay', 'mouseenter', onPlayFocus);
         bindAll(view, '.btnReplay', 'click', onPlayClick);
         bindAll(view, '.btnInstantMix', 'click', onInstantMixClick);
         bindAll(view, '.btnShuffle', 'click', onShuffleClick);

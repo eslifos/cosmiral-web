@@ -3689,6 +3689,7 @@
     "ApQueueRemove": "Quitar {0} de la cola",
     "ApQueueClear": "Vaciar",
     "ApQueueSave": "Guardar como lista",
+    "ApStarting": "Empezando {0}",
     "ApClose": "Cerrar",
     "ApParts": "Partes",
     "ApPosition": "Posición",

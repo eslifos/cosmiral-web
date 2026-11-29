@@ -15,6 +15,7 @@ import appSettings from '../../scripts/settings/appSettings';
 import itemHelper from '../itemHelper';
 import { pluginManager } from '../pluginManager';
 import PlayQueueManager from './playqueuemanager';
+import { createItemsCache, queryKey } from './playbackItemsCache.ts';
 import * as userSettings from '../../scripts/settings/userSettings';
 import loading from '../loading/loading';
 import { appHost } from '../apphost';
@@ -136,6 +137,8 @@ function normalizeName(t) {
     return t.toLowerCase().replace(' ', '');
 }
 
+const songsCache = createItemsCache();
+
 function getItemsForPlayback(serverId, query) {
     const apiClient = ServerConnections.getApiClient(serverId);
 
@@ -154,11 +157,20 @@ function getItemsForPlayback(serverId, query) {
         } else {
             query.Limit = query.Limit || 300;
         }
-        query.Fields = [ItemFields.Chapters, ItemFields.MediaSources, ItemFields.Trickplay];
+        // Songs need none of these (chapters, versions and previews are for videos), and asking for them makes a
+        // long list slow to come: an album could take seconds before its first song was even asked for
+        const songs = query.MediaTypes === MediaType.Audio;
+        query.Fields = songs ? [] : [ItemFields.Chapters, ItemFields.MediaSources, ItemFields.Trickplay];
         query.ExcludeLocationTypes = 'Virtual';
         query.EnableTotalRecordCount = false;
         query.CollapseBoxSetItems = false;
 
+        // The songs in their order may have been asked for ahead (prefetchForPlayback); shuffled ones change each time
+        if (songs && query.SortBy !== ItemSortBy.Random) {
+            // Copies each time: the queue writes into its songs (their place in it)
+            return songsCache.get(queryKey(serverId, query), () => getItems(apiClient, apiClient.getCurrentUserId(), query))
+                .then(result => ({ ...result, Items: result.Items.map(i => ({ ...i })) }));
+        }
         return getItems(apiClient, apiClient.getCurrentUserId(), query);
     }
 }
@@ -1917,8 +1929,22 @@ export class PlaybackManager {
                 case BaseItemKind.Playlist:
                     return getItemsForPlayback(serverId, {
                         ParentId: firstItem.Id,
-                        SortBy: options.shuffle ? SortBy : undefined
+                        SortBy: options.shuffle ? SortBy : undefined,
+                        // A playlist of songs asks only for songs (quicker, see getItemsForPlayback)
+                        MediaTypes: firstItem.MediaType === MediaType.Audio ? MediaType.Audio : undefined
                     });
+                case BaseItemKind.MusicAlbum:
+                    // Its songs in the order of the album (disc, then track)
+                    return getItemsForPlayback(serverId, mergePlaybackQueries({
+                        ParentId: firstItem.Id,
+                        Recursive: true,
+                        SortBy: options.shuffle ? SortBy : [
+                            ItemSortBy.ParentIndexNumber,
+                            ItemSortBy.IndexNumber,
+                            ItemSortBy.SortName
+                        ].join(','),
+                        MediaTypes: MediaType.Audio
+                    }, queryOptions));
                 case BaseItemKind.MusicArtist:
 
                     return getItemsForPlayback(serverId, mergePlaybackQueries({
@@ -2169,6 +2195,17 @@ export class PlaybackManager {
         self.translateItemsForPlayback = translateItemsForPlayback;
         self.getItemsForPlayback = getItemsForPlayback;
 
+        /**
+         * Asks ahead for the songs Play would start (an album, an artist, a playlist of songs), so pressing it does not
+         * wait for the server to list them. Nothing for videos, nor when another device plays.
+         */
+        self.prefetchForPlayback = function (item) {
+            const music = ['MusicAlbum', 'MusicArtist', 'MusicGenre'].includes(item?.Type)
+                || (item?.Type === 'Playlist' && item.MediaType === MediaType.Audio);
+            if (!music || !item.ServerId || (self._currentPlayer && !self._currentPlayer.isLocalPlayer)) return;
+            getPlaybackPromise(item, item.ServerId, {}, {}, [item])?.catch(() => undefined);
+        };
+
         self.play = async function (options) {
             normalizePlayOptions(options);
 
@@ -2200,6 +2237,8 @@ export class PlaybackManager {
             }
 
             // Prepare the list of items
+            // What was asked for (an album, an artist, a song…), so the player can show it at once while it loads
+            if (items[0]) Events.trigger(self, 'playbackrequest', [items[0]]);
             items = await translateItemsForPlayback(items, options);
             // Add any additional parts for movies or episodes
             items = await getAdditionalParts(items, options.mediaSourceId, options.startIndex || 0);
