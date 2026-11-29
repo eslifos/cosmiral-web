@@ -56,7 +56,7 @@ Lo actualiza `/aplicar-mejoras` después de cada mejora. Estados: **Pendiente**,
 | MA2 · Cola "A continuación" editable | jellyfin-web | Hecho (probado con pruebas de la interfaz: teclado, mouse, dedo, quitar, vaciar y guardar; falta verlo en la tele, que quedó bloqueada en el perfil infantil, y en un celular) | 14ecdf4430 |
 | MA3 · Sin pausas, transiciones suaves y volumen parejo | jellyfin-web | Hecho (probado en la BRAVIA: el puente suena al terminar la canción y el relevo queda a ~60 ms; pausa en pleno cambio; falta medir el silencio en ms con musica.cjs y probar «Suaves» en la tele) | d0a0136063 |
 | MA4 · Arranque más rápido | jellyfin-web + jellyfin | Parcial (web hecho, medido en la BRAVIA: de 8.3 s a 2.3 s con la app recién abierta; el servidor ya reproduce directo; falta en jellyfin: consultas lentas justo después de abrir la app, de hasta 4 s) | edf1f0bbb0 |
-| MA5 · Listas que sí son listas | jellyfin-web | Pendiente | |
+| MA5 · Listas que sí son listas | jellyfin-web (+ jellyfin) | Parcial (web hecho y probado en la BRAVIA: 0 listas en vez de 245,457, Nueva lista se abre y cancela; «Me gusta» no se pudo ver: el servidor borra los favoritos de lo que suena, UserDataManager.GetUserData; collage de portadas: lo hace el servidor) | 64ddd82da8 |
 | MB1 · Tipos de lanzamiento y versiones | jellyfin + jellyfin-web | Pendiente | |
 | MB2 · Géneros, artistas invitados y biografías | jellyfin | Pendiente en jellyfin | |
 | MC1 · Motor de radios | jellyfin | Pendiente en jellyfin | |
