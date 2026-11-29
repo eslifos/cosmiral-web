@@ -251,6 +251,13 @@ const playlistIndex = (player: Engine, playlist: BaseItemDto[]) => {
     return Math.max(0, attempt(() => pm.getCurrentPlaylistIndex(player), 0));
 };
 
+/** Where a song (by its place id) is in the queue; `fallback` when it is not there. */
+const placeIn = (playlist: BaseItemDto[], id: string | null, fallback: number) => {
+    const wanted = id ?? '';
+    const at = playlist.findIndex(p => (p.PlaylistItemId ?? p.Id ?? '') === wanted);
+    return at >= 0 ? at : fallback;
+};
+
 /** Follows the current player: what plays, where, paused or not, and the parts in the queue. */
 const usePlayback = (api: Api | undefined) => {
     const [ state, setState ] = useState<State>(EMPTY);
@@ -271,6 +278,8 @@ const usePlayback = (api: Api | undefined) => {
 
         let shownId: string | null = null;
         let waitingNext = 0;
+        let bridged: BaseItemDto | null = null;
+        let bridgeTimer = 0;
         // The next song was asked for and has not sounded yet: it does not count as a pause
         let starting = false;
         let startTimer = 0;
@@ -302,6 +311,15 @@ const usePlayback = (api: Api | undefined) => {
                 return { item: null };
             }
             if (isRemote(player)) return readRemote(player, asked);
+            // The next song already sounds (no gap) before the player has it: that one shows, at its moment
+            if (bridged) {
+                return {
+                    item: bridged,
+                    positionMs: pm.currentTime(player) || 0,
+                    durationMs: (bridged.RunTimeTicks ?? 0) / TICKS_PER_MS,
+                    paused: pm.paused(player)
+                };
+            }
             const local = readLocal(player);
             if (local.item && !isBetweenSongs(player)) {
                 stopWaiting();
@@ -345,7 +363,29 @@ const usePlayback = (api: Api | undefined) => {
                 setState(prev => ({ ...prev, playlist, index }));
             }).catch(() => undefined);
         };
+        // The next song sounds in the bridge of the player (no gap): shown at once, its time moving, and the queue
+        // one place on, until the player has it (its playbackstart)
+        const endBridge = () => {
+            bridged = null;
+            window.clearInterval(bridgeTimer);
+            bridgeTimer = 0;
+        };
+        const onBridge = (_event?: unknown, item?: unknown) => {
+            if (!item) return;
+            bridged = item as BaseItemDto;
+            shownId = idOf({ item: bridged });
+            stopWaiting();
+            setState(prev => ({ ...prev, ...read(), index: placeIn(prev.playlist, shownId, prev.index) }));
+            window.clearInterval(bridgeTimer);
+            bridgeTimer = window.setInterval(refresh, 250);
+        };
+        const onBridgeEnd = () => {
+            if (!bridged) return;
+            endBridge();
+            refresh();
+        };
         const onStart = () => {
+            endBridge();
             const next = read();
             shownId = idOf(next);
             setState(prev => ({ ...prev, ...next }));
@@ -414,9 +454,10 @@ const usePlayback = (api: Api | undefined) => {
             [ 'playbackstart', onStart ], [ 'playing', onPlaying ], [ 'statechange', onChange ], [ 'pause', refresh ], [ 'unpause', refresh ],
             [ 'timeupdate', onTime ], [ 'playbackstop', onStop ], [ 'playbackratechange', refresh ], [ 'volumechange', refresh ],
             [ 'playlistitemadd', loadQueue ], [ 'playlistitemremove', loadQueue ], [ 'playlistitemmove', loadQueue ],
-            [ 'repeatmodechange', refresh ], [ 'shufflequeuemodechange', onModes ]
+            [ 'repeatmodechange', refresh ], [ 'shufflequeuemodechange', onModes ], [ 'bridgestart', onBridge ], [ 'bridgeend', onBridgeEnd ]
         ];
         const unbind = () => {
+            endBridge();
             stopWaiting();
             stopStarting();
             window.clearInterval(poll);

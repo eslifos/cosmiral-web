@@ -285,6 +285,7 @@ class HtmlAudioPlayer {
             next.src = url;
             self._nextSong = next;
             self._nextSongItemId = streamInfo.item.Id;
+            self._nextSongItem = streamInfo.item;
             // Its level, for when it sounds in place of the player (the bridge)
             self._nextSongLevel = 1;
             try {
@@ -325,6 +326,8 @@ class HtmlAudioPlayer {
             next.play().catch(function () {
                 if (self._bridge === bridge) stopBridge();
             });
+            // The screens show the song that sounds now, before the player has asked for it
+            Events.trigger(self, 'bridgestart', [self._nextSongItem]);
         }
 
         function stopBridge() {
@@ -336,6 +339,7 @@ class HtmlAudioPlayer {
             bridge.elem.pause();
             bridge.elem.removeAttribute('src');
             bridge.elem.load();
+            Events.trigger(self, 'bridgeend');
         }
 
         /**

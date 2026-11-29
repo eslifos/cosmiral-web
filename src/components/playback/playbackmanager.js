@@ -139,6 +139,11 @@ function normalizeName(t) {
 
 const songsCache = createItemsCache();
 
+/** Something asked to play that is music or an audiobook (the player shows its own bar while it starts). */
+const isAudioRequest = item => item?.MediaType === MediaType.Audio
+    || ['MusicAlbum', 'MusicArtist', 'MusicGenre', 'AudioBook'].includes(item?.Type)
+    || (item?.Type === 'Playlist' && item.MediaType === MediaType.Audio);
+
 function getItemsForPlayback(serverId, query) {
     const apiClient = ServerConnections.getApiClient(serverId);
 
@@ -2239,6 +2244,8 @@ export class PlaybackManager {
             // Prepare the list of items
             // What was asked for (an album, an artist, a song…), so the player can show it at once while it loads
             if (items[0]) Events.trigger(self, 'playbackrequest', [items[0]]);
+            // Music shows that it starts in the bar of the player (with its cover): no spinner over the whole screen
+            if (isAudioRequest(items[0])) loading.hide();
             items = await translateItemsForPlayback(items, options);
             // Add any additional parts for movies or episodes
             items = await getAdditionalParts(items, options.mediaSourceId, options.startIndex || 0);
@@ -2493,8 +2500,9 @@ export class PlaybackManager {
 
             // TODO: This should be the media type requested, not the original media type
             const mediaType = item.MediaType;
-            // A song that follows another changes quietly: no loading screen over what is being used
-            const followsSong = mediaType === 'Audio' && !!self._currentPlayer;
+            // Songs never cover the screen while they load: the bar of the player says it (or a song that follows
+            // another just changes)
+            const quietStart = mediaType === 'Audio';
 
             // What is being tried, so an error can offer to try it again (same way, lower quality, another version)
             const attempt = { item, playOptions: truncatePlayOptions(playOptions), maxBitrate: null };
@@ -2503,7 +2511,7 @@ export class PlaybackManager {
             return runInterceptors(item, playOptions)
                 .catch(onInterceptorRejection)
                 .then(() => {
-                    if (playOptions.fullscreen && !followsSong) {
+                    if (playOptions.fullscreen && !quietStart) {
                         loading.show();
                     }
                 })
