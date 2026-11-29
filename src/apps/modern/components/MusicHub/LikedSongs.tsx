@@ -20,6 +20,9 @@ interface Items {
     TotalRecordCount?: number;
 }
 
+/** "1 song", "20 songs". */
+export const songCount = (count: number) => (count === 1 ? globalize.translate('MhOneSong') : globalize.translate('MhSongs', count));
+
 /** The most songs that are put in the queue at once. */
 const MAX_SONGS = 300;
 
@@ -69,7 +72,7 @@ const LikedSongs: FC<{ compact?: boolean }> = ({ compact }) => {
             </span>
             <span className='liked-text'>
                 <strong>{globalize.translate('LikedSongs')}</strong>
-                <span>{globalize.translate('MhSongs', count)}</span>
+                <span>{songCount(count)}</span>
             </span>
             <span className='liked-actions'>
                 <button type='button' className='liked-play' onClick={onPlay} disabled={busy} aria-label={`${globalize.translate('Play')} ${globalize.translate('LikedSongs')}`}>

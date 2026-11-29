@@ -14,7 +14,7 @@ import globalize from 'lib/globalize';
 
 import { GenreTile } from '../HomeFeed/FeedWidgets';
 import { get, href } from '../QuickHome/parts';
-import LikedSongs, { useLikedCount } from './LikedSongs';
+import LikedSongs, { songCount, useLikedCount } from './LikedSongs';
 
 import './musicHub.scss';
 import { prefersReducedMotion } from 'utils/reducedMotion';
@@ -143,7 +143,7 @@ const MoodTile: FC<{ mood: Mood, index: number, busy: boolean, onPlay: (key: str
     return (
         <button type='button' className='mh-mood' style={{ backgroundImage: `linear-gradient(135deg, ${look.colors})`, '--mh-i': index } as React.CSSProperties} onClick={onClick} disabled={busy}>
             <span className='mh-mood-name'>{globalize.translate(`MhMood_${mood.Key}`)}</span>
-            <span className='mh-mood-count'>{globalize.translate('MhSongs', mood.Count)}</span>
+            <span className='mh-mood-count'>{songCount(mood.Count)}</span>
             <span className='mh-mood-icon' aria-hidden='true'>{look.icon}</span>
         </button>
     );

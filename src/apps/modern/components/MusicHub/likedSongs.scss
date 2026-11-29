@@ -9,11 +9,6 @@
     color: #fff;
     background: linear-gradient(135deg, #5b2bd6, #c2378f 60%, #ff7a59);
     box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
-
-    &.is-compact {
-        margin: 0;
-        min-width: 280px;
-    }
 }
 
 .liked-art {
@@ -38,6 +33,13 @@
     display: flex;
     flex-direction: column;
     gap: 2px;
+
+    strong,
+    span {
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+    }
 
     strong {
         font-size: 1.25rem;
@@ -89,5 +91,25 @@
     .liked-shuffle {
         color: #fff;
         background: rgba(255, 255, 255, 0.22);
+    }
+}
+
+// In a row of the Home of music: as wide as two albums, never squeezed by them
+.liked.is-compact {
+    flex: 0 0 auto;
+    width: min(380px, 86vw);
+    margin: 0;
+    padding: 14px 16px;
+    gap: 14px;
+    align-self: flex-start;
+
+    .liked-art {
+        width: 52px;
+        height: 52px;
+    }
+
+    .liked-actions button {
+        width: 44px;
+        height: 44px;
     }
 }
