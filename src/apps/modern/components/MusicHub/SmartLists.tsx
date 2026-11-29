@@ -61,7 +61,8 @@ const EMPTY_ID = '00000000-0000-0000-0000-000000000000';
 const MOODS = [ 'party', 'workout', 'happy', 'romantic', 'chill', 'focus', 'melancholy', 'intense' ];
 const ORDERS: SmartOrder[] = [ 'Random', 'MostPlayed', 'Newest', 'Oldest', 'Energy' ];
 /** Energy as people say it: low, medium, high. */
-const ENERGY: Record<string, [ number | null, number | null ]> = { any: [ null, null ], low: [ null, 0.4 ], medium: [ 0.4, 0.7 ], high: [ 0.65, null ] };
+// "High" is what the example for running asks: 0.6 or more
+const ENERGY: Record<string, [ number | null, number | null ]> = { any: [ null, null ], low: [ null, 0.4 ], medium: [ 0.4, 0.6 ], high: [ 0.6, null ] };
 const PLAYS: Record<string, [ number | null, number | null ]> = { any: [ null, null ], never: [ null, 0 ], played: [ 1, null ], often: [ 5, null ] };
 const ADDED = [ 0, 7, 30, 90, 365 ];
 
@@ -174,7 +175,8 @@ export const listOfDraft = (draft: Draft, id = EMPTY_ID): SmartList => {
     };
 };
 
-const SELECT = { select: true, SelectProps: { native: true }, fullWidth: true, size: 'small' as const };
+// Native lists (the remote of a TV moves through them); the label always up: their empty value is "Any"
+const SELECT = { select: true, SelectProps: { native: true }, InputLabelProps: { shrink: true }, fullWidth: true, size: 'small' as const };
 
 /** The rules of a list, in plain words; a list that exists can also be deleted. */
 export const SmartListEditor: FC<{ api: Api, userId: string, list?: SmartList, onClose: () => void }> = ({ api, userId, list, onClose }) => {

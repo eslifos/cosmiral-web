@@ -37,7 +37,7 @@ describe('listOfDraft', () => {
             YearFrom: 1990,
             YearTo: null,
             Moods: [ 'workout' ],
-            EnergyMin: 0.65,
+            EnergyMin: 0.6,
             EnergyMax: null,
             BpmMin: 150,
             BpmMax: 175,
