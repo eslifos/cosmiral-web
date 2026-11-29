@@ -51,12 +51,12 @@ Lo actualiza `/aplicar-mejoras` después de cada mejora. Estados: **Pendiente**,
 
 | Mejora | Repositorio | Estado | Commit |
 |---|---|---|---|
-| G1–G2 · Música sin topParentId vacía e icono "theater_comedy" | jellyfin-web | Hecho (probado en local a tamaño escritorio y celular; el icono, en la BRAVIA) | 5242d84a68 |
-| MA1 · Controles del reproductor (aleatorio, repetir, me gusta, sin Detener, Siguiente en el mini) | jellyfin-web | Hecho (probado en la BRAVIA con el control; los gestos del celular falta probarlos en un celular real) | f55ae2ab05 |
-| MA2 · Cola "A continuación" editable | jellyfin-web | Hecho (probado con pruebas de la interfaz: teclado, mouse, dedo, quitar, vaciar y guardar; falta verlo en la tele, que quedó bloqueada en el perfil infantil, y en un celular) | 14ecdf4430 |
-| MA3 · Sin pausas, transiciones suaves y volumen parejo | jellyfin-web | Hecho (probado en la BRAVIA: el puente suena al terminar la canción y el relevo queda a ~60 ms; pausa en pleno cambio; falta medir el silencio en ms con musica.cjs y probar «Suaves» en la tele) | d0a0136063 |
-| MA4 · Arranque más rápido | jellyfin-web + jellyfin | Parcial (web hecho, medido en la BRAVIA: de 8.3 s a 2.3 s con la app recién abierta; el servidor ya reproduce directo; falta en jellyfin: consultas lentas justo después de abrir la app, de hasta 4 s) | edf1f0bbb0 |
-| MA5 · Listas que sí son listas | jellyfin-web + jellyfin | Hecho (probado en la BRAVIA: solo listas del usuario, Nueva lista, «Me gusta» con su canción y Reproducir; el servidor ya no borra los favoritos de lo que suena, e6a8d503aa; collage de portadas: lo hace el servidor) | 64ddd82da8, 72871fe21e (web), e6a8d503aa (servidor) |
+| G1–G2 · Música sin topParentId vacía e icono "theater_comedy" | jellyfin-web | Hecho (probado en local a tamaño escritorio y celular; el icono, en la BRAVIA) | 59e476c8ac |
+| MA1 · Controles del reproductor (aleatorio, repetir, me gusta, sin Detener, Siguiente en el mini) | jellyfin-web | Hecho (probado en la BRAVIA con el control; los gestos del celular falta probarlos en un celular real) | 4979ed32fa |
+| MA2 · Cola "A continuación" editable | jellyfin-web | Hecho (probado con pruebas de la interfaz: teclado, mouse, dedo, quitar, vaciar y guardar; falta verlo en la tele, que quedó bloqueada en el perfil infantil, y en un celular) | 22c9eba181 |
+| MA3 · Sin pausas, transiciones suaves y volumen parejo | jellyfin-web | Hecho (probado en la BRAVIA: el puente suena al terminar la canción y el relevo queda a ~60 ms; pausa en pleno cambio; falta medir el silencio en ms con musica.cjs y probar «Suaves» en la tele) | cd3520a4fb |
+| MA4 · Arranque más rápido | jellyfin-web + jellyfin | Parcial (web hecho, medido en la BRAVIA: de 8.3 s a 2.3 s con la app recién abierta; el servidor ya reproduce directo; falta en jellyfin: consultas lentas justo después de abrir la app, de hasta 4 s) | 9a69366394 |
+| MA5 · Listas que sí son listas | jellyfin-web + jellyfin | Hecho (probado en la BRAVIA: solo listas del usuario, Nueva lista, «Me gusta» con su canción y Reproducir; el servidor ya no borra los favoritos de lo que suena, 94fd4bb3cb; collage de portadas: lo hace el servidor) | 2312e7c0b5, 16f2a44d05 (web), 94fd4bb3cb (servidor) |
 | MB1 · Tipos de lanzamiento y versiones | jellyfin + jellyfin-web | Pendiente | |
 | MB2 · Géneros, artistas invitados y biografías | jellyfin | Pendiente en jellyfin | |
 | MC1 · Motor de radios | jellyfin | Pendiente en jellyfin | |
