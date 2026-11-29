@@ -125,15 +125,19 @@ const greetingKey = () => {
     return hour < 19 ? 'MhGoodAfternoon' : 'MhGoodEvening';
 };
 
-/** The genres of the songs played most, the most played first; the rest of the library after them. */
-export const topGenres = (played: BaseItemDto[], genres: BaseItemDto[], limit: number) => {
-    const counts = new Map<string, number>();
+/** The names of the genres of the songs played, the most played first. */
+export const topGenreNames = (played: BaseItemDto[], limit: number) => {
+    const counts = new Map<string, { name: string, count: number }>();
     for (const song of played) {
-        for (const genre of song.Genres ?? []) counts.set(genre.toLowerCase(), (counts.get(genre.toLowerCase()) ?? 0) + 1);
+        // A name with "/" cannot be asked by name (the server reads it as part of the address); the task that
+        // unifies genres separates them
+        for (const genre of (song.Genres ?? []).filter(g => !g.includes('/'))) {
+            const key = genre.toLowerCase();
+            const known = counts.get(key);
+            counts.set(key, { name: known?.name ?? genre, count: (known?.count ?? 0) + 1 });
+        }
     }
-    return [ ...genres ]
-        .sort((a, b) => (counts.get(b.Name?.toLowerCase() ?? '') ?? 0) - (counts.get(a.Name?.toLowerCase() ?? '') ?? 0))
-        .slice(0, limit);
+    return [ ...counts.values() ].sort((x, y) => y.count - x.count).slice(0, limit).map(g => g.name);
 };
 
 /** A mix shown by its songs: on repeat, rediscover, new releases. */
@@ -162,7 +166,7 @@ const MusicHub: FC<{ parentId: string, name: string }> = ({ parentId, name }) =>
     const [ busy, setBusy ] = useState(false);
     const album = 'includeItemTypes=MusicAlbum&fields=PrimaryImageAspectRatio';
 
-    const { data: played } = useMusicItems(parentId, 'played', 'includeItemTypes=Audio&filters=IsPlayed&sortBy=DatePlayed&sortOrder=Descending&limit=200');
+    const { data: played } = useMusicItems(parentId, 'played', 'includeItemTypes=Audio&filters=IsPlayed&sortBy=DatePlayed&sortOrder=Descending&limit=200&fields=Genres');
     const { data: recent } = useMusicItems(parentId, 'recent', `${album}&sortBy=DateCreated&sortOrder=Descending&limit=20`);
     const { data: liked } = useLikedCount();
     const { data: mixes } = useMixes(api, user?.Id);
@@ -174,10 +178,16 @@ const MusicHub: FC<{ parentId: string, name: string }> = ({ parentId, name }) =>
         enabled: !!api && !!user?.Id,
         staleTime: 5 * 60 * 1000
     });
-    const { data: genres } = useQuery({
-        queryKey: [ 'MusicHub', user?.Id, parentId, 'genres' ],
-        queryFn: async ({ signal }) => (await get<Items>(api!, `/MusicGenres?userId=${user?.Id}&parentId=${parentId}&sortBy=SortName&limit=300`, signal)).Items ?? [],
-        enabled: !!api && !!user?.Id,
+    // The genres played most; with nothing played, some genres of the library
+    const genreNames = useMemo(() => topGenreNames(played ?? [], 12), [ played ]);
+    const { data: mainGenres } = useQuery({
+        queryKey: [ 'MusicHub', user?.Id, parentId, 'genres', genreNames ],
+        queryFn: async ({ signal }) => {
+            if (!genreNames.length) return (await get<Items>(api!, `/MusicGenres?userId=${user?.Id}&parentId=${parentId}&sortBy=Random&limit=12`, signal)).Items ?? [];
+            const found = await Promise.all(genreNames.map(genre => get<BaseItemDto>(api!, `/MusicGenres/${encodeURIComponent(genre)}?userId=${user?.Id}`, signal).catch(() => null)));
+            return found.filter((g): g is BaseItemDto => !!g?.Id);
+        },
+        enabled: !!api && !!user?.Id && played !== undefined,
         staleTime: 15 * 60 * 1000
     });
     const { data: moods } = useQuery({
@@ -199,7 +209,6 @@ const MusicHub: FC<{ parentId: string, name: string }> = ({ parentId, name }) =>
         }
         return out.slice(0, 8);
     }, [ played ]);
-    const mainGenres = useMemo(() => topGenres(played ?? [], genres ?? [], 12), [ played, genres ]);
     const ownMixes = useMemo(() => (mixes ?? []).filter(m => m.Kind === 'Daily' || m.Kind === 'Weekly'), [ mixes ]);
     const mixOf = useCallback((kind: MixKind) => mixes?.find(m => m.Kind === kind), [ mixes ]);
 
@@ -271,7 +280,7 @@ const MusicHub: FC<{ parentId: string, name: string }> = ({ parentId, name }) =>
                 </Section>
             )}
 
-            {mainGenres.length > 0 && (
+            {!!mainGenres?.length && (
                 <Section title={globalize.translate('MhTopGenres')}>
                     <div className='mh-row mh-genres'>{mainGenres.map(g => <GenreTile key={g.Id} genre={g} parentId={parentId} />)}</div>
                 </Section>
