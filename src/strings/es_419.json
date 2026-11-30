@@ -4107,5 +4107,7 @@
     "LrRemoveFavorite": "Quitar {0} de tus estaciones",
     "LrSaved": "{0} se guardó en tus estaciones",
     "LrRemoved": "{0} se quitó de tus estaciones",
-    "LrFavoriteFailed": "No se pudo guardar. Intenta de nuevo."
+    "LrFavoriteFailed": "No se pudo guardar. Intenta de nuevo.",
+    "LysTitle": "Por su letra",
+    "LysPlay": "Reproducir {0} de {1}"
 }

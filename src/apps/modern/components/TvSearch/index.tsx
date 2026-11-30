@@ -26,6 +26,7 @@ import { useApi } from 'hooks/useApi';
 import useSearchParam from 'hooks/useSearchParam';
 import globalize from 'lib/globalize';
 
+import LyricsMatches, { useLyricsSearch } from '../LyricsSearch';
 import { REMOTE_TEXT_EVENT } from './events';
 import PhoneControlCard from './PhoneControlCard';
 
@@ -94,6 +95,7 @@ const TvSearch: FC = () => {
     const keyboard = useRef<HTMLDivElement>(null);
     const letters = useMemo(lettersOfLocale, []);
     const { data, isFetching } = useTvSearchResults(term);
+    const lyrics = useLyricsSearch(term);
     const [ voice ] = useState(hasVoice);
 
     // Arriving, the remote is on the first key
@@ -147,7 +149,7 @@ const TvSearch: FC = () => {
 
     const keys = symbols ? [ ...SYMBOLS ] : letters;
     const card = (item: BaseItemDto) => toCard(item);
-    const empty = !!term && !isFetching && data && !data.movies.length && !data.series.length && !data.people.length && !data.genres.length;
+    const empty = !!term && !isFetching && data && !data.movies.length && !data.series.length && !data.people.length && !data.genres.length && !lyrics.length;
 
     let results: React.ReactNode;
     if (!term) {
@@ -157,6 +159,7 @@ const TvSearch: FC = () => {
     } else if (api && data) {
         results = (
             <div className='qh qh-search' onClickCapture={onResultOpened}>
+                <LyricsMatches found={lyrics} />
                 {data.movies.length > 0 && (
                     <Row title={globalize.translate('Movies')} accent='#00a4dc'>
                         {data.movies.map(i => <Card key={i.Id} api={api} card={card(i)} shape='poster' serverId={serverId} />)}

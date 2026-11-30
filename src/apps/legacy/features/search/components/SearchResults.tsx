@@ -12,6 +12,8 @@ interface SearchResultsProps {
     parentId?: string;
     collectionType?: CollectionType;
     query?: string;
+    /** Something else was found (songs by their lyrics): no message when these are empty. */
+    quietWhenEmpty?: boolean;
 }
 
 /*
@@ -20,13 +22,15 @@ interface SearchResultsProps {
 const SearchResults: FC<SearchResultsProps> = ({
     parentId,
     collectionType,
-    query
+    query,
+    quietWhenEmpty
 }) => {
     const { data, isPending } = useSearchItems(parentId, collectionType, query?.trim());
 
     if (isPending) return <Loading />;
 
     if (!data?.length) {
+        if (quietWhenEmpty) return null;
         return (
             <div className='noItemsMessage centerMessage'>
                 {globalize.translate('SearchResultsEmpty', query)}

@@ -4107,5 +4107,7 @@
     "LrRemoveFavorite": "Remove {0} from your stations",
     "LrSaved": "{0} saved to your stations",
     "LrRemoved": "{0} removed from your stations",
-    "LrFavoriteFailed": "It could not be saved. Try again."
+    "LrFavoriteFailed": "It could not be saved. Try again.",
+    "LysTitle": "By its lyrics",
+    "LysPlay": "Play {0} by {1}"
 }

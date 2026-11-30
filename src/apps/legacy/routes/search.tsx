@@ -5,6 +5,7 @@ import { useDebounceValue } from 'usehooks-ts';
 
 import SearchFields from 'apps/legacy/features/search/components/SearchFields';
 import SearchResults from 'apps/legacy/features/search/components/SearchResults';
+import LyricsMatches, { useLyricsSearch } from 'apps/modern/components/LyricsSearch';
 import SearchStart from 'apps/modern/components/SearchStart';
 import TvSearch from 'apps/modern/components/TvSearch';
 import { addRecentSearch } from 'apps/modern/components/SearchStart/recentSearches';
@@ -25,6 +26,9 @@ const Search: FC = () => {
     const collectionTypeQuery = (searchParams.get(COLLECTION_TYPE_PARAM) || undefined) as CollectionType | undefined;
     const [ query, setQuery ] = useSearchParam(QUERY_PARAM);
     const [debouncedQuery] = useDebounceValue(query, 500);
+    // Songs by their lyrics: in the search of everything and of music (the TV has its own screen)
+    const lyricsOn = !layoutManager.tv && (!collectionTypeQuery || collectionTypeQuery === 'music');
+    const lyrics = useLyricsSearch(lyricsOn ? debouncedQuery : '');
 
     // A search is kept among the recent ones when it was used: Enter, or a result opened
     const remember = useCallback((term: string) => addRecentSearch(user?.Id, term), [ user?.Id ]);
@@ -53,10 +57,12 @@ const Search: FC = () => {
             ) : (
                 // Only listens to the results inside
                 <div onClickCapture={onResultOpened}>
+                    <LyricsMatches found={lyrics} />
                     <SearchResults
                         parentId={parentIdQuery}
                         collectionType={collectionTypeQuery}
                         query={debouncedQuery}
+                        quietWhenEmpty={lyrics.length > 0}
                     />
                 </div>
             )}

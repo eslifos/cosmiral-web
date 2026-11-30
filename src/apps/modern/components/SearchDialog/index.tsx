@@ -16,7 +16,6 @@ import Chip from '@mui/material/Chip';
 import CircularProgress from '@mui/material/CircularProgress';
 import Fade from '@mui/material/Fade';
 import IconButton from '@mui/material/IconButton';
-import InputAdornment from '@mui/material/InputAdornment';
 import Paper from '@mui/material/Paper';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
@@ -30,13 +29,16 @@ import PersonIcon from '@mui/icons-material/Person';
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
 import GridViewIcon from '@mui/icons-material/GridView';
 import { useNavigate } from 'react-router-dom';
+import { useDebounceValue } from 'usehooks-ts';
 
 import globalize from 'lib/globalize';
 
 import { getLibraryApi } from '@jellyfin/sdk/lib/utils/api/library-api';
-import { BaseItemKind, type BaseItemDto } from '@jellyfin/sdk/lib/generated-client';
+import type { BaseItemDto } from '@jellyfin/sdk/lib/generated-client/models/base-item-dto';
+import { BaseItemKind } from '@jellyfin/sdk/lib/generated-client/models/base-item-kind';
 import { useApi } from 'hooks/useApi';
 
+import LyricsMatches, { useLyricsSearch } from '../LyricsSearch';
 import SearchStart from '../SearchStart';
 import { addRecentSearch } from '../SearchStart/recentSearches';
 import { TEXT_TERTIARY } from 'themes/cosmic/textColors';
@@ -45,24 +47,141 @@ type SearchResult = BaseItemDto;
 
 interface Category {
     id: string;
-    label: string;
+    /** Translated when shown: the words are not there yet when this file loads. */
+    labelKey: string;
     icon: React.ReactNode;
     color: string;
     types: BaseItemKind[];
 }
 
 const CATEGORIES: Category[] = [
-    { id: 'movies', label: globalize.translate('Movies'), icon: <MovieIcon />, color: '#00a4dc', types: [ BaseItemKind.Movie ] },
-    { id: 'shows', label: globalize.translate('Shows'), icon: <TvIcon />, color: '#aa5cc3', types: [ BaseItemKind.Series, BaseItemKind.Episode ] },
-    { id: 'music', label: globalize.translate('TabMusic'), icon: <MusicNoteIcon />, color: '#4caf50', types: [ BaseItemKind.MusicAlbum, BaseItemKind.Audio ] },
-    { id: 'books', label: globalize.translate('Books'), icon: <BookIcon />, color: '#ff9800', types: [ BaseItemKind.Book, BaseItemKind.AudioBook ] },
-    { id: 'people', label: globalize.translate('People'), icon: <PersonIcon />, color: '#e91e63', types: [ BaseItemKind.Person ] },
-    { id: 'all', label: globalize.translate('All'), icon: <GridViewIcon />, color: '#607d8b', types: [] }
+    { id: 'movies', labelKey: 'Movies', icon: <MovieIcon />, color: '#00a4dc', types: [ BaseItemKind.Movie ] },
+    { id: 'shows', labelKey: 'Shows', icon: <TvIcon />, color: '#aa5cc3', types: [ BaseItemKind.Series, BaseItemKind.Episode ] },
+    { id: 'music', labelKey: 'TabMusic', icon: <MusicNoteIcon />, color: '#4caf50', types: [ BaseItemKind.MusicAlbum, BaseItemKind.Audio ] },
+    { id: 'books', labelKey: 'Books', icon: <BookIcon />, color: '#ff9800', types: [ BaseItemKind.Book, BaseItemKind.AudioBook ] },
+    { id: 'people', labelKey: 'People', icon: <PersonIcon />, color: '#e91e63', types: [ BaseItemKind.Person ] },
+    { id: 'all', labelKey: 'All', icon: <GridViewIcon />, color: '#607d8b', types: [] }
 ];
 
 const dedupe = (items: SearchResult[]) => {
     const seen = new Set<string>();
-    return items.filter(i => { if (!i.Id || seen.has(i.Id)) return false; seen.add(i.Id); return true; });
+    return items.filter(i => {
+        if (!i.Id || seen.has(i.Id)) return false;
+        seen.add(i.Id);
+        return true;
+    });
+};
+
+interface CardProps {
+    item: SearchResult;
+    color: string;
+    basePath?: string;
+    onOpen: (item: SearchResult) => void;
+}
+
+const imageOf = (basePath: string | undefined, item: SearchResult) => {
+    const tag = item.ImageTags?.['Primary'] ?? item.AlbumPrimaryImageTag;
+    return basePath && item.Id && tag ? `${basePath}/Items/${item.Id}/Images/Primary?tag=${tag}&maxWidth=200&quality=90` : null;
+};
+
+/** Enter on a result card does what a click does. */
+const openOnEnter = (e: React.KeyboardEvent<HTMLElement>) => {
+    if (e.key !== 'Enter') return;
+    // Used up here: once the search closes the focus is back on its button, which must not take this Enter too
+    e.preventDefault();
+    e.currentTarget.click();
+};
+
+const ResultCard = ({ item, color, basePath, onOpen }: CardProps) => {
+    const onClick = useCallback(() => onOpen(item), [ item, onOpen ]);
+    const image = imageOf(basePath, item);
+    return (
+        <Box
+            role='button'
+            tabIndex={0}
+            aria-label={item.Name ?? ''}
+            onClick={onClick}
+            // The remote and the keyboard open it too
+            onKeyDown={openOnEnter}
+            sx={{
+                flexShrink: 0,
+                width: 90,
+                cursor: 'pointer',
+                borderRadius: '10px',
+                overflow: 'hidden',
+                background: 'rgba(255,255,255,0.04)',
+                border: '1px solid rgba(255,255,255,0.06)',
+                transition: 'all 0.18s',
+                '&:hover, &:focus-visible': { outline: 'none', transform: 'scale(1.06) translateY(-3px)', border: `1px solid ${color}`, boxShadow: `0 6px 20px rgba(0,0,0,0.4), 0 0 0 3px ${color}` }
+            }}
+        >
+            <Box sx={{ width: '100%', paddingBottom: '150%', position: 'relative', background: `${color}15` }}>
+                {image ? (
+                    <img src={image} alt={item.Name ?? ''} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
+                ) : (
+                    <Box sx={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                        <Typography sx={{ fontSize: '1.8rem' }}>🎬</Typography>
+                    </Box>
+                )}
+            </Box>
+            <Box sx={{ p: '6px 7px 7px' }}>
+                <Typography sx={{ fontSize: '0.65rem', fontWeight: 600, color: 'rgba(255,255,255,0.85)', lineHeight: 1.25 }} noWrap>
+                    {item.Name}
+                </Typography>
+                {item.ProductionYear && (
+                    <Typography sx={{ fontSize: '0.58rem', color: TEXT_TERTIARY }}>{item.ProductionYear}</Typography>
+                )}
+            </Box>
+        </Box>
+    );
+};
+
+interface RowProps {
+    catId: string;
+    items: SearchResult[];
+    basePath?: string;
+    onOpen: (item: SearchResult) => void;
+}
+
+const HorizontalRow = ({ catId, items, basePath, onOpen }: RowProps) => {
+    const cat = CATEGORIES.find(c => c.id === catId);
+    if (!cat || !items.length) return null;
+    return (
+        <Box sx={{ mb: 2 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mb: 1 }}>
+                <Box sx={{ color: cat.color, display: 'flex', '& svg': { fontSize: '0.85rem' } }}>{cat.icon}</Box>
+                <Typography sx={{ fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.8px', color: cat.color }}>
+                    {globalize.translate(cat.labelKey)}
+                </Typography>
+                <Typography sx={{ fontSize: '0.65rem', color: 'rgba(255,255,255,0.25)' }}>({items.length})</Typography>
+            </Box>
+            <Box sx={{ display: 'flex', gap: 1, overflowX: 'auto', pb: 0.5, '&::-webkit-scrollbar': { height: '3px' }, '&::-webkit-scrollbar-thumb': { background: `${cat.color}40`, borderRadius: '4px' }, '&::-webkit-scrollbar-track': { background: 'transparent' } }}>
+                {items.map(item => <ResultCard key={item.Id} item={item} color={cat.color} basePath={basePath} onOpen={onOpen} />)}
+            </Box>
+        </Box>
+    );
+};
+
+const CategoryChip = ({ cat, active, onPick }: { cat: Category, active: boolean, onPick: (id: string) => void }) => {
+    const onClick = useCallback(() => onPick(cat.id), [ cat.id, onPick ]);
+    return (
+        <Chip
+            label={globalize.translate(cat.labelKey)}
+            size='small'
+            onClick={onClick}
+            sx={{
+                height: 24,
+                fontSize: '0.7rem',
+                background: active ? `${cat.color}30` : 'rgba(255,255,255,0.05)',
+                border: `1px solid ${active ? cat.color : 'rgba(255,255,255,0.08)'}`,
+                color: active ? '#fff' : 'rgba(255,255,255,0.5)',
+                flexShrink: 0,
+                fontWeight: active ? 600 : 400,
+                transition: 'all 0.15s',
+                '&:hover': { background: `${cat.color}20`, borderColor: cat.color }
+            }}
+        />
+    );
 };
 
 interface SearchDialogProps {
@@ -83,6 +202,9 @@ const SearchDialog = ({ open, onClose }: SearchDialogProps) => {
     /** What had the focus when it opened (the search button): it gets it back on closing. */
     const openerRef = useRef<HTMLElement | null>(null);
     const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const [ settledQuery ] = useDebounceValue(query, 350);
+    // Songs by their lyrics: only in "all" and "music"
+    const lyrics = useLyricsSearch(activeCategory === 'all' || activeCategory === 'music' ? settledQuery : '');
 
     const searchByTerm = useCallback(async (term: string, types: BaseItemKind[], limit: number) => {
         if (!api || !user?.Id) return [];
@@ -102,13 +224,17 @@ const SearchDialog = ({ open, onClose }: SearchDialogProps) => {
     const fetchSimilar = useCallback(async (itemId: string) => {
         if (!api || !user?.Id) return [];
         try {
-            const r = await api.axiosInstance.get(`${api.basePath}/Items/${itemId}/Similar`, { params: { userId: user.Id, limit: 14 } });
+            const r = await api.axiosInstance.get(`${api.basePath}/Items/${itemId}/Similar`, { params: { userId: user.Id, limit: 14 }, headers: { Authorization: api.authorizationHeader } });
             return (r.data?.Items ?? []) as SearchResult[];
         } catch { return []; }
     }, [ api, user ]);
 
     const search = useCallback(async (term: string, catId: string) => {
-        if (!api || !user?.Id || !term) { setResults({}); setSimilar([]); return; }
+        if (!api || !user?.Id || !term) {
+            setResults({});
+            setSimilar([]);
+            return;
+        }
         setLoading(true);
         try {
             const cat = CATEGORIES.find(c => c.id === catId);
@@ -117,7 +243,9 @@ const SearchDialog = ({ open, onClose }: SearchDialogProps) => {
                     CATEGORIES.filter(c => c.id !== 'all').map(async c => ({ id: c.id, items: await searchByTerm(term, c.types, 20) }))
                 );
                 const grouped: Record<string, SearchResult[]> = {};
-                searches.forEach(({ id, items }) => { if (items.length) grouped[id] = items; });
+                searches.forEach(({ id, items }) => {
+                    if (items.length) grouped[id] = items;
+                });
                 setResults(grouped);
                 const first = grouped['movies']?.[0] ?? grouped['shows']?.[0];
                 setSimilar(first?.Id ? await fetchSimilar(first.Id) : []);
@@ -131,8 +259,12 @@ const SearchDialog = ({ open, onClose }: SearchDialogProps) => {
 
     useEffect(() => {
         if (debounceRef.current) clearTimeout(debounceRef.current);
-        debounceRef.current = setTimeout(() => void search(query, activeCategory), 350);
-        return () => { if (debounceRef.current) clearTimeout(debounceRef.current); };
+        debounceRef.current = setTimeout(() => {
+            search(query, activeCategory).catch(() => undefined);
+        }, 350);
+        return () => {
+            if (debounceRef.current) clearTimeout(debounceRef.current);
+        };
     }, [ query, activeCategory, search ]);
 
     useEffect(() => {
@@ -141,7 +273,10 @@ const SearchDialog = ({ open, onClose }: SearchDialogProps) => {
             setTimeout(() => inputRef.current?.focus(), 150);
             return;
         }
-        setQuery(''); setResults({}); setSimilar([]); setActiveCategory('all');
+        setQuery('');
+        setResults({});
+        setSimilar([]);
+        setActiveCategory('all');
         // Closed: the focus goes back where it was (with the remote it would be lost on the page)
         const opener = openerRef.current;
         openerRef.current = null;
@@ -149,28 +284,18 @@ const SearchDialog = ({ open, onClose }: SearchDialogProps) => {
         if (opener?.isConnected && (!active || active === document.body || paperRef.current?.contains(active))) opener.focus();
     }, [ open ]);
 
-    const getImg = (item: SearchResult) => {
-        const tag = item.ImageTags?.['Primary'] ?? item.AlbumPrimaryImageTag;
-        return api && item.Id && tag ? `${api.basePath}/Items/${item.Id}/Images/Primary?tag=${tag}&maxWidth=200&quality=90` : null;
-    };
-
     // A search is kept among the recent ones when it was used: a result opened, or Enter
-    const goTo = (item: SearchResult) => {
+    const goTo = useCallback((item: SearchResult) => {
         addRecentSearch(user?.Id, query);
         onClose();
         navigate(`/details?id=${item.Id}`);
-    };
+    }, [ user?.Id, query, onClose, navigate ]);
+    const onQueryChange = useCallback((e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setQuery(e.target.value), []);
+    const onClear = useCallback(() => setQuery(''), []);
+    const basePath = api?.basePath;
     const onKeyDown = useCallback((e: React.KeyboardEvent) => {
         if (e.key === 'Enter') addRecentSearch(user?.Id, query);
     }, [ query, user?.Id ]);
-
-    /** Enter on a result card does what a click does. */
-    const openOnEnter = useCallback((e: React.KeyboardEvent<HTMLElement>) => {
-        if (e.key !== 'Enter') return;
-        // Used up here: once the search closes the focus is back on its button, which must not take this Enter too
-        e.preventDefault();
-        e.currentTarget.click();
-    }, []);
 
     const onDialogKeyDown = useCallback((e: React.KeyboardEvent) => {
         if (e.key !== 'Escape') return;
@@ -178,65 +303,7 @@ const SearchDialog = ({ open, onClose }: SearchDialogProps) => {
         onClose();
     }, [ onClose ]);
 
-    const hasResults = Object.values(results).some(a => a.length > 0);
-    const ResultCard = ({ item, color }: { item: SearchResult; color: string }) => (
-        <Box
-            role='button'
-            tabIndex={0}
-            aria-label={item.Name ?? ''}
-            onClick={() => goTo(item)}
-            // The remote and the keyboard open it too
-            onKeyDown={openOnEnter}
-            sx={{
-                flexShrink: 0,
-                width: 90,
-                cursor: 'pointer',
-                borderRadius: '10px',
-                overflow: 'hidden',
-                background: 'rgba(255,255,255,0.04)',
-                border: '1px solid rgba(255,255,255,0.06)',
-                transition: 'all 0.18s',
-                '&:hover, &:focus-visible': { outline: 'none', transform: 'scale(1.06) translateY(-3px)', border: `1px solid ${color}`, boxShadow: `0 6px 20px rgba(0,0,0,0.4), 0 0 0 3px ${color}` }
-            }}
-        >
-            <Box sx={{ width: '100%', paddingBottom: '150%', position: 'relative', background: `${color}15` }}>
-                {getImg(item) ? (
-                    <img src={getImg(item)!} alt={item.Name ?? ''} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
-                ) : (
-                    <Box sx={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                        <Typography sx={{ fontSize: '1.8rem' }}>🎬</Typography>
-                    </Box>
-                )}
-            </Box>
-            <Box sx={{ p: '6px 7px 7px' }}>
-                <Typography sx={{ fontSize: '0.65rem', fontWeight: 600, color: 'rgba(255,255,255,0.85)', lineHeight: 1.25 }} noWrap>
-                    {item.Name}
-                </Typography>
-                {item.ProductionYear && (
-                    <Typography sx={{ fontSize: '0.58rem', color: TEXT_TERTIARY }}>{item.ProductionYear}</Typography>
-                )}
-            </Box>
-        </Box>
-    );
-    const HorizontalRow = ({ catId, items }: { catId: string; items: SearchResult[] }) => {
-        const cat = CATEGORIES.find(c => c.id === catId);
-        if (!cat || !items.length) return null;
-        return (
-            <Box sx={{ mb: 2 }}>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mb: 1 }}>
-                    <Box sx={{ color: cat.color, display: 'flex', '& svg': { fontSize: '0.85rem' } }}>{cat.icon}</Box>
-                    <Typography sx={{ fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.8px', color: cat.color }}>
-                        {cat.label}
-                    </Typography>
-                    <Typography sx={{ fontSize: '0.65rem', color: 'rgba(255,255,255,0.25)' }}>({items.length})</Typography>
-                </Box>
-                <Box sx={{ display: 'flex', gap: 1, overflowX: 'auto', pb: 0.5, '&::-webkit-scrollbar': { height: '3px' }, '&::-webkit-scrollbar-thumb': { background: `${cat.color}40`, borderRadius: '4px' }, '&::-webkit-scrollbar-track': { background: 'transparent' } }}>
-                    {items.map(item => <ResultCard key={item.Id} item={item} color={cat.color} />)}
-                </Box>
-            </Box>
-        );
-    };
-
+    const hasResults = lyrics.length > 0 || Object.values(results).some(a => a.length > 0);
     return (
         <>
             {/* Overlay difuminado — clic fuera cierra */}
@@ -293,7 +360,7 @@ const SearchDialog = ({ open, onClose }: SearchDialogProps) => {
                         <TextField
                             inputRef={inputRef}
                             value={query}
-                            onChange={e => setQuery(e.target.value)}
+                            onChange={onQueryChange}
                             onKeyDown={onKeyDown}
                             placeholder={globalize.translate('SearchPlaceholder')}
                             fullWidth
@@ -305,7 +372,7 @@ const SearchDialog = ({ open, onClose }: SearchDialogProps) => {
                             }}
                         />
                         {query && (
-                            <IconButton aria-label={globalize.translate('ClearSearch')} size='small' onClick={() => setQuery('')} sx={{ color: TEXT_TERTIARY, p: 0.5, '&:hover': { color: '#fff' } }}>
+                            <IconButton aria-label={globalize.translate('ClearSearch')} size='small' onClick={onClear} sx={{ color: TEXT_TERTIARY, p: 0.5, '&:hover': { color: '#fff' } }}>
                                 <CloseIcon sx={{ fontSize: '1rem' }} />
                             </IconButton>
                         )}
@@ -318,25 +385,7 @@ const SearchDialog = ({ open, onClose }: SearchDialogProps) => {
                     {/* Chips de filtro — solo si hay query */}
                     {query.length > 0 && (
                         <Box sx={{ px: 2, pb: 1, display: 'flex', gap: 0.75, overflowX: 'auto', flexShrink: 0, '&::-webkit-scrollbar': { display: 'none' } }}>
-                            {CATEGORIES.map(cat => (
-                                <Chip
-                                    key={cat.id}
-                                    label={cat.label}
-                                    size='small'
-                                    onClick={() => setActiveCategory(cat.id)}
-                                    sx={{
-                                        height: 24,
-                                        fontSize: '0.7rem',
-                                        background: activeCategory === cat.id ? `${cat.color}30` : 'rgba(255,255,255,0.05)',
-                                        border: `1px solid ${activeCategory === cat.id ? cat.color : 'rgba(255,255,255,0.08)'}`,
-                                        color: activeCategory === cat.id ? '#fff' : 'rgba(255,255,255,0.5)',
-                                        flexShrink: 0,
-                                        fontWeight: activeCategory === cat.id ? 600 : 400,
-                                        transition: 'all 0.15s',
-                                        '&:hover': { background: `${cat.color}20`, borderColor: cat.color }
-                                    }}
-                                />
-                            ))}
+                            {CATEGORIES.map(cat => <CategoryChip key={cat.id} cat={cat} active={activeCategory === cat.id} onPick={setActiveCategory} />)}
                         </Box>
                     )}
 
@@ -349,22 +398,25 @@ const SearchDialog = ({ open, onClose }: SearchDialogProps) => {
                         '&::-webkit-scrollbar-thumb': { background: 'rgba(0,164,220,0.3)', borderRadius: '4px' },
                         '&::-webkit-scrollbar-track': { background: 'transparent' }
                     }}>
-                        {!query ? (
+                        {!query && (
                             // The same start as the search page: recent searches, continue watching, latest (asked only
                             // while the window is open: it stays mounted when closed)
                             <Box sx={{ mx: -2, '& .qh': { '--qh-gutter': '16px', '--qh-card': '112px', '--qh-wide': '220px' } }}>
                                 {open && <SearchStart onPick={setQuery} onNavigate={onClose} />}
                             </Box>
-                        ) : !hasResults && !loading ? (
+                        )}
+                        {!!query && !hasResults && !loading && (
                             <Box sx={{ py: 2, textAlign: 'center' }}>
                                 <Typography sx={{ color: TEXT_TERTIARY, fontSize: '0.85rem' }}>
                                     {globalize.translate('SearchResultsEmpty').replace('{0}', query)}
                                 </Typography>
                             </Box>
-                        ) : (
+                        )}
+                        {!!query && (hasResults || loading) && (
                             <>
+                                <LyricsMatches found={lyrics} compact onPlayed={onClose} />
                                 {Object.entries(results).map(([ catId, items ]) => (
-                                    <HorizontalRow key={catId} catId={catId} items={items} />
+                                    <HorizontalRow key={catId} catId={catId} items={items} basePath={basePath} onOpen={goTo} />
                                 ))}
                                 {similar.length > 0 && (
                                     <Box sx={{ mb: 1 }}>
@@ -375,7 +427,7 @@ const SearchDialog = ({ open, onClose }: SearchDialogProps) => {
                                             </Typography>
                                         </Box>
                                         <Box sx={{ display: 'flex', gap: 1, overflowX: 'auto', pb: 0.5, '&::-webkit-scrollbar': { height: '3px' }, '&::-webkit-scrollbar-thumb': { background: 'rgba(249,168,37,0.4)', borderRadius: '4px' } }}>
-                                            {similar.map(item => <ResultCard key={item.Id} item={item} color='#f9a825' />)}
+                                            {similar.map(item => <ResultCard key={item.Id} item={item} color='#f9a825' basePath={basePath} onOpen={goTo} />)}
                                         </Box>
                                     </Box>
                                 )}
