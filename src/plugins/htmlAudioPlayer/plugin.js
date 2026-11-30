@@ -100,6 +100,20 @@ function requireHlsPlayer(callback) {
     });
 }
 
+/**
+ * The sound of the music goes through this context (normalization, equalizer, visualizer). "playback" gives it the
+ * larger buffers meant for music: with the default ones (for games, 10 ms) a phone that is busy for a moment runs out
+ * of sound, and it is heard as clicks, jumps and a dirty sound.
+ */
+function createMusicContext(AudioContext) {
+    try {
+        return new AudioContext({ latencyHint: 'playback' });
+    } catch {
+        // Old browsers take no options
+        return new AudioContext();
+    }
+}
+
 function enableHlsPlayer(url, item, mediaSource, mediaType) {
     if (!htmlMediaHelper.enableHlsJsPlayer(mediaSource.RunTimeTicks, mediaType)) {
         return Promise.reject();
@@ -538,7 +552,7 @@ class HtmlAudioPlayer {
             try {
                 const AudioContext = window.AudioContext || window.webkitAudioContext; /* eslint-disable-line compat/compat */
 
-                const audioCtx = new AudioContext();
+                const audioCtx = createMusicContext(AudioContext);
                 const source = audioCtx.createMediaElementSource(elem);
 
                 const gainNode = audioCtx.createGain();

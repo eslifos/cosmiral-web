@@ -441,6 +441,8 @@ function getSpeakerCount() {
         const audioCtx = new AudioContext();
 
         maxChannelCount = audioCtx.destination.maxChannelCount;
+        // Only asked to count the speakers: left open it keeps a second output of sound running next to the music
+        audioCtx.close?.()?.catch(() => undefined);
     }
 
     return maxChannelCount;
