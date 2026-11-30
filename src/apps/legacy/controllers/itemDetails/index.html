@@ -171,6 +171,12 @@
                         <div class="programGuide"></div>
                     </div>
 
+                    <div class="artistPopularSection hide verticalSection detailVerticalSection">
+                        <h2 class="sectionTitle sectionTitle-cards">${MhPopular}</h2>
+                        <ol class="artistPopular-list"></ol>
+                        <button is="emby-button" type="button" class="raised raised-mini artistPopular-toggle hide" aria-expanded="false"></button>
+                    </div>
+
                     <div id="listChildrenCollapsible" class="hide verticalSection detailVerticalSection">
                         <h2 class="sectionTitle sectionTitle-cards hide">
                             <span></span>
@@ -278,6 +284,13 @@
                 <div is="emby-scroller" class="padded-top-focusscale padded-bottom-focusscale no-padding" data-centerfocus="true">
                     <div is="emby-itemscontainer" class="scrollSlider focuscontainer-x itemsContainer similarContent"></div>
                 </div>
+            </div>
+
+            <div class="artistBioSection hide verticalSection detailVerticalSection padded-right">
+                <details class="artistBio">
+                    <summary class="sectionTitle sectionTitle-cards">${MhBiography}</summary>
+                    <p class="artistBio-text"></p>
+                </details>
             </div>
         </div>
     </div>

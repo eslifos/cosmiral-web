@@ -1,0 +1,136 @@
+// Artist: popular songs (5 that open to 10, with their plays), discography in tabs and the biography folded
+.artistPopular-list {
+    display: grid;
+    gap: 4px;
+    max-width: 960px;
+    margin: 0 0 10px;
+    padding: 0;
+    list-style: none;
+}
+
+.artistPopular-song {
+    display: grid;
+    grid-template-columns: 2em 48px minmax(0, 1fr) auto;
+    gap: 14px;
+    align-items: center;
+    width: 100%;
+    min-height: 56px;
+    padding: 6px 12px;
+    border: 0;
+    border-radius: 10px;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    background: transparent;
+
+    &:hover,
+    &:focus-visible {
+        background: rgba(255, 255, 255, 0.1);
+    }
+
+    &:focus-visible {
+        outline: 3px solid #fff;
+    }
+
+    img,
+    .artistPopular-empty {
+        display: grid;
+        place-items: center;
+        width: 48px;
+        height: 48px;
+        border-radius: 6px;
+        object-fit: cover;
+        background: rgba(255, 255, 255, 0.08);
+    }
+}
+
+.artistPopular-n {
+    color: rgba(255, 255, 255, 0.6);
+    font-weight: 800;
+    text-align: right;
+}
+
+.artistPopular-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+
+    b,
+    small {
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+    }
+
+    small {
+        color: rgba(255, 255, 255, 0.6);
+    }
+}
+
+.artistPopular-plays {
+    color: rgba(255, 255, 255, 0.6);
+    font-size: 0.9em;
+    white-space: nowrap;
+}
+
+.discographyTabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 4px 0 16px;
+}
+
+.discographyTab {
+    min-height: 44px;
+    padding: 8px 18px;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 999px;
+    color: inherit;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+    background: rgba(255, 255, 255, 0.05);
+
+    span {
+        opacity: 0.65;
+    }
+
+    &.is-active {
+        border-color: transparent;
+        color: #fff;
+        background: #00a4dc;
+    }
+
+    &:focus-visible {
+        outline: 3px solid #fff;
+        outline-offset: 2px;
+    }
+}
+
+.artistBio {
+    max-width: 960px;
+
+    summary {
+        min-height: 44px;
+        cursor: pointer;
+
+        &:focus-visible {
+            outline: 3px solid #fff;
+        }
+    }
+}
+
+.artistBio-text {
+    white-space: pre-line;
+    line-height: 1.6;
+}
+
+// TV: read from the couch
+.layout-tv {
+    .artistPopular-song,
+    .discographyTab,
+    .artistBio-text {
+        font-size: max(var(--tv-min-text, 20px), 1em);
+    }
+}

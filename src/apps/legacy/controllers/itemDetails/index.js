@@ -38,6 +38,7 @@ import { download } from 'scripts/fileDownloader';
 import { canDownloadItem } from 'apps/modern/features/downloads/support';
 import { getReadableSize } from 'utils/file';
 import { otherVersionsOf } from 'utils/releaseType';
+import { renderArtistBio, renderArtistPopular, renderSimilarArtists } from './artistSections';
 import libraryMenu from 'scripts/libraryMenu';
 import { arrangeTvSections, renderTvEpisodes, setTvPlayLabels } from './cosmicTvDetails';
 import * as userSettings from 'scripts/settings/userSettings';
@@ -1329,7 +1330,7 @@ function renderDetails(page, instance, item, apiClient, context) {
     }
 
     renderItemCollections(page, item, apiClient, context);
-    renderSimilarItems(page, item, context);
+    renderArtistAndSimilar(page, item, context);
     renderMoreFromSeason(page, item, apiClient);
     renderSeasonNav(page, item, apiClient);
     renderMoreFromArtist(page, item, apiClient);
@@ -1608,6 +1609,20 @@ function renderItemCollections(page, item, apiClient, context) {
         }).catch(() => {
             section.classList.add('hide');
         });
+}
+
+/**
+ * An artist: its popular songs, similar artists by how they sound and its biography; anything else (or an artist
+ * without plays nor analysis), the similar items of Jellyfin.
+ */
+function renderArtistAndSimilar(page, item, context) {
+    renderArtistBio(page, item);
+    renderArtistPopular(page, item)
+        .then(popular => renderSimilarArtists(page, item, popular))
+        .then(done => {
+            if (!done) renderSimilarItems(page, item, context);
+        })
+        .catch(() => renderSimilarItems(page, item, context));
 }
 
 function renderSimilarItems(page, item, context) {

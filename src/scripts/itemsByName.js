@@ -37,11 +37,8 @@ const ALBUM_CARDS = {
 /** Every album of an artist in one request (they are grouped here, not by the server). */
 const DISCOGRAPHY_LIMIT = 500;
 
-function getDiscographySectionHtml(section) {
-    let html = '<div class="verticalSection" data-type="MusicAlbum">';
-    html += '<div class="sectionTitleContainer sectionTitleContainer-cards">';
-    html += '<h2 class="sectionTitle sectionTitle-cards">' + globalize.translate(section.label) + '</h2>';
-    html += '</div>';
+function getDiscographySectionHtml(section, index) {
+    let html = '<div class="verticalSection discographyPanel' + (index ? ' hide' : '') + '" data-type="MusicAlbum" role="tabpanel" id="discography-' + index + '">';
     html += '<div is="emby-itemscontainer" class="itemsContainer padded-right vertical-wrap">';
     html += cardBuilder.getCardsHtml({ ...ALBUM_CARDS, items: section.items });
     html += '</div>';
@@ -49,7 +46,37 @@ function getDiscographySectionHtml(section) {
     return html;
 }
 
-/** The albums of an artist separated into albums, singles and EPs, live, compilations, remixes and other versions. */
+/** One tab per kind of release, with how many there are; the first one open. */
+function getDiscographyTabsHtml(sections) {
+    let html = '<h2 class="sectionTitle sectionTitle-cards">' + globalize.translate('MhDiscography') + '</h2>';
+    html += '<div class="discographyTabs" role="tablist">';
+    html += sections.map(function (section, index) {
+        return '<button type="button" role="tab" class="discographyTab' + (index ? '' : ' is-active') + '" data-index="' + index
+            + '" aria-controls="discography-' + index + '" aria-selected="' + (index ? 'false' : 'true') + '">'
+            + globalize.translate(section.label) + ' <span>' + section.items.length + '</span></button>';
+    }).join('');
+    html += '</div>';
+    return html;
+}
+
+function onDiscographyTab(e) {
+    const tab = e.target.closest('.discographyTab');
+    if (!tab) return;
+    const element = e.currentTarget;
+    element.querySelectorAll('.discographyTab').forEach(function (other) {
+        const active = other === tab;
+        other.classList.toggle('is-active', active);
+        other.setAttribute('aria-selected', String(active));
+    });
+    element.querySelectorAll('.discographyPanel').forEach(function (panel, index) {
+        panel.classList.toggle('hide', String(index) !== tab.dataset.index);
+    });
+}
+
+/**
+ * The albums of an artist in tabs: albums, singles and EPs, live, compilations, remixes and other versions, the
+ * newest first.
+ */
 function loadDiscography(element, item) {
     const query = getQuery({ ...ALBUMS_QUERY, Limit: DISCOGRAPHY_LIMIT }, item);
     const apiClient = ServerConnections.getApiClient(item.ServerId);
@@ -60,7 +87,9 @@ function loadDiscography(element, item) {
             return;
         }
 
-        element.innerHTML = sections.map(getDiscographySectionHtml).join('');
+        element.innerHTML = getDiscographyTabsHtml(sections) + sections.map(getDiscographySectionHtml).join('');
+        element.classList.add('verticalSection', 'discography');
+        element.addEventListener('click', onDiscographyTab);
         imageLoader.lazyChildren(element);
     });
 }
