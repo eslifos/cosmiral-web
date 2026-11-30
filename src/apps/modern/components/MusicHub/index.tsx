@@ -20,6 +20,7 @@ import { type Mix, type MixKind, MixCard, mixName, playMix, useMixes, useMixSong
 import { type RadioSeed, startRadio } from './radio';
 import { ArtistRadio, TimeTravelChips, useRadioArtists } from './RadioHub';
 import { NewSmartList, type SmartList, SmartListCard, SmartListEditor, useSmartLists } from './SmartLists';
+import YearInMusic from './YearInMusic';
 
 import './musicHub.scss';
 import './mixes.scss';
@@ -251,6 +252,9 @@ const MusicHub: FC<{ parentId: string, name: string }> = ({ parentId, name }) =>
                     <div className='mh-tiles focuscontainer-x'>{lately.map(i => <QuickTile key={i.Id} api={api} item={i} serverId={serverId} />)}</div>
                 </Section>
             )}
+
+            {/* The year of the listener, once they played music this year */}
+            <YearInMusic api={api} userId={user.Id} serverId={serverId} />
 
             {ownMixes.length > 0 && (
                 <Section title={globalize.translate('MhMixes')}>

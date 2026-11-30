@@ -4063,5 +4063,16 @@
     "MhYourMusic": "Your music",
     "ApCarMode": "Car mode",
     "ApCarExit": "Exit",
-    "ApSleepEndSong": "End of this song"
+    "ApSleepEndSong": "End of this song",
+    "MhYearTitle": "Your {0} in music",
+    "MhYearMinutes": "minutes listening",
+    "MhYearSongs": "different songs",
+    "MhYearArtists": "artists",
+    "MhYearTopSong": "Your song of the year:",
+    "MhYearTopArtists": "Your artists",
+    "MhYearTopSongs": "Your songs",
+    "MhYearTopAlbums": "Your albums",
+    "MhYearTopGenres": "Your genres",
+    "MhYearCardLine": "{0} minutes",
+    "MhYearSaved": "Image saved in your downloads"
 }
