@@ -10,19 +10,33 @@ function onOrientationChangeSuccess() {
 
 function onOrientationChangeError(err) {
     orientationLocked = false;
-    console.error('error locking orientation: ' + err);
+    // Usual outside full screen or on a device that does not rotate
+    console.info('orientation not locked: ' + err);
+}
+
+/**
+ * The function that locks (or unlocks) the screen, called on the screen object: screen.orientation.lock called
+ * loose fails with "Illegal invocation", and the video never turned to landscape on Android.
+ */
+function screenCall(modern, legacyNames) {
+    const screen = window.screen;
+    if (typeof screen.orientation?.[modern] === 'function') {
+        return (...args) => screen.orientation[modern](...args);
+    }
+    const legacy = legacyNames.map(name => screen[name]).find(fn => typeof fn === 'function');
+    return legacy ? (...args) => legacy.apply(screen, args) : null;
 }
 
 Events.on(playbackManager, 'playbackstart', function (e, player) {
     const isLocalVideo = player.isLocalPlayer && !player.isExternalPlayer && playbackManager.isPlayingVideo(player);
 
     if (isLocalVideo && layoutManager.mobile) {
-        const lockOrientation = window.screen.lockOrientation || window.screen.mozLockOrientation || window.screen.msLockOrientation || (window.screen.orientation?.lock);
+        const lockOrientation = screenCall('lock', [ 'lockOrientation', 'mozLockOrientation', 'msLockOrientation' ]);
 
         if (lockOrientation) {
             try {
                 const promise = lockOrientation('landscape');
-                if (promise.then) {
+                if (promise?.then) {
                     promise.then(onOrientationChangeSuccess, onOrientationChangeError);
                 } else {
                     // returns a boolean
@@ -37,7 +51,7 @@ Events.on(playbackManager, 'playbackstart', function (e, player) {
 
 Events.on(playbackManager, 'playbackstop', function (e, playbackStopInfo) {
     if (orientationLocked && !playbackStopInfo.nextMediaType) {
-        const unlockOrientation = window.screen.unlockOrientation || window.screen.mozUnlockOrientation || window.screen.msUnlockOrientation || (window.screen.orientation?.unlock);
+        const unlockOrientation = screenCall('unlock', [ 'unlockOrientation', 'mozUnlockOrientation', 'msUnlockOrientation' ]);
 
         if (unlockOrientation) {
             try {
