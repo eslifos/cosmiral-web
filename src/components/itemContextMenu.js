@@ -1,5 +1,6 @@
 import { BaseItemKind } from '@jellyfin/sdk/lib/generated-client/models/base-item-kind';
 import { getLibraryApi } from '@jellyfin/sdk/lib/utils/api/library-api';
+import { canDislike, isDisliked, setDisliked } from '../scripts/dislike';
 
 import { DOWNLOADABLE_TYPES, canDownloadItem } from 'apps/modern/features/downloads/support';
 import { AppFeature } from 'constants/appFeature';
@@ -171,6 +172,13 @@ export async function getCommands(options) {
                 icon: 'playlist_add'
             });
         }
+    }
+
+    // "I don't like it": it does not come back in the radios and mixes of the user
+    if (canDislike(item) && options.dislike !== false) {
+        commands.push(isDisliked(item) ?
+            { name: globalize.translate('DislikeRemove'), id: 'dislike', icon: 'thumb_down_off_alt' } :
+            { name: globalize.translate('Dislike'), id: 'dislike', icon: 'thumb_down' });
     }
 
     // A song can go to a list on the TV too (its dialog chooses the list with the remote)
@@ -644,6 +652,9 @@ function executeCommand(item, id, options) {
             case 'shuffle':
                 playbackManager.shuffle(item);
                 getResolveFunction(resolve, id)();
+                break;
+            case 'dislike':
+                setDisliked(item, !isDisliked(item)).then(getResolveFunction(resolve, id, true), getResolveFunction(resolve, id));
                 break;
             case 'instantmix':
                 playbackManager.instantMix(item);

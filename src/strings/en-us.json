@@ -4109,5 +4109,10 @@
     "LrRemoved": "{0} removed from your stations",
     "LrFavoriteFailed": "It could not be saved. Try again.",
     "LysTitle": "By its lyrics",
-    "LysPlay": "Play {0} by {1}"
+    "LysPlay": "Play {0} by {1}",
+    "Dislike": "I don't like it",
+    "DislikeRemove": "Remove \"I don't like it\"",
+    "DislikeDone": "{0} won't play again in your radios and mixes",
+    "DislikeUndone": "{0} can play again in your radios",
+    "DislikeFailed": "It couldn't be saved. Try again."
 }

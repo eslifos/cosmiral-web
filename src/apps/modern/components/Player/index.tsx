@@ -29,6 +29,7 @@ import { useApi } from 'hooks/useApi';
 import { useToggleFavoriteMutation } from 'hooks/useFetchItems';
 import globalize from 'lib/globalize';
 import { openClassicDialog } from 'scripts/tvModals';
+import { canDislike, isDisliked, setDisliked } from 'scripts/dislike';
 import Events from 'utils/events';
 
 import { useBottomSpace } from '../FloatingNav/bottomSpace';
@@ -1260,13 +1261,19 @@ const addToPlaylist = async (itemIds: string[], serverId: string) => {
     await new PlaylistEditor().show({ items: itemIds, serverId }).catch(() => undefined);
 };
 
-/** "⋯": add what plays to a playlist, and close the player (it ends the playback; there is no stop button). */
+/** "I don't like it" in a menu, or taking it back. */
+const dislikeCommand = (item: BaseItemDto) => (isDisliked(item) ?
+    { id: 'dislike', name: globalize.translate('DislikeRemove'), icon: 'thumb_down_off_alt' } :
+    { id: 'dislike', name: globalize.translate('Dislike'), icon: 'thumb_down' });
+
+/** "⋯": add what plays to a playlist, mark it as "I don't like it", and close the player (it ends the playback). */
 const MoreButton: FC<{ item: BaseItemDto, onStop: () => void, onCar?: () => void }> = ({ item, onStop, onCar }) => {
     const button = useRef<HTMLButtonElement>(null);
     const onClick = useCallback(() => {
         const canList = !!item.Id && (item.MediaType === 'Audio' || item.MediaType === 'Video');
         const items = [
             ...(canList ? [ { id: 'playlist', name: globalize.translate('AddToPlaylist'), icon: 'playlist_add' } ] : []),
+            ...(canDislike(item) ? [ dislikeCommand(item) ] : []),
             ...(onCar ? [ { id: 'car', name: globalize.translate('ApCarMode'), icon: 'directions_car' } ] : []),
             { id: 'close', name: globalize.translate('ApClosePlayer'), icon: 'close' }
         ];
@@ -1277,6 +1284,10 @@ const MoreButton: FC<{ item: BaseItemDto, onStop: () => void, onCar?: () => void
             }
             if (id === 'car') {
                 onCar?.();
+                return;
+            }
+            if (id === 'dislike') {
+                void setDisliked(item, !isDisliked(item));
                 return;
             }
             if (id === 'playlist' && item.Id) void addToPlaylist([ item.Id ], item.ServerId ?? '');

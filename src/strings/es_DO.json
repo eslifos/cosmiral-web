@@ -4109,5 +4109,10 @@
     "LrRemoved": "{0} se quitó de tus estaciones",
     "LrFavoriteFailed": "No se pudo guardar. Intenta de nuevo.",
     "LysTitle": "Por su letra",
-    "LysPlay": "Reproducir {0} de {1}"
+    "LysPlay": "Reproducir {0} de {1}",
+    "Dislike": "No me gusta",
+    "DislikeRemove": "Quitar «No me gusta»",
+    "DislikeDone": "{0} ya no sonará en tus radios ni mezclas",
+    "DislikeUndone": "{0} puede volver a sonar en tus radios",
+    "DislikeFailed": "No se pudo guardar. Intenta de nuevo."
 }
