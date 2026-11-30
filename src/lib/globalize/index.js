@@ -4,6 +4,7 @@ import { EventType } from 'constants/eventType';
 import { currentSettings as userSettings } from 'scripts/settings/userSettings';
 import Events from 'utils/events';
 import { updateLocale } from 'utils/dateFnsLocale';
+import { whenStartupDone } from 'utils/startupDone';
 
 const Direction = {
     rtl: 'rtl',
@@ -20,6 +21,8 @@ const allTranslations = {};
  */
 let currentCulture;
 let currentDateTimeCulture;
+/** The language before the last change: its words fill in while the dictionary of the new one arrives. */
+let previousCulture;
 let isRTL = false;
 
 export function getCurrentLocale() {
@@ -104,6 +107,7 @@ export function updateCurrentCulture() {
     currentCulture = normalizeLocaleName(culture);
 
     if (lastCulture !== currentCulture) {
+        if (lastCulture) previousCulture = lastCulture;
         document.documentElement.setAttribute('lang', currentCulture);
         Events.trigger(document, EventType.LANGUAGE_CHANGE, [ currentCulture ]);
     }
@@ -133,9 +137,14 @@ function ensureTranslations(culture) {
         ensureTranslation(allTranslations[i], culture);
     }
     if (culture !== FALLBACK_CULTURE) {
-        for (const i in allTranslations) {
-            ensureTranslation(allTranslations[i], FALLBACK_CULTURE);
-        }
+        // A complete language (see loadStrings) does not need English during the start
+        const when = COMPLETE_LOCALES.test(culture) ? whenStartupDone() : Promise.resolve();
+        void when.then(() => {
+            for (const i in allTranslations) {
+                ensureTranslation(allTranslations[i], FALLBACK_CULTURE)
+                    .catch(err => console.warn('[globalize] fallback dictionary not loaded', err));
+            }
+        });
     }
 }
 
@@ -183,14 +192,17 @@ export function loadStrings(options) {
         optionsName = options.name;
         register(options);
     }
-    promises.push(ensureTranslation(allTranslations[optionsName], locale));
-    const fallback = ensureTranslation(allTranslations[optionsName], FALLBACK_CULTURE);
+    const own = ensureTranslation(allTranslations[optionsName], locale);
+    promises.push(own);
     // Spanish has every word of the app (src/strings/es*.json are kept complete): the English one, only a fallback,
-    // comes meanwhile instead of holding the start (on a phone with 4G it took a second and a half)
+    // neither holds the start nor shares the network with it (on a phone with 4G that took a second and a half); it
+    // comes once the first screen is shown
     if (optionsName === 'core' && COMPLETE_LOCALES.test(locale)) {
-        fallback.catch(err => console.warn('[globalize] fallback dictionary not loaded', err));
+        Promise.all([ own, whenStartupDone() ])
+            .then(() => ensureTranslation(allTranslations[optionsName], FALLBACK_CULTURE))
+            .catch(err => console.warn('[globalize] fallback dictionary not loaded', err));
     } else {
-        promises.push(fallback);
+        promises.push(ensureTranslation(allTranslations[optionsName], FALLBACK_CULTURE));
     }
     return Promise.all(promises);
 }
@@ -253,6 +265,13 @@ function translateKeyFromModule(key, module) {
     dictionary = getDictionary(module, FALLBACK_CULTURE);
     if (dictionary?.[key]) {
         return dictionary[key];
+    }
+
+    // The language just changed (the one of the person, known once signed in) and its words did not arrive yet:
+    // those of the language before, not the key (a complete language does not load English during the start)
+    const previous = previousCulture && getDictionary(module, previousCulture);
+    if (previous?.[key]) {
+        return previous[key];
     }
 
     if (!dictionary || isEmpty(dictionary)) {

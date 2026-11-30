@@ -88,6 +88,25 @@ class ServerConnections extends ConnectionManager {
         });
     }
 
+    /**
+     * With a kept session the start connects as soon as it knows the server, while the screens of the app load (on a
+     * phone the four requests of the connection were a second and a half after them). The first screen takes the
+     * result (components/ConnectionRequired) instead of connecting again.
+     */
+    connectEarly() {
+        if (this.earlyConnection) return;
+        this.earlyConnection = this.connect();
+        // Nobody may take it (the server does not answer and the list of servers opens)
+        this.earlyConnection.catch(err => console.warn('[ServerConnections] early connection failed', err));
+    }
+
+    /** The connection started by the start, once: then null. */
+    takeEarlyConnection() {
+        const connection = this.earlyConnection ?? null;
+        this.earlyConnection = null;
+        return connection;
+    }
+
     setLocalApiClient(apiClient) {
         if (apiClient) {
             this.localApiClient = apiClient;

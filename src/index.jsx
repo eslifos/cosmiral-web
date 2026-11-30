@@ -19,8 +19,9 @@ import { loadCoreDictionary } from 'lib/globalize/loader';
 import getServerAddress from 'lib/jellyfin-apiclient/utils/getServerAddress';
 import { loadCjkFonts } from 'utils/cjkFonts';
 import { watchForUpdate } from 'utils/serviceWorkerUpdate';
+import { whenStartupDone } from 'utils/startupDone';
 import { prefetchHome } from 'apps/modern/components/QuickHome/prefetch';
-import { setPluginsLoading } from 'components/pluginsReady';
+import { setPluginsLoader } from 'components/pluginsReady';
 import { initialize as initializeAutoCast } from 'scripts/autocast';
 import browser from './scripts/browser';
 import keyboardNavigation from './scripts/keyboardNavigation';
@@ -68,6 +69,9 @@ const RESOURCE_TIMING_ENTRIES = 1500;
 async function init() {
     // First of all, inside an app's web view: no service worker in the way of the next opening
     if (isInAppWebView()) removeServiceWorker();
+
+    // The words of the app are asked first of all: the start waits for them before greeting the server
+    const dictionaryLoaded = loadCoreDictionary();
 
     if (typeof performance.setResourceTimingBufferSize === 'function') {
         performance.setResourceTimingBufferSize(RESOURCE_TIMING_ENTRIES);
@@ -134,16 +138,11 @@ build: ${__JF_BUILD_VERSION__}`);
     // Initialize automatic (default) cast target
     initializeAutoCast();
 
-    // The plugins (players, screensavers, SyncPlay) load once the app is drawn: before, they took the network the
-    // home needs. Playing waits for them (components/pluginsReady)
-    let drawn;
-    const afterDrawn = new Promise(resolve => {
-        drawn = resolve;
-    });
-    const pluginsLoaded = afterDrawn.then(() => loadPlugins());
-    setPluginsLoading(pluginsLoaded);
+    // The plugins (players, screensavers, SyncPlay) load once the first screen is shown: before, they took the
+    // network the home needs. Playing loads them at once if they are not there yet (components/pluginsReady)
+    setPluginsLoader(() => loadPlugins().catch(err => console.error('[plugins] could not load', err)), whenStartupDone());
 
-    await loadCoreDictionary();
+    await dictionaryLoaded;
     // Update localization on user changes
     Events.on(ServerConnections, 'localusersignedin', globalize.updateCurrentCulture);
     Events.on(ServerConnections, 'localusersignedout', globalize.updateCurrentCulture);
@@ -164,8 +163,6 @@ build: ${__JF_BUILD_VERSION__}`);
         import('./styles/ios.scss');
     }
 
-    pluginsLoaded.catch(err => console.error('[plugins] could not load', err));
-
     // Register API request error handlers
     ServerConnections.getApiClients().forEach(apiClient => {
         Events.off(apiClient, 'requestfail', appRouter.onRequestFail);
@@ -178,6 +175,9 @@ build: ${__JF_BUILD_VERSION__}`);
 
     // Start server notifications
     initializeServerConnections();
+
+    // With a kept session the connection (user, settings) starts now too, while the screens load
+    if (serverUrl && lastServer?.AccessToken) ServerConnections.connectEarly();
 
     // The server must answer before the app opens (or the device has downloads to open without it)
     stopWatchdog();
@@ -197,7 +197,6 @@ build: ${__JF_BUILD_VERSION__}`);
 
     // Render the app
     await renderApp();
-    drawn();
 
     // Load platform specific features
     loadPlatformFeatures();

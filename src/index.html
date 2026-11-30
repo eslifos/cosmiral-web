@@ -2,6 +2,7 @@
 <html dir="ltr">
 <head>
     <meta charset="utf-8">
+    <script type="application/json" id="jfTranslations">__JF_TRANSLATIONS__</script>
     <script>
         /*
          * The start never stays on the logo. If a file of the start cannot be loaded (usually a new version is being
@@ -103,6 +104,50 @@
             setTimeout(function () {
                 if (!started) failed();
             }, 15000);
+        }());
+
+        /*
+         * The words of the app, from the first moment: the page asks for the dictionary of its language together with
+         * the start bundles (on a phone with 4G it came a second and a half later, after they ran). The same choice as
+         * src/lib/globalize: the language chosen in the app, the one of the page, the one of the device. The build
+         * writes the file of each language here.
+         */
+        (function () {
+            var files;
+            try {
+                files = JSON.parse(document.getElementById('jfTranslations').textContent);
+            } catch (e) {
+                // Not filled (development server)
+                return;
+            }
+
+            function chosen() {
+                try {
+                    var servers = JSON.parse(localStorage.getItem('jellyfin_credentials') || '{}').Servers || [];
+                    servers.sort(function (a, b) {
+                        return (b.DateLastAccessed || 0) - (a.DateLastAccessed || 0);
+                    });
+                    var user = servers[0] && servers[0].UserId;
+                    return user ? localStorage.getItem(user + '-language') : null;
+                } catch (e) {
+                    return null;
+                }
+            }
+
+            function preload(file) {
+                if (!file) return;
+                var link = document.createElement('link');
+                link.rel = 'preload';
+                link.as = 'script';
+                link.href = file;
+                document.head.appendChild(link);
+            }
+
+            var lang = (chosen() || document.documentElement.getAttribute('data-culture') || navigator.language || navigator.userLanguage || 'en-us').replace('_', '-').toLowerCase();
+            var own = files[lang] || files[lang.split('-')[0]] || files['en-us'];
+            preload(own);
+            // Spanish has every word: English, only a fallback, comes later
+            if (!/^es(-|$)/.test(lang)) preload(files['en-us'] !== own && files['en-us']);
         }());
     </script>
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">

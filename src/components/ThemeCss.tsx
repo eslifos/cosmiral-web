@@ -8,7 +8,7 @@ interface ThemeCssProps {
     dashboard?: boolean
 }
 
-const getThemeUrl = (id: string) => `themes/${id}/theme.css`;;
+const getThemeUrl = (id: string) => `themes/${id}/theme.css`;
 
 const DEFAULT_THEME_URL = getThemeUrl(getDefaultTheme().id);
 
@@ -16,7 +16,11 @@ const ThemeCss: FC<ThemeCssProps> = ({
     dashboard = false
 }) => {
     const { theme, dashboardTheme } = useUserTheme();
-    const [ themeUrl, setThemeUrl ] = useState(DEFAULT_THEME_URL);
+    // The theme of the person from the first drawing when it is already known (see hooks/useUserSettings)
+    const [ themeUrl, setThemeUrl ] = useState(() => {
+        const id = dashboard ? dashboardTheme : theme;
+        return id ? getThemeUrl(id) : DEFAULT_THEME_URL;
+    });
 
     useEffect(() => {
         const id = dashboard ? dashboardTheme : theme;

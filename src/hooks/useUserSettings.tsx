@@ -44,8 +44,10 @@ export const useUserSettings = () => useContext(UserSettingsContext);
 export const UserSettingsProvider: FC<PropsWithChildren<unknown>> = ({ children }) => {
     const [ customCss, setCustomCss ] = useState<string>();
     const [ disableCustomCss, setDisableCustomCss ] = useState(false);
-    const [ theme, setTheme ] = useState<string>();
-    const [ dashboardTheme, setDashboardTheme ] = useState<string>();
+    // The themes as kept from the first drawing: the start connects before drawing, and the page does not load the
+    // default theme first and the one of the person after it
+    const [ theme, setTheme ] = useState<string | undefined>(() => userSettings.theme());
+    const [ dashboardTheme, setDashboardTheme ] = useState<string | undefined>(() => userSettings.dashboardTheme());
     const [ dateTimeLocale, setDateTimeLocale ] = useState<string>();
     const [ language, setLanguage ] = useState<string | undefined>(FALLBACK_CULTURE);
     const [ libraryPageSize, setLibraryPageSize ] = useState<number>(DEFAULT_LIBRARY_PAGE_SIZE);

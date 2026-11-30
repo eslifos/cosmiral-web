@@ -6,6 +6,8 @@
  *  - the themes, the Latin fonts and the icon font, with the chunks of the CSS that declares them;
  *  - the chunks of the downloads page, so it opens even if it was never visited online;
  *  - the translations, by language: the service worker keeps English and the languages of the device.
+ * It also writes into index.html the translation chunk of each language, so the page asks for the dictionary of the
+ * app from the first moment, together with the start bundles, instead of after they run.
  * It also fails the build when serviceworker.js is not self-contained (a webpack chunk without its runtime never
  * registers its events).
  */
@@ -15,6 +17,8 @@ const PLUGIN = 'ShellManifestPlugin';
 /** The string in src/serviceworker.js that becomes the list. */
 const PLACEHOLDER = /(["'`])__JF_SHELL_MANIFEST__\1/;
 const SW_FILE = 'serviceworker.js';
+/** The string in src/index.html that becomes the translation chunk of each language. */
+const PAGE_PLACEHOLDER = '__JF_TRANSLATIONS__';
 /** Noto Sans for Latin scripts, both weights the app uses; other scripts are loaded when a page needs them. */
 const SHELL_FONTS = /(^|\/)(noto-sans-latin(-ext)?-(400|700)-normal|MaterialIcons-Regular)\.[0-9a-f]+\.woff2$/;
 /** Modules of the downloads page and its player. */
@@ -66,12 +70,18 @@ const declaresFont = (assets, fonts) => chunk => [ ...chunk.files ]
 const holdsDownloads = chunkGraph => chunk => [ ...chunkGraph.getChunkModulesIterable(chunk) ]
     .some(module => DOWNLOADS_MODULES.test(moduleResource(module)));
 
-/** Translation chunk of each language, by normalized code ("es_419" → "es-419"). */
+/**
+ * Translation chunk of each language, by normalized code ("es_419" → "es-419"). When two files give the same code
+ * ("en-us" and "en_US"), the one written that way wins: it is the one the app loads (src/lib/globalize/locales.ts).
+ */
 const translationsOf = assets => {
     const translations = {};
     for (const name of Object.keys(assets)) {
         const lang = TRANSLATION.exec(name)?.[1];
-        if (lang) translations[lang.toLowerCase().replace(/_/g, '-')] = name;
+        if (!lang) continue;
+        const code = lang.toLowerCase().replace(/_/g, '-');
+        const kept = translations[code];
+        if (!kept || (lang === code && TRANSLATION.exec(kept)[1] !== code)) translations[code] = name;
     }
     return translations;
 };
@@ -115,6 +125,17 @@ const fillWorker = (compilation, assets) => {
     compilation.updateAsset(SW_FILE, new sources.RawSource(code.replace(PLACEHOLDER, JSON.stringify(JSON.stringify(manifest)))));
 };
 
+const fillPage = (compilation, assets) => {
+    const page = assets['index.html'];
+    if (!page) return;
+    const html = page.source().toString();
+    if (!html.includes(PAGE_PLACEHOLDER)) {
+        compilation.errors.push(new WebpackError(`${PLUGIN}: index.html has no __JF_TRANSLATIONS__ to fill`));
+        return;
+    }
+    compilation.updateAsset('index.html', new sources.RawSource(html.replace(PAGE_PLACEHOLDER, JSON.stringify(translationsOf(assets)))));
+};
+
 class ShellManifestPlugin {
     apply(compiler) {
         compiler.hooks.thisCompilation.tap(PLUGIN, compilation => {
@@ -122,7 +143,10 @@ class ShellManifestPlugin {
                 name: PLUGIN,
                 // After the real content hashes are written into index.html
                 stage: Compilation.PROCESS_ASSETS_STAGE_OPTIMIZE_TRANSFER
-            }, assets => fillWorker(compilation, assets));
+            }, assets => {
+                fillWorker(compilation, assets);
+                fillPage(compilation, assets);
+            });
         });
     }
 }

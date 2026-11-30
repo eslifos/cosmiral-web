@@ -208,7 +208,9 @@ const ConnectionRequired: FunctionComponent<ConnectionRequiredProps> = ({
     useEffect(() => {
         // Check connection status on initial page load
         const apiClient = ServerConnections.currentApiClient();
-        const connection = Promise.resolve(ServerConnections.firstConnection ? null : ServerConnections.connect());
+        // The start may have connected already (lib/jellyfin-apiclient connectEarly)
+        const early = ServerConnections.takeEarlyConnection();
+        const connection = Promise.resolve(ServerConnections.firstConnection ? null : (early ?? ServerConnections.connect()));
         connection.then(firstConnection => {
             console.debug('[ConnectionRequired] connection state', firstConnection?.State);
             ServerConnections.firstConnection = true;
