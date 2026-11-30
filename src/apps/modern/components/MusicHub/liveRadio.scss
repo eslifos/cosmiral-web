@@ -1,0 +1,192 @@
+// "Live radio" in the Radio tab (see LiveRadio.tsx)
+.lr-help {
+    margin: 0 0 18px;
+    color: rgba(255, 255, 255, 0.78);
+}
+
+.lr-title {
+    margin: 22px 0 12px;
+    font-size: 1.1rem;
+    font-weight: 800;
+}
+
+.lr-empty {
+    margin: 0 0 12px;
+    color: rgba(255, 255, 255, 0.7);
+}
+
+.lr-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+    gap: 12px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.lr-card {
+    position: relative;
+    display: flex;
+    min-width: 0;
+    border-radius: 16px;
+    background: var(--mh-card, rgba(255, 255, 255, 0.06));
+}
+
+.lr-play {
+    display: grid;
+    grid-template-columns: 56px minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    align-items: center;
+    column-gap: 12px;
+    flex: 1;
+    min-width: 0;
+    min-height: 76px;
+    padding: 10px 4px 10px 10px;
+    border: 0;
+    border-radius: 16px;
+    color: #fff;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    background: none;
+
+    img,
+    .lr-nologo {
+        grid-row: 1 / span 2;
+        width: 56px;
+        height: 56px;
+        border-radius: 12px;
+        object-fit: contain;
+        background: rgba(255, 255, 255, 0.1);
+    }
+
+    .lr-nologo {
+        display: grid;
+        place-items: center;
+        font-size: 1.6rem;
+        background: linear-gradient(135deg, var(--mh-pink, #ff5c8a), var(--mh-plum, #9b6bff));
+    }
+
+    &:hover {
+        background: rgba(255, 255, 255, 0.07);
+    }
+
+    &:focus-visible {
+        outline: 3px solid #fff;
+        outline-offset: -3px;
+    }
+
+    &:disabled {
+        opacity: 0.6;
+        cursor: progress;
+    }
+}
+
+.lr-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+
+    b,
+    small {
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+    }
+
+    small {
+        font-size: 0.85rem;
+        color: rgba(255, 255, 255, 0.7);
+    }
+}
+
+.lr-live {
+    grid-column: 2;
+    font-size: 0.75rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #ff7a8f;
+}
+
+.lr-fav {
+    flex: none;
+    width: 52px;
+    border: 0;
+    border-radius: 0 16px 16px 0;
+    color: rgba(255, 255, 255, 0.75);
+    font-size: 1.5rem;
+    cursor: pointer;
+    background: none;
+
+    &.is-on {
+        color: #ffd166;
+    }
+
+    &:hover {
+        background: rgba(255, 255, 255, 0.07);
+    }
+
+    &:focus-visible {
+        outline: 3px solid #fff;
+        outline-offset: -3px;
+    }
+}
+
+.lr-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+
+.lr-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: min(100%, 220px);
+
+    &.is-name {
+        flex: 1;
+    }
+
+    span {
+        font-size: 0.85rem;
+        font-weight: 700;
+        color: rgba(255, 255, 255, 0.78);
+    }
+
+    select,
+    input {
+        min-height: 44px;
+        padding: 8px 14px;
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        border-radius: 12px;
+        color: #fff;
+        font: inherit;
+        background: rgba(0, 0, 0, 0.25);
+
+        &:focus-visible {
+            outline: 3px solid #fff;
+        }
+    }
+
+    option {
+        color: #fff;
+        background: #1c1530;
+    }
+}
+
+.lr-genres {
+    margin-bottom: 16px;
+
+    .rh-chip.is-on {
+        border-color: transparent;
+        background: linear-gradient(135deg, var(--mh-pink, #ff5c8a), var(--mh-plum, #9b6bff));
+    }
+}
+
+// TV: fewer, wider cards, so the names can be read from the sofa
+.layout-tv .lr-grid {
+    grid-template-columns: repeat(auto-fill, minmax(400px, 1fr));
+}

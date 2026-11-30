@@ -536,6 +536,57 @@ html.abp-open body {
     color: var(--abp-soft);
 }
 
+// A live station: no bar, how long it has been listened to
+.abp-seek.is-live {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+
+    .abp-times {
+        margin: 0;
+        font-size: 0.95rem;
+    }
+}
+
+.abp-live {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 14px;
+    border-radius: 999px;
+    font-size: 0.85rem;
+    font-weight: 900;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #fff;
+    background: rgba(255, 60, 90, 0.85);
+
+    &::before {
+        content: '';
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        background: #fff;
+    }
+
+    &.is-playing::before {
+        animation: abp-live-dot 1.4s ease-in-out infinite;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        &.is-playing::before {
+            animation: none;
+        }
+    }
+}
+
+@keyframes abp-live-dot {
+    50% {
+        opacity: 0.25;
+    }
+}
+
 .abp-book {
     margin: 6px 0 0;
     font-size: 0.78rem;

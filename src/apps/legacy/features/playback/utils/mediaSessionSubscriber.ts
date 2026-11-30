@@ -21,8 +21,19 @@ const DEFAULT_IMAGE_SIZES = [512, 384, 256, 192, 128, 96];
 const hasNavigatorSession = 'mediaSession' in navigator;
 const hasNativeShell = !!window.NativeShell;
 
+/** A live station has no image of the server: its logo, through the server. */
+const ownImage = (item: ItemDto) => (item as { ImageUrl?: string }).ImageUrl;
+
+/** The lines of the item; a live station: its name above, its country and genres below. */
+const textLines = (item: ItemDto): string[] => {
+    if ((item.Type as string) === 'LiveRadio') return [ item.Name ?? '', item.AlbumArtist || ' ' ];
+    return getItemTextLines(item, false) || [];
+};
+
 const getArtwork = (item: ItemDto): MediaImage[] => {
     const artwork: MediaImage[] = [];
+    const own = ownImage(item);
+    if (own) return [ { src: own } ];
 
     DEFAULT_IMAGE_SIZES.forEach(height => {
         const src = getImageUrl(item, { height });
@@ -127,7 +138,7 @@ class MediaSessionSubscriber extends PlaybackSubscriber {
         }
 
         const album = item.Album || undefined;
-        const [ line1, line2 ] = getItemTextLines(item, false) || [];
+        const [ line1, line2 ] = textLines(item);
         // The artist will be the second line if present or the first line otherwise
         const artist = line2 || line1;
         // The title will be the first line if there are two lines
@@ -161,7 +172,7 @@ class MediaSessionSubscriber extends PlaybackSubscriber {
                 album,
                 duration: item.RunTimeTicks ? Math.round(item.RunTimeTicks / TICKS_PER_MILLISECOND) : 0,
                 position: state.PlayState.PositionTicks ? Math.round(state.PlayState.PositionTicks / TICKS_PER_MILLISECOND) : 0,
-                imageUrl: getImageUrl(item, { maxHeight: 3_000 }),
+                imageUrl: ownImage(item) ?? getImageUrl(item, { maxHeight: 3_000 }),
                 canSeek: !!state.PlayState.CanSeek,
                 isPaused: !!state.PlayState.IsPaused
             });

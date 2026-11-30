@@ -44,6 +44,7 @@ import QueuePanel, { type QueueEdit } from './QueuePanel';
 import { songVideoMode } from './songVideoMode';
 import { useSwipeDownToClose } from './swipeDown';
 import { TICKS_PER_MS, clock } from './time';
+import { isLiveRadio, type LiveRadioItem } from '../MusicHub/liveStations';
 import { type Speech, type VoiceMeter, openVoiceMeter, simulateSpeech } from './voiceMeter';
 
 import './player.scss';
@@ -521,6 +522,8 @@ const usePlayback = (api: Api | undefined) => {
 
 const coverOf = (basePath: string, item?: BaseItemDto | null, width = 600) => {
     if (!item) return undefined;
+    // A live station: its logo, through the server
+    if (isLiveRadio(item)) return (item as LiveRadioItem).ImageUrl;
     if (item.AlbumId && item.AlbumPrimaryImageTag) return `${basePath}/Items/${item.AlbumId}/Images/Primary?tag=${item.AlbumPrimaryImageTag}&maxWidth=${width}&quality=90`;
     const tag = item.ImageTags?.Primary;
     return tag ? `${basePath}/Items/${item.Id}/Images/Primary?tag=${tag}&maxWidth=${width}&quality=90` : undefined;
@@ -929,11 +932,21 @@ interface SeekProps {
     /** A song: the line that was played is a wave, which travels while it plays. */
     wavy: boolean;
     playing: boolean;
+    /** A live station: it cannot go back or forward, and has no end. */
+    live?: boolean;
     onSeek: (e: ChangeEvent<HTMLInputElement>) => void;
 }
 
 /** Where it is in this track (or part), and for audiobooks in the whole book. */
-const SeekBar: FC<SeekProps> = ({ positionMs, durationMs, percent, bookLine, wavy, playing, onSeek }) => {
+const SeekBar: FC<SeekProps> = ({ positionMs, durationMs, percent, bookLine, wavy, playing, live, onSeek }) => {
+    if (live) {
+        return (
+            <div className='abp-seek is-live'>
+                <span className={playing ? 'abp-live is-playing' : 'abp-live'}>{globalize.translate('LrLive')}</span>
+                <span className='abp-times'>{clock(positionMs)}</span>
+            </div>
+        );
+    }
     const slider = (
         <input
             type='range'
@@ -1487,7 +1500,7 @@ const FullPlayer: FC<FullProps> = ({ view, state, queue, sleepLabel, sleepOn, on
                     </div>
 
                     {!videoHost && <PlayerWave view={view} isSong={isSong} wave={songWave} durationMs={state.durationMs} onSeekTo={onSeekTo} />}
-                    <SeekBar positionMs={state.positionMs} durationMs={state.durationMs} percent={percent} bookLine={bookLine} wavy={isSong} playing={playing} onSeek={onSeek} />
+                    <SeekBar positionMs={state.positionMs} durationMs={state.durationMs} percent={percent} bookLine={bookLine} wavy={isSong} playing={playing} live={isLiveRadio(item)} onSeek={onSeek} />
                     <Controls isBook={isBook} isSong={isSong} skips={isBook || isVideo} playing={playing} canPrev={canPrev} canNext={canNext} shuffle={state.shuffle} repeat={state.repeat} {...actions} />
 
                     <div ref={extras} className='abp-extras'>

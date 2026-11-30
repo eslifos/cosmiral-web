@@ -154,6 +154,8 @@ class HtmlAudioPlayer {
 
             let val = options.url;
             console.debug('playing url: ' + val);
+            // A live station (an address, not a song of the server) comes without a media source
+            const mediaSource = options.mediaSource ?? {};
             import('../../scripts/settings/userSettings').then(async (userSettings) => {
                 if (browser.iOS) {
                     // createMediaElementSource breaks playbackRate and pitch on iOS WebKit
@@ -161,7 +163,7 @@ class HtmlAudioPlayer {
                 }
 
                 const mode = await queueNormalization(userSettings.selectAudioNormalization(), options.item);
-                const normalizationGain = normalizationDb(mode, options.item, options.mediaSource);
+                const normalizationGain = normalizationDb(mode, options.item, mediaSource);
                 if (mode !== 'TrackGain' && mode !== 'AlbumGain') {
                     console.debug('normalization disabled');
                     self.normalizationGain = 1;
@@ -207,7 +209,7 @@ class HtmlAudioPlayer {
                 rampGain(SILENT_GAIN, 0.01);
             }
 
-            const crossOrigin = htmlMediaHelper.getCrossOriginValue(options.mediaSource);
+            const crossOrigin = htmlMediaHelper.getCrossOriginValue(mediaSource);
             if (crossOrigin) {
                 elem.crossOrigin = crossOrigin;
             }
@@ -217,8 +219,12 @@ class HtmlAudioPlayer {
                 navigator.audioSession.type = 'playback';
             }
 
-            // If the answer is still on its way, this waits for that same answer
-            const route = knownRoute ? knownRoute.check : enableHlsPlayer(val, options.item, options.mediaSource, 'Audio');
+            // If the answer is still on its way, this waits for that same answer. A live station is a continuous sound,
+            // never HLS (the server leaves those stations out)
+            let route;
+            if (knownRoute) route = knownRoute.check;
+            else if (options.mediaSource) route = enableHlsPlayer(val, options.item, mediaSource, 'Audio');
+            else route = Promise.reject();
 
             return route.then(function () {
                 return new Promise(function (resolve, reject) {
@@ -675,6 +681,11 @@ class HtmlAudioPlayer {
 
     canPlayMediaType(mediaType) {
         return (mediaType || '').toLowerCase() === 'audio';
+    }
+
+    /** An address that is not a song of the server: a live station, which the server lets through. */
+    canPlayUrl(url) {
+        return /^https?:\/\//i.test(url || '');
     }
 
     getDeviceProfile(item) {

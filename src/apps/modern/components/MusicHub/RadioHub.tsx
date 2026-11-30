@@ -1,6 +1,7 @@
 /**
  * The Radio tab of a music library: the radio of the whole library, deep cuts, time travel by decade, a sound adventure
- * from one song to another, and the radios of moods, genres and of the artists the listener plays most.
+ * from one song to another, live stations on the internet, and the radios of moods, genres and of the artists the
+ * listener plays most.
  */
 import type { Api } from '@jellyfin/sdk';
 import type { BaseItemDto } from '@jellyfin/sdk/lib/generated-client/models/base-item-dto';
@@ -12,6 +13,7 @@ import globalize from 'lib/globalize';
 
 import { get } from '../QuickHome/parts';
 import { Cover, type Mood, MoodTile, Section } from './hubParts';
+import LiveRadio from './LiveRadio';
 import { type RadioSeed, startRadio } from './radio';
 
 import './musicHub.scss';
@@ -216,6 +218,10 @@ const RadioHub: FC<{ parentId: string }> = ({ parentId }) => {
                 <RadioCard seed={library} icon='📻' help={globalize.translate('MhRadioLibraryHelp')} big busy={busy} onStart={onStart} />
                 <RadioCard seed={deepCuts} icon='💎' help={globalize.translate('MhRadioDeepCutsHelp')} busy={busy} onStart={onStart} />
             </div>
+
+            <Section title={globalize.translate('LrTitle')}>
+                <LiveRadio api={api} userId={user.Id} serverId={serverId} />
+            </Section>
 
             <Section title={globalize.translate('MhRadioTimeTravel')}>
                 <TimeTravelChips busy={busy} onStart={onStart} />
