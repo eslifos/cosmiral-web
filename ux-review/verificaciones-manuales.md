@@ -14,6 +14,17 @@ Formato:
 
 ---
 
+## 2026-11-29 · MD1 · TV Sony BRAVIA (Android TV), app Cosmic, con el control remoto
+- [x] Paty Cantú: Populares con 5 canciones y sus reproducciones (25, 15, 11…); "Mostrar más" abre 10 (con "1 reproducción" en singular) y "Mostrar menos" las cierra; el foco se queda en el botón
+- [x] OK en una canción popular (P.O.D., Alive) la reproduce con las siguientes; pausa y Atrás vuelven a la página con la mini barra
+- [x] Discografía en pestañas con cuántos hay: Álbumes 4, Sencillos y EP 17, En vivo 4, Recopilaciones 1, Otras versiones 1; derecha y OK cambian de pestaña
+- [x] Artistas parecidos por cómo suenan: Alvaro Soler, Cnco, Gloria Trevi, Ha-Ash…; en Prince Royce: Bad Bunny, Victor Manuelle, J Balvin, Gente De Zona…
+- [x] Artista sin reproducciones (Papatinho): Populares muestra sus canciones más nuevas sin número y sin "Mostrar más" (solo 3)
+- [ ] Biografía: el control no llegaba a ella, y abierta no se podía bajar a leerla ← FALLA: corregido (cd5c975748); ahora toma el foco, OK la abre y cierra, y abajo recorre los párrafos con la página desplazándose
+- [x] Atrás vuelve a la lista de artistas
+- Notas: Ed Sheeran no tiene reproducciones de nadie en el servidor (comprobado en la base), así que muestra sus canciones más nuevas.
+- Resultado: pasa → MD1 "Hecho (falta WIN, AND e iPhone)"
+
 ## 2026-11-29 · MC4 · TV Sony BRAVIA (Android TV), app Cosmic, con el control remoto
 - [x] Tus listas muestra Me gusta y las 4 listas de ejemplo con ✨ y collage: Para correr (100), Agregadas este mes (200), Tus 100 más escuchadas (100), Nunca escuchadas de tus artistas favoritos (100), y Nueva lista inteligente
 - [x] OK en Para correr la reproduce

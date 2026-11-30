@@ -63,7 +63,7 @@ Lo actualiza `/aplicar-mejoras` después de cada mejora. Estados: **Pendiente**,
 | MC2 · Pestaña Radio y radios en todas partes | jellyfin-web | Hecho en simulación (lint, tipos y 343 pruebas ✅; publicado; falta verificar.cjs --area musica sin COSMIC_URL, y probar en TV, Android e iPhone: la tele estaba en uso) | 2f0247ba94 |
 | MC3 · Mezclas personalizadas e Inicio de Música | jellyfin + jellyfin-web | Hecho (falta WIN y AND; TV ✅; tarea "Preparar tus mezclas" desplegada: 5 usuarios en 18 s; pruebas ✅ 7 servidor + 2 web) | 118dc82843, 3d2605a5d4 (web); a0c7f4b570 (servidor) |
 | MC4 · Listas inteligentes | jellyfin + jellyfin-web | Hecho (falta WIN: crear, editar y borrar; TV ✅ reproducir; pruebas ✅ 7 servidor + 3 web; las canciones se eligen al abrirla, siempre al día) | 5389ac0f6a, 08e2180bad (web); 440e06d485 (servidor) |
-| MD1 · Página de artista | jellyfin-web | Pendiente | |
+| MD1 · Página de artista | jellyfin + jellyfin-web | Hecho (falta WIN, AND e iPhone; TV ✅; lint, tipos y 348 pruebas ✅, integración del servidor 129 ✅; falta verificar.cjs: Playwright no está instalado) | 06cfb6d60f, cd5c975748 (web); 762455e831 (servidor) |
 | MD2 · Página de álbum | jellyfin-web | Pendiente | |
 | MD3 · Minirreproductor y navegación de Música en el celular | jellyfin-web | Pendiente | |
 | MD4 · Pantalla de bloqueo, auriculares y modo auto | jellyfin-web | Pendiente | |
