@@ -18,13 +18,40 @@ fs.mkdirSync(DIR, { recursive: true });
     console.log(`álbum: ${album.Name} (${album.ChildCount} pistas) · artista: ${artista?.Name} · listas: ${listas.map(l => l.Name).join(', ') || '(ninguna)'}`);
 
     const { b, page, log, perfil } = await abrir(s, disp);
+    // Lo que suena puede venir de un <audio> fuera de la página (el reproductor precarga la siguiente canción en uno
+    // propio y la hace sonar al terminar la anterior): todo elemento que reproduce se anota para medirlo
+    await page.addInitScript(() => {
+        window.__medios = new Set();
+        const play = HTMLMediaElement.prototype.play;
+        // Cuándo termina cada canción y cuándo empieza a sonar la otra, medido en la página (cada 50 ms desde
+        // afuera no alcanza para ver menos de 100 ms): "sounding" resta lo que ya avanzó al primer aviso
+        window.__eventos = [];
+        HTMLMediaElement.prototype.play = function (...args) {
+            const el = this;
+            window.__medios.add(el);
+            if (!el.__vigilado) {
+                el.__vigilado = true;
+                let sonando = false;
+                el.addEventListener('ended', () => window.__eventos.push({ tipo: 'ended', t: performance.now() }));
+                el.addEventListener('emptied', () => { sonando = false; });
+                el.addEventListener('timeupdate', () => {
+                    if (sonando || el.paused || el.muted || el.currentTime <= 0.05) return;
+                    sonando = true;
+                    window.__eventos.push({ tipo: 'sounding', t: performance.now() - (el.currentTime * 1000) });
+                });
+            }
+            return play.apply(el, args);
+        };
+    });
     const r = { disp, pasos: [] };
     let n = 0;
     const foto = async (nombre) => { n++; await page.screenshot({ path: path.join(DIR, `${String(n).padStart(2, '0')}-${nombre}.png`) }).catch(() => {}); };
     const estado = () => page.evaluate(() => {
-        const a = [...document.querySelectorAll('audio')].find(x => x.src && !x.paused) || [...document.querySelectorAll('audio')].find(x => x.src);
+        const todos = [ ...new Set([ ...document.querySelectorAll('audio'), ...(window.__medios || []) ]) ].filter(x => x.tagName === 'AUDIO');
+        // Lo que se oye: un elemento con sonido que avanza (no pausado, no terminado, no mudo)
+        const a = todos.find(x => x.src && !x.paused && !x.ended && !x.muted && x.volume > 0) || todos.find(x => x.src && !x.paused) || todos.find(x => x.src);
         const titulo = document.querySelector('.abp-mini-title, .abp-title, .mini-title, .nowPlayingBarText, [class*="nowPlaying"] [class*="title"]')?.textContent?.trim().slice(0, 60);
-        return a ? { t: +a.currentTime.toFixed(2), dur: +(a.duration || 0).toFixed(1), pausado: a.paused, src: a.src.split('?')[0].slice(-60), titulo, audios: document.querySelectorAll('audio').length } : { sinAudio: true, titulo };
+        return a ? { t: +a.currentTime.toFixed(2), dur: +(a.duration || 0).toFixed(1), pausado: a.paused, src: a.src.split('?')[0].slice(-60), titulo, audios: todos.length } : { sinAudio: true, titulo };
     });
     const paso = (k, v) => { r.pasos.push({ k, ...v }); console.log(k.padEnd(34), JSON.stringify(v)); };
     const esperarSonido = async (limite = 20000, distintoDe) => {
@@ -94,17 +121,25 @@ fs.mkdirSync(DIR, { recursive: true });
 
     // 4. Transición natural al final de una canción: silencio entre pistas
     {
-        await page.evaluate(() => { const a = [...document.querySelectorAll('audio')].find(x => x.src && !x.paused); if (a && a.duration) a.currentTime = a.duration - 4; });
+        await page.evaluate(() => { const a = [...document.querySelectorAll('audio')].find(x => x.src && !x.paused); if (a && a.duration) a.currentTime = a.duration - 15; });
+        // 15 s antes del final: escuchando, la siguiente se prepara 40 s antes; con 4 s no alcanzaba a cargarse
         const antes = await estado();
         let finVieja = null, inicioNueva = null; const tc = Date.now();
-        while (Date.now() - tc < 25000) {
+        while (Date.now() - tc < 40000) {
             const e = await estado();
             if (!finVieja && (e.src !== antes.src || e.pausado || e.t < antes.t)) finVieja = Date.now();
             if (e.src !== antes.src && !e.pausado && e.t > 0.05) { inicioNueva = Date.now(); break; }
             await page.waitForTimeout(50);
         }
-        m.silencioMs = inicioNueva && finVieja ? inicioNueva - finVieja : null;
-        paso('transición natural', { silencioMs: inicioNueva && finVieja ? inicioNueva - finVieja : 'no pasó a la siguiente', desdeSaltoMs: inicioNueva ? inicioNueva - tc : null });
+        // El silencio de verdad: del final de una canción a que suena la siguiente, con los avisos de la página
+        const medido = await page.evaluate(() => {
+            const ev = window.__eventos || [];
+            const fin = [ ...ev ].reverse().find(e => e.tipo === 'ended');
+            const sigue = fin && ev.find(e => e.tipo === 'sounding' && e.t > fin.t - 300);
+            return fin && sigue ? Math.max(0, Math.round(sigue.t - fin.t)) : null;
+        });
+        m.silencioMs = medido ?? (inicioNueva && finVieja ? inicioNueva - finVieja : null);
+        paso('transición natural', { silencioMs: m.silencioMs ?? 'no pasó a la siguiente', sondeoMs: inicioNueva && finVieja ? inicioNueva - finVieja : null, desdeSaltoMs: inicioNueva ? inicioNueva - tc : null });
         await foto('tras-transicion');
     }
 
