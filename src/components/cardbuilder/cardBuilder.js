@@ -356,7 +356,8 @@ function getPeopleRoleOrTypeLabel({ Type, Role }) {
     if (!Role || Role.toLowerCase() === Type.toLowerCase()) {
         return escapeHtml(globalize.translate(Type));
     }
-    return escapeHtml(globalize.translate(Role));
+    // A job the app knows is translated; any other ("Screenplay", a name typed there) shows as it is
+    return escapeHtml(globalize.hasTranslation(Role) ? globalize.translate(Role) : Role);
 }
 
 /**

@@ -6,7 +6,9 @@ import type { LibraryTabContent } from 'types/libraryTabContent';
 
 const playlistsTabContent: LibraryTabContent = {
     viewType: LibraryTab.Playlists,
-    isBtnNewPlaylistEnabled: true
+    isBtnNewPlaylistEnabled: true,
+    // Only the lists: opened without its folder, the page asked for everything in the server (episodes, songs…)
+    itemType: [BaseItemKind.Playlist]
 };
 
 const favoritesTabContent: LibraryTabContent = {

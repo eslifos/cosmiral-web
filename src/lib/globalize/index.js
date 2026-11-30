@@ -254,6 +254,16 @@ function translateKeyFromModule(key, module) {
     return key;
 }
 
+/**
+ * Whether there is a text for this key (data that may or may not be one, as the job of a person in the crew: "Director"
+ * is, "Screenplay" is not), without the warning of a missing key.
+ * @param {string} key - The key.
+ * @returns {boolean} Whether it has a text.
+ */
+export function hasTranslation(key) {
+    return !!(getDictionary(undefined, getCurrentLocale())?.[key] || getDictionary(undefined, FALLBACK_CULTURE)?.[key]);
+}
+
 export function translate(key) {
     let val = translateKey(key);
     for (let i = 1; i < arguments.length; i++) {
@@ -308,6 +318,7 @@ Events.on(userSettings, 'change', function (e, name) {
 
 export default {
     translate,
+    hasTranslation,
     translateHtml,
     loadStrings,
     defaultModule,
