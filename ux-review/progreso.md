@@ -39,7 +39,7 @@ Lo actualiza `/aplicar-mejoras` después de cada mejora. Estados: **Pendiente**,
 | A4 · Subtítulos con error 504 | jellyfin + jellyfin-web | Revisar (e993c507ad) | |
 | A5 · Panel en celular | jellyfin-web | Revisar | 48428ed6ae |
 | A6 · Pantallas lentas del servidor | jellyfin + jellyfin-web | Revisar (Salud de bibliotecas en 48428ed6ae) | |
-| M1 · Zoom en el celular | jellyfin-web | Pendiente | |
+| M1 · Zoom en el celular | jellyfin-web | Hecho en simulación (viewport sin bloqueo de zoom en todas las pantallas y también al cerrar el visor de fotos; campos de 16 px en celular, iPhone y tableta (buscar, perfil, ajustes, buscador flotante), computadora sin cambios; axe en celular e iPhone ya sin meta-viewport (era crítico en todas las pantallas); quedan 3 críticos y 145 graves de otras reglas, que son M2; falta IOS real: pellizcar para ampliar y que los campos no hagan zoom solos, y AND) | e0fc116aef |
 | M2 · Accesibilidad (axe) | jellyfin-web | Pendiente | |
 | M3 · Menú "Más" del detalle | jellyfin-web | Pendiente | |
 | M4 · Barra flotante en el panel de escritorio | jellyfin-web | Pendiente | |
