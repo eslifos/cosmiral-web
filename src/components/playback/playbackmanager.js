@@ -43,6 +43,12 @@ import * as bitrateTest from 'utils/bitrateTest';
 const UNLIMITED_ITEMS = -1;
 /** How long before a song ends the next one is prepared, so the change does not wait for a busy server. */
 const PREPARE_NEXT_SONG_MS = 40000;
+/**
+ * What the server says of the next song (two short requests) is asked this far into a song, not only near its end: a
+ * "next" pressed by hand starts it without waiting for them. Its sound is loaded only near the end
+ * (PREPARE_NEXT_SONG_MS). Half a second in, so as not to compete with the start of the song that plays.
+ */
+const PREPARE_NEXT_SONG_INFO_AFTER_MS = 500;
 /** A song prepared longer ago than this is asked for again. */
 const PREPARED_SONG_AGE_MS = 10 * 60 * 1000;
 
@@ -53,6 +59,24 @@ const RADIO_OF_TYPE = {
     MusicArtist: 'artist',
     MusicGenre: 'genre'
 };
+
+/** The level of each album (its NormalizationGain), asked once: every song of the album needs it to start. */
+const albumGains = new Map();
+const ALBUM_GAINS_KEPT = 50;
+
+function albumGainOf(apiClient, albumId) {
+    const key = `${apiClient.serverId()}-${albumId}`;
+    let gain = albumGains.get(key);
+    if (!gain) {
+        gain = apiClient.getItem(apiClient.getCurrentUserId(), albumId).then(album => album.NormalizationGain, () => {
+            albumGains.delete(key);
+            return undefined;
+        });
+        if (albumGains.size >= ALBUM_GAINS_KEPT) albumGains.delete(albumGains.keys().next().value);
+        albumGains.set(key, gain);
+    }
+    return gain;
+}
 
 function enableLocalPlaylistManagement(player) {
     if (player.getPlaylist) {
@@ -2740,11 +2764,18 @@ export class PlaybackManager {
                     return apiClient.getEndpointInfo()
                         .then((endpointInfo) => {
                             if ((mediaType === 'Video' || mediaType === 'Audio') && appSettings.enableAutomaticBitrateDetection(endpointInfo.IsInNetwork, mediaType)) {
-                                return bitrateTest.detectBitrate(api)
+                                const measure = bitrateTest.detectBitrate(api)
                                     .then((bitrate) => {
                                         appSettings.maxStreamingBitrate(endpointInfo.IsInNetwork, mediaType, bitrate);
                                         return bitrate;
                                     });
+                                // A song needs little (about 0.3 Mbps): it starts at once with what was measured last
+                                // time, and the test (a second or more) runs meanwhile, for the songs after it
+                                if (mediaType === 'Audio') {
+                                    measure.catch(() => undefined);
+                                    return getSavedMaxStreamingBitrate(apiClient, mediaType);
+                                }
+                                return measure;
                             }
 
                             return Promise.reject(new Error('skip bitrate detection'));
@@ -2802,6 +2833,8 @@ export class PlaybackManager {
             const prepared = takePreparedSong(item, playOptions, player, maxBitrate);
             const askSourceItem = () => (isLiveTv ? Promise.resolve(null) : apiClient.getItem(apiClient.getCurrentUserId(), mediaSourceId || item.Id));
             const getSourceItem = prepared ? prepared.sourceItem.then(known => known || askSourceItem()) : askSourceItem();
+            // Asked now, with the rest, not after: the song waits for it to start
+            if (item.AlbumId != null && item.MediaType === 'Audio') albumGainOf(apiClient, item.AlbumId);
 
             return Promise.all([promise, player.getDeviceProfile(item), apiClient.getCurrentUser(), getSourceItem]).then(function (responses) {
                 const deviceProfile = responses[1];
@@ -2943,12 +2976,22 @@ export class PlaybackManager {
             if (!player.preloadNext || !enableLocalPlaylistManagement(player) || streamInfo?.mediaType !== 'Audio' || !streamInfo.started || !runtimeMs) {
                 return;
             }
-            if (runtimeMs - (self.currentTime(player) || 0) > PREPARE_NEXT_SONG_MS) return;
+            const position = self.currentTime(player) || 0;
+            const nearEnd = runtimeMs - position <= PREPARE_NEXT_SONG_MS;
+            if (!nearEnd && position < PREPARE_NEXT_SONG_INFO_AFTER_MS) return;
 
             const next = self._playQueueManager.getNextItemInfo()?.item;
             if (!next || next.MediaType !== 'Audio' || !isServerItem(next) || itemHelper.isLocalItem(next)) return;
             const playlistItemId = next.PlaylistItemId ?? next.Id;
-            if (self._preparedSong?.playlistItemId === playlistItemId) return;
+            const known = self._preparedSong;
+            if (known?.playlistItemId === playlistItemId) {
+                // Asked earlier: near the end, its sound starts loading too
+                if (nearEnd && !known.loading) {
+                    known.loading = true;
+                    known.preload();
+                }
+                return;
+            }
 
             const apiClient = ServerConnections.getApiClient(next.ServerId);
             const maxBitrate = getSavedMaxStreamingBitrate(apiClient, 'Audio');
@@ -2963,15 +3006,15 @@ export class PlaybackManager {
                     forceMediaSource: false
                 }))
                 .catch(() => null);
-            const prepared = { playlistItemId, player, maxBitrate, at: Date.now(), sourceItem, mediaSource };
-            self._preparedSong = prepared;
-
-            mediaSource.then(source => {
+            const prepared = { playlistItemId, player, maxBitrate, at: Date.now(), sourceItem, mediaSource, loading: nearEnd, preload: () => undefined };
+            prepared.preload = () => mediaSource.then(source => {
                 if (source && self._preparedSong === prepared) {
                     const nextStream = createStreamInfo(apiClient, 'Audio', next, source, 0, player);
                     return player.preloadNext(nextStream);
                 }
             }).catch(err => console.debug('next song not prepared', err));
+            self._preparedSong = prepared;
+            if (nearEnd) prepared.preload();
         }
 
         self.getPlaybackInfo = function (item, options) {
@@ -3239,8 +3282,8 @@ export class PlaybackManager {
                                 });
                             } else {
                                 if (item.AlbumId != null) {
-                                    return apiClient.getItem(apiClient.getCurrentUserId(), item.AlbumId).then(function(result) {
-                                        mediaSource.albumNormalizationGain = result.NormalizationGain;
+                                    return albumGainOf(apiClient, item.AlbumId).then(function (gain) {
+                                        mediaSource.albumNormalizationGain = gain;
                                         return mediaSource;
                                     });
                                 }
