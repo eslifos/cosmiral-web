@@ -4130,5 +4130,7 @@
     "UpcPrevWeek": "Semana anterior",
     "UpcNextWeek": "Semana siguiente",
     "UpcNothingDay": "Este día no se estrena nada.",
-    "QhTitlesWord": "títulos"
+    "QhTitlesWord": "títulos",
+    "UpdateAvailable": "Hay una versión nueva de Jellyfin Cosmic",
+    "UpdateNow": "Actualizar"
 }

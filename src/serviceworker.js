@@ -145,7 +145,9 @@ self.addEventListener('install', event => {
     event.waitUntil(caches.open(SHELL_CACHE)
         // index.html is the folder of the app: every route of the app is that same document
         .then(cache => keepAll(cache, [ '', ...MANIFEST.shell, ...translationFiles() ]))
-        .then(() => self.skipWaiting()));
+        // The first one takes over at once; a new version waits until the page chooses it ("Update") or every tab
+        // of the app is closed, so the files of an open page are not changed under it
+        .then(() => (self.registration.active ? undefined : self.skipWaiting())));
 });
 
 self.addEventListener('activate', event => {
@@ -172,6 +174,11 @@ self.addEventListener('activate', event => {
 self.addEventListener('message', event => {
     // Only pages of this app, and never inside an app's web view
     if (IN_APP_WEB_VIEW || event.origin !== self.location.origin) return;
+    // The person chose the new version: it takes over now (the old caches go when it activates)
+    if (event.data?.type === 'jf-skip-waiting') {
+        event.waitUntil(self.skipWaiting());
+        return;
+    }
     if (event.data?.type !== 'jf-keep' || !Array.isArray(event.data.urls)) return;
     event.waitUntil(caches.open(SHELL_CACHE).then(async cache => {
         for (const href of event.data.urls) {

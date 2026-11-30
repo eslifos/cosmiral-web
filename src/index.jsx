@@ -18,6 +18,7 @@ import globalize from './lib/globalize';
 import { loadCoreDictionary } from 'lib/globalize/loader';
 import getServerAddress from 'lib/jellyfin-apiclient/utils/getServerAddress';
 import { loadCjkFonts } from 'utils/cjkFonts';
+import { watchForUpdate } from 'utils/serviceWorkerUpdate';
 import { initialize as initializeAutoCast } from 'scripts/autocast';
 import browser from './scripts/browser';
 import keyboardNavigation from './scripts/keyboardNavigation';
@@ -88,6 +89,9 @@ build: ${__JF_BUILD_VERSION__}`);
     pageClassOn('viewhide', 'standalonePage', function () {
         document.querySelector('.skinHeader')?.classList.remove('noHeaderRight');
     });
+
+    // The code of the app runs: the guard of index.html leaves the messages of the start to it
+    window.cosmicBootStarted?.();
 
     // Nothing waits forever behind the logo: after 15 s a message says what is going on
     const lastServer = ServerConnections.getLastUsedServer();
@@ -276,9 +280,11 @@ function removeServiceWorker() {
 function registerServiceWorker() {
     if (isInAppWebView()) return;
     if (navigator.serviceWorker && window.appMode !== 'cordova' && window.appMode !== 'android') {
-        navigator.serviceWorker.register('serviceworker.js').then(() =>
-            console.log('serviceWorker registered')
-        ).catch(error =>
+        navigator.serviceWorker.register('serviceworker.js').then(registration => {
+            console.log('serviceWorker registered');
+            // A new version waits for the person ("Update") instead of changing under the open page
+            watchForUpdate(registration);
+        }).catch(error =>
             console.log('error registering serviceWorker: ' + error)
         );
         // The files this page loaded before the service worker was in charge never went through it: it is told

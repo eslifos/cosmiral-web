@@ -2,6 +2,109 @@
 <html dir="ltr">
 <head>
     <meta charset="utf-8">
+    <script>
+        /*
+         * The start never stays on the logo. If a file of the start cannot be loaded (usually a new version is being
+         * installed while the app opens), it says "Updating…" and loads the page again once after 2 s; if it fails
+         * again, "The app could not be loaded" with Retry. If the app has not started 15 s later, the same. Written
+         * for every browser of the app (old TVs too): no arrow functions, no let or const.
+         */
+        (function () {
+            var KEY = 'cosmicBootRetry';
+            var spanish = /^es\b/i.test(navigator.language || '');
+            var shown = false;
+            var started = false;
+
+            function text(es, en) {
+                return spanish ? es : en;
+            }
+
+            function retried() {
+                try {
+                    return sessionStorage.getItem(KEY) !== null;
+                } catch (e) {
+                    return true;
+                }
+            }
+
+            function markRetry() {
+                try {
+                    sessionStorage.setItem(KEY, String(Date.now()));
+                } catch (e) {
+                    // storage blocked: the button stays
+                }
+            }
+
+            function show(title, help, withButton) {
+                var box = document.getElementById('cosmicBootGuard');
+                if (!box) {
+                    box = document.createElement('div');
+                    box.id = 'cosmicBootGuard';
+                    box.setAttribute('role', 'alert');
+                    box.style.cssText = 'position:fixed;inset:0;z-index:5000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;background:#0b0d16;color:#fff;font:16px/1.5 system-ui,sans-serif';
+                    (document.body || document.documentElement).appendChild(box);
+                }
+                box.innerHTML = '';
+                var h = document.createElement('h1');
+                h.style.cssText = 'margin:0;font-size:1.4rem';
+                h.textContent = title;
+                var p = document.createElement('p');
+                p.style.cssText = 'margin:0;max-width:30em;color:rgba(255,255,255,0.75)';
+                p.textContent = help;
+                box.appendChild(h);
+                box.appendChild(p);
+                if (withButton) {
+                    var b = document.createElement('button');
+                    b.type = 'button';
+                    b.textContent = text('Reintentar', 'Retry');
+                    b.style.cssText = 'min-height:48px;padding:10px 28px;border:0;border-radius:24px;font:inherit;font-weight:700;color:#fff;background:#0277bd;cursor:pointer';
+                    b.onclick = function () {
+                        window.location.reload();
+                    };
+                    box.appendChild(b);
+                    b.focus();
+                }
+            }
+
+            function failed() {
+                if (shown) return;
+                shown = true;
+                if (!retried()) {
+                    markRetry();
+                    show(text('Actualizando Jellyfin Cosmic…', 'Updating Jellyfin Cosmic…'), text('Hay una versión nueva. La app se abre en un momento.', 'There is a new version. The app opens in a moment.'), false);
+                    setTimeout(function () {
+                        window.location.reload();
+                    }, 2000);
+                } else {
+                    show(text('No se pudo cargar la app', 'The app could not be loaded'), text('Revisa la conexión con el servidor e inténtalo de nuevo.', 'Check the connection to the server and try again.'), true);
+                }
+            }
+
+            // A file of the start (a script or a style sheet) that does not arrive
+            window.addEventListener('error', function (e) {
+                var t = e.target;
+                if (started || !t || !t.tagName) return;
+                if (t.tagName === 'SCRIPT' || (t.tagName === 'LINK' && /stylesheet/i.test(t.rel || ''))) failed();
+            }, true);
+
+            // The app calls it as soon as its code runs: from then on its own messages take over
+            window.cosmicBootStarted = function () {
+                started = true;
+                // Loaded well: a later failure may reload once again
+                setTimeout(function () {
+                    try {
+                        sessionStorage.removeItem(KEY);
+                    } catch (e) {
+                        // storage blocked
+                    }
+                }, 10000);
+            };
+
+            setTimeout(function () {
+                if (!started) failed();
+            }, 15000);
+        }());
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <link rel="manifest" href="manifest.json">
     <link rel="preload" href="../node_modules/material-design-icons-iconfont/dist/fonts/MaterialIcons-Regular.woff2" as="font" type="font/woff2" crossorigin>
