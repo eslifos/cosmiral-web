@@ -38,6 +38,7 @@ import { download } from 'scripts/fileDownloader';
 import { canDownloadItem } from 'apps/modern/features/downloads/support';
 import { getReadableSize } from 'utils/file';
 import { otherVersionsOf } from 'utils/releaseType';
+import { markMusicPage } from 'apps/modern/components/FloatingNav/musicPlace';
 import { markAlbumTracks } from './albumTracks';
 import { renderArtistBio, renderArtistPopular, renderSimilarArtists } from './artistSections';
 import libraryMenu from 'scripts/libraryMenu';
@@ -1333,6 +1334,8 @@ function renderDetails(page, instance, item, apiClient, context) {
 
     renderItemCollections(page, item, apiClient, context);
     renderArtistAndSimilar(page, item, context);
+    // The bar of Music and the small player on it, on phones (see musicPlace)
+    markMusicPage([ 'MusicAlbum', 'MusicArtist', 'Audio', 'MusicGenre' ].includes(item.Type));
     renderMoreFromSeason(page, item, apiClient);
     renderSeasonNav(page, item, apiClient);
     renderMoreFromArtist(page, item, apiClient);

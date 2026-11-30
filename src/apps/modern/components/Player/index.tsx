@@ -40,10 +40,12 @@ import PlayerShortcutsHelp from './PlayerShortcutsHelp';
 import { above } from './focusAbove';
 import QueuePanel, { type QueueEdit } from './QueuePanel';
 import { songVideoMode } from './songVideoMode';
+import { useSwipeDownToClose } from './swipeDown';
 import { TICKS_PER_MS, clock } from './time';
 import { type Speech, type VoiceMeter, openVoiceMeter, simulateSpeech } from './voiceMeter';
 
 import './player.scss';
+import './musicBar.scss';
 
 type Engine = object;
 
@@ -687,15 +689,15 @@ const playLabel = (playing: boolean) => globalize.translate(playing ? 'ButtonPau
 const SWIPE_PX = 56;
 
 /**
- * A finger on the small bar: to the sides it changes the song, down it closes the player. The tap that ends a swipe
+ * A finger on the small bar: to the sides it changes the song, up it opens the full player, down it closes the player. The tap that ends a swipe
  * does not open the full player. The bar follows the finger while it moves.
  */
-const useMiniSwipe = (bar: React.RefObject<HTMLDivElement>, { song, canPrev, canNext, onPrev, onNext, onClose }: {
-    song: boolean, canPrev: boolean, canNext: boolean, onPrev: () => void, onNext: () => void, onClose: () => void
+const useMiniSwipe = (bar: React.RefObject<HTMLDivElement>, { song, canPrev, canNext, onPrev, onNext, onClose, onOpen }: {
+    song: boolean, canPrev: boolean, canNext: boolean, onPrev: () => void, onNext: () => void, onClose: () => void, onOpen: () => void
 }) => {
     const swiped = useRef(false);
-    const latest = useRef({ song, canPrev, canNext, onPrev, onNext, onClose });
-    latest.current = { song, canPrev, canNext, onPrev, onNext, onClose };
+    const latest = useRef({ song, canPrev, canNext, onPrev, onNext, onClose, onOpen });
+    latest.current = { song, canPrev, canNext, onPrev, onNext, onClose, onOpen };
     useEffect(() => {
         const element = bar.current;
         if (!element) return;
@@ -715,7 +717,7 @@ const useMiniSwipe = (bar: React.RefObject<HTMLDivElement>, { song, canPrev, can
             const dx = e.clientX - start.x;
             const dy = e.clientY - start.y;
             if (Math.abs(dx) > Math.abs(dy)) move(latest.current.song ? dx * 0.5 : 0, 0);
-            else move(0, Math.max(0, dy) * 0.6);
+            else move(0, dy * (dy > 0 ? 0.6 : 0.3));
         };
         const onUp = (e: PointerEvent) => {
             if (start?.id !== e.pointerId) return;
@@ -731,6 +733,9 @@ const useMiniSwipe = (bar: React.RefObject<HTMLDivElement>, { song, canPrev, can
             } else if (dy >= SWIPE_PX && dy > Math.abs(dx)) {
                 swiped.current = true;
                 now.onClose();
+            } else if (-dy >= SWIPE_PX && -dy > Math.abs(dx)) {
+                swiped.current = true;
+                now.onOpen();
             }
         };
         const onCancel = () => {
@@ -766,7 +771,7 @@ const MiniBar: FC<MiniProps> = ({ kind, title, line, cover, videoHost, percent, 
     // The pages leave room at their end for it too
     const barRef = useRef<HTMLDivElement>(null);
     useBottomSpace('player', barRef, true);
-    const swiped = useMiniSwipe(barRef, { song: kind === 'audio', canPrev, canNext, onPrev, onNext, onClose: onStop });
+    const swiped = useMiniSwipe(barRef, { song: kind === 'audio', canPrev, canNext, onPrev, onNext, onClose: onStop, onOpen });
     const onTap = useCallback(() => {
         if (swiped.current) swiped.current = false;
         else onOpen();
@@ -1403,9 +1408,12 @@ const FullPlayer: FC<FullProps> = ({ view, state, queue, sleepLabel, sleepOn, on
     const extras = useSteadyHeight(`${item.Id}-${hasVideo}`);
     useMoreShadow(extras);
     // Another device may not tell its queue: at least what plays is in the list
+    // A finger down closes it, as one up on the small bar opens it
+    const rootRef = useRef<HTMLDivElement>(null);
+    useSwipeDownToClose(rootRef, onClose);
     const queuePanel = <QueuePanel title={queueTitle} playlist={state.playlist.length ? state.playlist : [ item ]} index={state.index} playing={playing} onPick={onPick} edit={state.playlist.length ? queueEdit : null} />;
     return (
-        <div className='abp' role='dialog' aria-modal='true' aria-label={title} data-tv-modal style={songStyle(isSong, colors)}>
+        <div ref={rootRef} className='abp' role='dialog' aria-modal='true' aria-label={title} data-tv-modal style={songStyle(isSong, colors)}>
             {/* Background: the cover blurred, larger than the window so its soft edges never show */}
             <PlayerBackdrop isSong={isSong} background={background} />
             <div className={panelClassOf(showSide, isSong && showSide, !!studio)}>

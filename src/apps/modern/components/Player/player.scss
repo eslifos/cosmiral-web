@@ -295,6 +295,8 @@ html.abp-open body {
 
 .abp-top {
     grid-column: 1 / -1;
+    // A finger down here closes the player (see swipeDown.ts): not a scroll of the page
+    touch-action: none;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -387,6 +389,11 @@ html.abp-open body {
 .abp-stage.is-playing .abp-ring-3 {
     animation-delay: 2s;
     border-color: rgba(155, 107, 255, 0.5);
+}
+
+// The cover too: a finger down on it closes the player
+.abp-stage:not(.has-video) {
+    touch-action: none;
 }
 
 .abp-cover {
