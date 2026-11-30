@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { AxiosRequestConfig } from 'axios';
 
 import { type JellyfinApiContext, useApi } from './useApi';
+import { useIdle } from 'hooks/useIdle';
 
 const fetchQuickConnectEnabled = async (
     apiContext: JellyfinApiContext,
@@ -18,8 +19,11 @@ const fetchQuickConnectEnabled = async (
 
 export const useQuickConnectEnabled = () => {
     const currentApi = useApi();
+    // Not before the screen that opens is painted (the menu of the user does not need it at once)
+    const idle = useIdle();
     return useQuery({
         queryKey: [ 'QuickConnect', 'Enabled' ],
-        queryFn: ({ signal }) => fetchQuickConnectEnabled(currentApi, { signal })
+        queryFn: ({ signal }) => fetchQuickConnectEnabled(currentApi, { signal }),
+        enabled: idle
     });
 };

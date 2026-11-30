@@ -20,10 +20,10 @@ export const isLibraryPath = (path: string) => (
  * Utility function to get the default view index for a specified URL path and library.
  */
 export const getDefaultViewIndex = (path: string, libraryId?: string | null) => {
-    if (!libraryId) return 0;
-
     const views = LibraryRoutes.find(route => route.path === path)?.views ?? [];
-    const defaultView = userSettings.get('landing-' + libraryId, false);
+    // Without the library yet (an address without it, completed a moment later) the default tab too: showing
+    // another one first made the whole page jump when the library arrived
+    const defaultView = libraryId ? userSettings.get('landing-' + libraryId, false) : null;
 
     return views.find(view => view.view === defaultView)?.index
         ?? views.find(view => view.isDefault)?.index

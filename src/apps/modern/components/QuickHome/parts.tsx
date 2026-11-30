@@ -446,7 +446,8 @@ export const Hero: FC<{ api: Api, items: HomeCard[], serverId?: string }> = ({ a
             <div className='qh-hero-body qh-hero-own'>
                 {note && <span className='qh-hero-note'>{note}</span>}
                 {logo ?
-                    <img className='qh-hero-logo' src={logo} alt={item.Name} /> :
+                    // It is often the largest thing painted when the home opens: asked before the cards
+                    <img className='qh-hero-logo' src={logo} alt={item.Name} fetchPriority='high' /> :
                     <h2 className='qh-hero-title'>{item.Name}</h2>}
                 <div className='qh-hero-meta'>
                     {item.Rating ? <span className='qh-star'>★ {item.Rating.toFixed(1)}</span> : null}

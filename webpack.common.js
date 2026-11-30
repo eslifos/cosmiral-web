@@ -153,6 +153,10 @@ const config = {
             maxInitialRequests: Infinity,
             cacheGroups: {
                 node_modules: {
+                    // Only the code of the start: one file per package, cached apart from the app. What only the
+                    // screens loaded later use (the dashboard, the player, the editors) goes with them, so the start
+                    // does not download all of Material UI and the SDK
+                    chunks: chunk => chunk.name !== SERVICE_WORKER && chunk.canBeInitial(),
                     test(module) {
                         return NODE_MODULES_REGEX.test(module.context);
                     },

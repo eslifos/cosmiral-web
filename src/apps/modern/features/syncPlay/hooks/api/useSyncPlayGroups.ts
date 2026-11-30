@@ -4,6 +4,7 @@ import { getSyncPlayApi } from '@jellyfin/sdk/lib/utils/api/sync-play-api';
 import type { AxiosRequestConfig } from 'axios';
 
 import { useApi } from 'hooks/useApi';
+import { useIdle } from 'hooks/useIdle';
 
 export const QUERY_KEY = [ 'SyncPlay', 'Groups' ];
 
@@ -18,10 +19,12 @@ const fetchSyncPlayGroups = async (
 
 export const useSyncPlayGroups = () => {
     const { api } = useApi();
+    // Not before the screen that opens is painted
+    const idle = useIdle();
     return useQuery({
         queryKey: QUERY_KEY,
         queryFn: ({ signal }) => fetchSyncPlayGroups(api!, { signal }),
         refetchInterval: 20 * 1000, // Refresh often so new groups show up quickly
-        enabled: !!api
+        enabled: !!api && idle
     });
 };

@@ -1,4 +1,7 @@
-@use "../styles/noto-sans/index.scss" as *;
+// The Latin, Greek, Cyrillic and Vietnamese letters; Chinese, Japanese and Korean come in their own sheets only when
+// the app is in one of those languages (see utils/cjkFonts.ts): 1 MB of font rules less for everyone else
+@use "./noto-sans/base-400-normal";
+@use "./noto-sans/base-700-normal";
 
 html {
     font-family: "Noto Sans", "Noto Sans HK", "Noto Sans JP", "Noto Sans KR", "Noto Sans SC", "Noto Sans TC", sans-serif;

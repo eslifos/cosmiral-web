@@ -6,6 +6,7 @@
 import { useQuery } from '@tanstack/react-query';
 
 import { useApi } from 'hooks/useApi';
+import { useIdle } from 'hooks/useIdle';
 
 export type LibraryActivityKind = 'Checking' | 'Scanning' | 'Metadata' | 'Images' | 'Analyzing' | 'Trickplay' | 'ChapterImages' | 'PostScan' | 'Added' | 'Removed' | 'Error';
 
@@ -81,6 +82,8 @@ const EMPTY: LibraryActivity = { current: [], log: [], tasks: [] };
 export const useLibraryActivity = (busy: boolean, logCount = 40): LibraryActivity => {
     const { api, user } = useApi();
     const isAdmin = !!user?.Policy?.IsAdministrator;
+    // Not before the screen that opens is painted (the indicator of the bar does not need it at once)
+    const idle = useIdle();
 
     const { data } = useQuery({
         queryKey: [ 'LibraryActivity', logCount ],
@@ -96,7 +99,7 @@ export const useLibraryActivity = (busy: boolean, logCount = 40): LibraryActivit
                 tasks: (response.data.Tasks ?? []).filter(t => !HIDDEN_TASKS.has(t.Key ?? ''))
             };
         },
-        enabled: !!api && isAdmin,
+        enabled: !!api && isAdmin && idle,
         refetchInterval: query => {
             const d = query.state.data;
             return busy || (d?.current.length ?? 0) > 0 || (d?.tasks.length ?? 0) > 0 ? 1500 : 10000;

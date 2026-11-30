@@ -12,7 +12,14 @@ const b = await chromium.launchPersistentContext(path.join(OUT, 'perfil-lh'), { 
 const p = b.pages()[0] || await b.newPage();
 const cdp = await b.newCDPSession(p);
 const cred = JSON.stringify({ Servers: [{ Id: s.serverId, AccessToken: s.token, UserId: s.userId, ManualAddress: BASE, LastConnectionMode: 2, DateLastAccessed: Date.now() }] });
-await p.goto(BASE + '/web/index.html'); await p.evaluate(c => localStorage.setItem('jellyfin_credentials', c), cred);
+// The session goes in before the app starts (set later, the app overwrites it with its own empty one and Lighthouse
+// measures the sign-in screen); it is checked before measuring
+await b.addInitScript(c => { try { if (!localStorage.getItem('jellyfin_credentials')?.includes('AccessToken')) localStorage.setItem('jellyfin_credentials', c); } catch {} }, cred);
+await p.goto(BASE + '/web/#/home');
+await p.waitForTimeout(8000);
+const sinSesion = await p.locator('#txtManualName, input[type=password]').count();
+if (sinSesion) throw new Error('Lighthouse mediría la pantalla de inicio de sesión: la sesión no se abrió');
+console.error('sesión abierta: se mide la app');
 const rutas = process.argv.slice(2);
 const res = {};
 for (const r of rutas) {

@@ -17,6 +17,7 @@ import { EventType } from 'constants/eventType';
 import globalize from './lib/globalize';
 import { loadCoreDictionary } from 'lib/globalize/loader';
 import getServerAddress from 'lib/jellyfin-apiclient/utils/getServerAddress';
+import { loadCjkFonts } from 'utils/cjkFonts';
 import { initialize as initializeAutoCast } from 'scripts/autocast';
 import browser from './scripts/browser';
 import keyboardNavigation from './scripts/keyboardNavigation';
@@ -199,6 +200,9 @@ function loadFonts() {
         console.debug('using default fonts');
         import('./styles/fonts.scss');
         import('./styles/fonts.noto.scss');
+        // Chinese, Japanese and Korean only in those languages (also when the language is changed)
+        loadCjkFonts(globalize.getCurrentLocale() || navigator.language);
+        Events.on(document, EventType.LANGUAGE_CHANGE, () => loadCjkFonts(globalize.getCurrentLocale()));
     }
 }
 
