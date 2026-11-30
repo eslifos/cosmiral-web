@@ -13,10 +13,9 @@ import Typography from '@mui/material/Typography';
 import Avatar from '@mui/material/Avatar';
 import PersonIcon from '@mui/icons-material/Person';
 import LockIcon from '@mui/icons-material/Lock';
-import { useSearchParams, useNavigate } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import Dialog from '@mui/material/Dialog';
 import DialogContent from '@mui/material/DialogContent';
-import Divider from '@mui/material/Divider';
 import PhonelinkLockIcon from '@mui/icons-material/PhonelinkLock';
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
@@ -24,11 +23,11 @@ import PhonelinkLockIcon from '@mui/icons-material/PhonelinkLock';
 import { useCustomLogo } from 'utils/customLogo';
 
 import globalize from 'lib/globalize';
+import { useGoTo, useSetTo, useTargetChecked, useTargetValue } from 'hooks/useHandlers';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
 import appSettings from 'scripts/settings/appSettings';
 import Dashboard from 'utils/dashboard';
 import { getPostLoginUrl } from 'utils/profiles';
-import WizardBackground from 'apps/wizard/components/WizardBackground';
 import { ambientAnimation } from 'utils/reducedMotion';
 import { TEXT_TERTIARY } from 'themes/cosmic/textColors';
 import layoutManager from 'components/layoutManager';
@@ -44,7 +43,6 @@ interface PublicUser {
 const LoginPage = () => {
     const { bannerUrl: bannerLight } = useCustomLogo();
     const [ searchParams ] = useSearchParams();
-    const navigate = useNavigate();
     const [ qcCode, setQcCode ] = useState<string | null>(null);
     const [ users, setUsers ] = useState<PublicUser[]>([]);
     const [ loading, setLoading ] = useState(true);
@@ -66,7 +64,11 @@ const LoginPage = () => {
     const getTargetUrl = useCallback(() => {
         const url = searchParams.get('url');
         if (url) {
-            try { return decodeURIComponent(url); } catch { /* ignore */ }
+            try {
+                return decodeURIComponent(url);
+            } catch {
+                // not an encoded address: home
+            }
         }
         return '/home';
     }, [ searchParams ]);
@@ -98,7 +100,7 @@ const LoginPage = () => {
             const result = await apiClient.authenticateUserByName(name, pass);
             appSettings.enableAutoLogin(rememberMe);
             Dashboard.onServerChanged(result.User?.Id, result.AccessToken, apiClient);
-            Dashboard.navigate(await getPostLoginUrl(getTargetUrl(), apiClient));
+            await Dashboard.navigate(await getPostLoginUrl(getTargetUrl(), apiClient));
         } catch (e: unknown) {
             const status = (e as { status?: number })?.status;
             if (status === 401) setError(globalize.translate('MessageInvalidUser'));
@@ -144,12 +146,26 @@ const LoginPage = () => {
         (usernameInput.current?.value ? passwordInput.current : usernameInput.current)?.focus();
     }, [ showForm ]);
 
-    const handleSubmit = (e: React.FormEvent) => {
+    const handleSubmit = useCallback((e: React.FormEvent) => {
         e.preventDefault();
-        void login(username, password);
-    };
+        login(username, password).catch(err => console.error('[Login] sign in failed', err));
+    }, [ login, password, username ]);
+    const onUsername = useTargetValue(setUsername);
+    const onPassword = useTargetValue(setPassword);
+    const onRememberMe = useTargetChecked(setRememberMe);
+    const backToCards = useSetTo(setShowManual, false);
+    const goForgotPassword = useGoTo('/forgotpassword');
+    const goSelectServer = useGoTo('/selectserver');
+    const manualLogin = useCallback(() => {
+        setUsername('');
+        setShowManual(true);
+    }, []);
+    const cancelQuickConnect = useCallback(() => {
+        setQcCode(null);
+        if (quickConnectTimer.current) clearInterval(quickConnectTimer.current);
+    }, []);
 
-    const handleQuickConnect = () => {
+    const handleQuickConnect = useCallback(() => {
         const apiClient = getApiClient();
         if (!apiClient) return;
 
@@ -168,12 +184,12 @@ const LoginPage = () => {
                         setQcCode(null);
                         const result = await apiClient.quickConnect(data.Secret);
                         Dashboard.onServerChanged(result.User?.Id, result.AccessToken, apiClient);
-                        Dashboard.navigate(await getPostLoginUrl(getTargetUrl(), apiClient));
+                        await Dashboard.navigate(await getPostLoginUrl(getTargetUrl(), apiClient));
                     }
                 }, 5000);
             })
             .catch(() => setError(globalize.translate('QuickConnectNotActive')));
-    };
+    }, [ getApiClient, getTargetUrl ]);
 
     const buttonSx = {
         width: '100%',
@@ -252,7 +268,7 @@ const LoginPage = () => {
             {/* QuickConnect code dialog */}
             <Dialog
                 open={!!qcCode}
-                onClose={() => { setQcCode(null); if (quickConnectTimer.current) clearInterval(quickConnectTimer.current); }}
+                onClose={cancelQuickConnect}
                 sx={{ zIndex: 10001 }}
                 PaperProps={{
                     sx: {
@@ -283,7 +299,7 @@ const LoginPage = () => {
                         </Typography>
                     </Box>
                     <Button
-                        onClick={() => { setQcCode(null); if (quickConnectTimer.current) clearInterval(quickConnectTimer.current); }}
+                        onClick={cancelQuickConnect}
                         sx={{ color: 'rgba(255,255,255,0.5)', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 2, fontSize: '0.82rem', '&:hover': { borderColor: 'rgba(0,164,220,0.4)', color: '#00a4dc' } }}
                     >
                         {globalize.translate('ButtonCancel')}
@@ -327,11 +343,12 @@ const LoginPage = () => {
                         {globalize.translate('HeaderPleaseSignIn')}
                     </Typography>
 
-                    {loading ? (
+                    {loading && (
                         <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
                             <CircularProgress sx={{ color: '#00a4dc' }} />
                         </Box>
-                    ) : showCards ? (
+                    )}
+                    {!loading && (showCards ? (
                     /* Tarjetas de usuarios */
                         <>
                             {/* TV remote: left / right stay among the profiles, down goes to the buttons below */}
@@ -359,7 +376,7 @@ const LoginPage = () => {
                                 ))}
                             </Box>
                             <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.2 }}>
-                                <Button variant='outlined' onClick={() => { setUsername(''); setShowManual(true); }} sx={ghostSx}>
+                                <Button variant='outlined' onClick={manualLogin} sx={ghostSx}>
                                     {globalize.translate('ButtonManualLogin')}
                                 </Button>
                                 {quickConnectEnabled && (
@@ -375,7 +392,7 @@ const LoginPage = () => {
                             <TextField
                                 label={globalize.translate('LabelUser')}
                                 value={username}
-                                onChange={e => setUsername(e.target.value)}
+                                onChange={onUsername}
                                 fullWidth variant='filled'
                                 autoComplete='username'
                                 inputRef={usernameInput}
@@ -386,7 +403,7 @@ const LoginPage = () => {
                                 label={globalize.translate('LabelPassword')}
                                 type='password'
                                 value={password}
-                                onChange={e => setPassword(e.target.value)}
+                                onChange={onPassword}
                                 fullWidth variant='filled'
                                 autoComplete='current-password'
                                 inputRef={passwordInput}
@@ -395,7 +412,7 @@ const LoginPage = () => {
                                 sx={{ mb: 1 }}
                             />
                             <FormControlLabel
-                                control={<Checkbox checked={rememberMe} onChange={e => setRememberMe(e.target.checked)} sx={{ color: TEXT_TERTIARY, '&.Mui-checked': { color: '#00a4dc' } }} />}
+                                control={<Checkbox checked={rememberMe} onChange={onRememberMe} sx={{ color: TEXT_TERTIARY, '&.Mui-checked': { color: '#00a4dc' } }} />}
                                 label={<Typography sx={{ fontSize: '0.88rem', color: 'rgba(255,255,255,0.65)' }}>{globalize.translate('RememberMe')}</Typography>}
                                 sx={{ mb: 2 }}
                             />
@@ -405,7 +422,7 @@ const LoginPage = () => {
                                     {globalize.translate('ButtonSignIn')}
                                 </Button>
                                 {users.length > 0 && (
-                                    <Button variant='outlined' onClick={() => setShowManual(false)} sx={ghostSx}>
+                                    <Button variant='outlined' onClick={backToCards} sx={ghostSx}>
                                         {globalize.translate('ButtonCancel')}
                                     </Button>
                                 )}
@@ -414,15 +431,15 @@ const LoginPage = () => {
                                         {globalize.translate('ButtonUseQuickConnect')}
                                     </Button>
                                 )}
-                                <Button variant='outlined' onClick={() => navigate('/forgotpassword')} sx={ghostSx}>
+                                <Button variant='outlined' onClick={goForgotPassword} sx={ghostSx}>
                                     {globalize.translate('ButtonForgotPassword')}
                                 </Button>
-                                <Button variant='outlined' onClick={() => navigate('/selectserver')} sx={ghostSx}>
+                                <Button variant='outlined' onClick={goSelectServer} sx={ghostSx}>
                                     {globalize.translate('ButtonChangeServer')}
                                 </Button>
                             </Box>
                         </Box>
-                    )}
+                    ))}
                 </Paper>
             </Box>
         </>

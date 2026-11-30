@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import CircularProgress from '@mui/material/CircularProgress';
@@ -14,6 +14,7 @@ import { useNavigate } from 'react-router-dom';
 import { useCustomLogo } from 'utils/customLogo';
 
 import globalize from 'lib/globalize';
+import { useTargetValue } from 'hooks/useHandlers';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
 import WizardBackground from 'apps/wizard/components/WizardBackground';
 import { ambientAnimation } from 'utils/reducedMotion';
@@ -25,7 +26,7 @@ const ForgotPasswordPinPage = () => {
     const [ submitting, setSubmitting ] = useState(false);
     const [ error, setError ] = useState('');
 
-    const handleSubmit = async (e: React.FormEvent) => {
+    const handleSubmit = useCallback(async (e: React.FormEvent) => {
         e.preventDefault();
         setError('');
         setSubmitting(true);
@@ -53,7 +54,9 @@ const ForgotPasswordPinPage = () => {
         } finally {
             setSubmitting(false);
         }
-    };
+    }, [ navigate, pin ]);
+    const onPin = useTargetValue(setPin);
+    const goBack = useCallback(() => navigate(-1), [ navigate ]);
 
     return (
         <Box sx={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', position: 'relative', p: 2 }}>
@@ -88,7 +91,7 @@ const ForgotPasswordPinPage = () => {
                     <TextField
                         label={globalize.translate('LabelPasswordRecoveryPinCode')}
                         value={pin}
-                        onChange={e => setPin(e.target.value)}
+                        onChange={onPin}
                         required
                         fullWidth
                         variant='filled'
@@ -109,7 +112,7 @@ const ForgotPasswordPinPage = () => {
                             {globalize.translate('ButtonSubmit')}
                         </Button>
                         <Button
-                            onClick={() => navigate(-1)}
+                            onClick={goBack}
                             startIcon={<ArrowBackIcon />}
                             sx={{ color: 'rgba(255,255,255,0.6)', border: '1px solid rgba(255,255,255,0.14)', borderRadius: 2, '&:hover': { borderColor: 'rgba(0,164,220,0.35)', color: '#00a4dc', bgcolor: 'rgba(0,164,220,0.08)' } }}
                         >

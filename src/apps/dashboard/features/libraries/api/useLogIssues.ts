@@ -53,7 +53,7 @@ const fetchLogIssues = async (api: Api, signal?: AbortSignal): Promise<LogIssues
     const tvdb: TvdbMiss[] = [];
 
     // Oldest first, so newer errors overwrite older ones.
-    for (const file of serverLogs.reverse()) {
+    for (const file of [ ...serverLogs ].reverse()) {
         if (!file.Name) continue;
         const { data } = await system.getLogFile({ name: file.Name }, { signal });
         const text = typeof data === 'string' ? data : String(data);

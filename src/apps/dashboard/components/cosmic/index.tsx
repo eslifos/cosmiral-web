@@ -6,7 +6,7 @@ import Box from '@mui/material/Box';
 import Paper from '@mui/material/Paper';
 import Switch from '@mui/material/Switch';
 import Typography from '@mui/material/Typography';
-import React, { type FC } from 'react';
+import React, { type ChangeEvent, type FC, useCallback, useMemo } from 'react';
 import { TEXT_TERTIARY } from 'themes/cosmic/textColors';
 
 /**
@@ -46,35 +46,47 @@ interface StatTileProps {
  * A figure with its icon and label (the rows of counters at the top of the pages). On phones the label may take two
  * smaller lines instead of being cut ("ADMINISTRAD…"); the full label is also its tooltip.
  */
-export const StatTile: FC<StatTileProps> = ({ icon, label, value, color, active, onClick }) => (
-    <Paper elevation={0} onClick={onClick} title={label} sx={{
-        position: 'relative', overflow: 'hidden', p: { xs: 1.5, sm: 1.75 }, display: 'flex', alignItems: 'center', gap: { xs: 1.25, sm: 1.5 }, minWidth: 0,
-        cursor: onClick ? 'pointer' : 'default', transition: 'transform 0.2s, border-color 0.2s, box-shadow 0.2s',
-        borderColor: active ? `${color}99 !important` : undefined,
-        boxShadow: active ? `0 0 22px ${color}33` : 'none',
-        '&:hover': onClick ? { transform: 'translateY(-2px)', borderColor: `${color}66 !important` } : {}
-    }}>
-        <Box sx={{ position: 'absolute', top: 0, left: '1rem', right: '1rem', height: '2px', background: `linear-gradient(90deg, transparent, ${color}, transparent)` }} />
-        <Box sx={{
-            width: { xs: 36, sm: 42 }, height: { xs: 36, sm: 42 }, borderRadius: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
-            background: `${color}1f`, border: `1px solid ${color}44`, '& svg': { color, fontSize: { xs: '1.2rem', sm: '1.35rem' } }
+/** A tile that filters is a button: Tab, Enter and Space (and the TV remote) press it too, not only the mouse. */
+const pressOnKey = (onClick?: () => void) => (e: React.KeyboardEvent) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    e.preventDefault();
+    onClick?.();
+};
+
+export const StatTile: FC<StatTileProps> = ({ icon, label, value, color, active, onClick }) => {
+    const onKeyDown = useMemo(() => pressOnKey(onClick), [ onClick ]);
+    const button = onClick ? { role: 'button', tabIndex: 0, 'aria-pressed': !!active, onKeyDown } : {};
+    return (
+        <Paper elevation={0} onClick={onClick} title={label} {...button} sx={{
+            position: 'relative', overflow: 'hidden', p: { xs: 1.5, sm: 1.75 }, display: 'flex', alignItems: 'center', gap: { xs: 1.25, sm: 1.5 }, minWidth: 0,
+            cursor: onClick ? 'pointer' : 'default', transition: 'transform 0.2s, border-color 0.2s, box-shadow 0.2s',
+            borderColor: active ? `${color}99 !important` : undefined,
+            boxShadow: active ? `0 0 22px ${color}33` : 'none',
+            '&:hover': onClick ? { transform: 'translateY(-2px)', borderColor: `${color}66 !important` } : {},
+            '&:focus-visible': onClick ? { outline: `2px solid ${color}`, outlineOffset: '2px' } : {}
         }}>
-            {icon}
-        </Box>
-        <Box sx={{ minWidth: 0 }}>
-            <Typography component='div' sx={{ fontSize: { xs: '1.25rem', sm: '1.45rem' }, fontWeight: 700, color: '#fff', lineHeight: 1.15, overflowWrap: 'anywhere' }}>
-                {value}
-            </Typography>
-            <Typography sx={{
-                fontSize: { xs: '0.62rem', sm: '0.7rem' }, letterSpacing: { xs: '0.4px', sm: '0.8px' }, lineHeight: 1.3,
-                textTransform: 'uppercase', color: TEXT_TERTIARY, overflowWrap: 'anywhere',
-                display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden'
+            <Box sx={{ position: 'absolute', top: 0, left: '1rem', right: '1rem', height: '2px', background: `linear-gradient(90deg, transparent, ${color}, transparent)` }} />
+            <Box sx={{
+                width: { xs: 36, sm: 42 }, height: { xs: 36, sm: 42 }, borderRadius: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
+                background: `${color}1f`, border: `1px solid ${color}44`, '& svg': { color, fontSize: { xs: '1.2rem', sm: '1.35rem' } }
             }}>
-                {label}
-            </Typography>
-        </Box>
-    </Paper>
-);
+                {icon}
+            </Box>
+            <Box sx={{ minWidth: 0 }}>
+                <Typography component='div' sx={{ fontSize: { xs: '1.25rem', sm: '1.45rem' }, fontWeight: 700, color: '#fff', lineHeight: 1.15, overflowWrap: 'anywhere' }}>
+                    {value}
+                </Typography>
+                <Typography sx={{
+                    fontSize: { xs: '0.62rem', sm: '0.7rem' }, letterSpacing: { xs: '0.4px', sm: '0.8px' }, lineHeight: 1.3,
+                    textTransform: 'uppercase', color: TEXT_TERTIARY, overflowWrap: 'anywhere',
+                    display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden'
+                }}>
+                    {label}
+                </Typography>
+            </Box>
+        </Paper>
+    );
+};
 
 interface SectionCardProps {
     title: string;
@@ -125,27 +137,30 @@ interface ToggleRowProps {
 }
 
 /** Full-width switch row inside a card (works with uncontrolled forms through `name`). */
-export const ToggleRow: FC<ToggleRowProps> = ({ name, label, description, checked, defaultChecked, onChange, color = '#00a4dc' }) => (
-    <Box component='label' sx={{
-        display: 'flex', alignItems: 'center', gap: 2, p: 1.5, borderRadius: '14px', cursor: 'pointer',
-        background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)', transition: 'background 0.2s, border-color 0.2s',
-        '&:hover': { background: `${color}0f`, borderColor: `${color}40` }
-    }}>
-        <Box sx={{ flex: 1, minWidth: 0 }}>
-            <Typography sx={{ fontSize: '0.9rem', color: 'rgba(255,255,255,0.88)', fontWeight: 500 }}>{label}</Typography>
-            {description && (
-                <Typography sx={{ fontSize: '0.75rem', color: TEXT_TERTIARY, lineHeight: 1.45, mt: 0.25 }}>{description}</Typography>
-            )}
+export const ToggleRow: FC<ToggleRowProps> = ({ name, label, description, checked, defaultChecked, onChange, color = '#00a4dc' }) => {
+    const onSwitch = useCallback((_e: ChangeEvent<HTMLInputElement>, v: boolean) => onChange?.(v), [ onChange ]);
+    return (
+        <Box component='label' sx={{
+            display: 'flex', alignItems: 'center', gap: 2, p: 1.5, borderRadius: '14px', cursor: 'pointer',
+            background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)', transition: 'background 0.2s, border-color 0.2s',
+            '&:hover': { background: `${color}0f`, borderColor: `${color}40` }
+        }}>
+            <Box sx={{ flex: 1, minWidth: 0 }}>
+                <Typography sx={{ fontSize: '0.9rem', color: 'rgba(255,255,255,0.88)', fontWeight: 500 }}>{label}</Typography>
+                {description && (
+                    <Typography sx={{ fontSize: '0.75rem', color: TEXT_TERTIARY, lineHeight: 1.45, mt: 0.25 }}>{description}</Typography>
+                )}
+            </Box>
+            <Switch
+                name={name}
+                checked={checked}
+                defaultChecked={defaultChecked}
+                onChange={onChange ? onSwitch : undefined}
+                sx={{
+                    '& .MuiSwitch-switchBase.Mui-checked': { color },
+                    '& .MuiSwitch-switchBase.Mui-checked + .MuiSwitch-track': { backgroundColor: color, opacity: 0.5 }
+                }}
+            />
         </Box>
-        <Switch
-            name={name}
-            checked={checked}
-            defaultChecked={defaultChecked}
-            onChange={onChange ? (_, v) => onChange(v) : undefined}
-            sx={{
-                '& .MuiSwitch-switchBase.Mui-checked': { color },
-                '& .MuiSwitch-switchBase.Mui-checked + .MuiSwitch-track': { backgroundColor: color, opacity: 0.5 }
-            }}
-        />
-    </Box>
-);
+    );
+};

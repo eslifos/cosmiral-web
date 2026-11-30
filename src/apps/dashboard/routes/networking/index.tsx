@@ -41,6 +41,7 @@ import { useApi } from 'hooks/useApi';
 import { QUERY_KEY as CONFIG_QUERY_KEY, useNamedConfiguration } from 'hooks/useNamedConfiguration';
 import { useSystemInfo } from 'hooks/useSystemInfo';
 import globalize from 'lib/globalize';
+import { useFieldSetters } from 'hooks/useHandlers';
 import { queryClient } from 'utils/query/queryClient';
 
 import { PageHeader, SectionCard, ToggleRow } from '../../components/cosmic';
@@ -83,6 +84,96 @@ const toInt = (v: string) => {
     return Number.isNaN(n) ? undefined : n;
 };
 
+/** The base address without the slashes at its end. */
+const trimSlashes = (path: string) => {
+    let end = path.length;
+    while (end > 0 && path[end - 1] === '/') end--;
+    return path.slice(0, end);
+};
+
+/** Under HTTPS in the summary: its port, and whether it is required. */
+const httpsLine = (config: NetworkConfiguration) => {
+    if (!config.EnableHttps) return undefined;
+    const required = config.RequireHttps ? ' · ' + globalize.translate('NetRequired') : '';
+    return `${globalize.translate('NetPort')} ${config.InternalHttpsPort}${required}`;
+};
+
+/** Under remote access in the summary: how many addresses the filter blocks or allows. */
+const filterLine = (config: NetworkConfiguration) => {
+    const count = config.RemoteIPFilter?.length || 0;
+    if (!count) return undefined;
+    return globalize.translate(config.IsRemoteIPFilterBlacklist ? 'NetBlockedCount' : 'NetAllowedCount', count);
+};
+
+type Fields = ReturnType<typeof useFieldSetters<NetworkConfiguration>>;
+
+/** The summary: port, HTTPS, remote access, home networks and discovery. */
+const NetworkSummary: FC<{ config: NetworkConfiguration }> = ({ config }) => {
+    const remote = !!config.EnableRemoteAccess;
+    return (
+        <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 2, mb: 2.5 }}>
+            <InfoTile icon={<RouterIcon />} label={globalize.translate('NetHttpPort')} value={config.InternalHttpPort ?? '—'} color='#00a4dc' secondary={config.BaseUrl ? `${globalize.translate('NetBase')}: ${config.BaseUrl}` : undefined} />
+            <InfoTile icon={config.EnableHttps ? <LockIcon /> : <LockOpenIcon />} label='HTTPS' value={globalize.translate(config.EnableHttps ? 'NetOn' : 'NetOff')} color={config.EnableHttps ? '#4caf50' : '#90a4ae'}
+                secondary={httpsLine(config)} />
+            <InfoTile icon={remote ? <PublicIcon /> : <PublicOffIcon />} label={globalize.translate('NetRemote')} value={globalize.translate(remote ? 'NetAllowed' : 'NetBlocked')} color={remote ? '#aa5cc3' : '#ef5350'}
+                secondary={remote ? filterLine(config) : undefined} />
+            <InfoTile icon={<LanIcon />} label={globalize.translate('NetLanNetworks')} value={config.LocalNetworkSubnets?.length || globalize.translate('Auto')} color='#26c6da' />
+            <InfoTile icon={<RadarIcon />} label={globalize.translate('NetDiscovery')} value={globalize.translate(config.AutoDiscovery ? 'NetOn' : 'NetOff')} color={config.AutoDiscovery ? '#ffca28' : '#90a4ae'} />
+        </Box>
+    );
+};
+
+/** HTTPS: on or off, required, and its certificate. */
+const HttpsCard: FC<{ config: NetworkConfiguration; field: Fields }> = ({ config, field }) => (
+    <SectionCard title={globalize.translate('HeaderHttpsSettings')} icon={<HttpsIcon />} accentColor='#4caf50' description={globalize.translate('NetHttpsHelp')}>
+        <Stack spacing={1.25}>
+            <ToggleRow label={globalize.translate('LabelEnableHttps')} description={globalize.translate('LabelEnableHttpsHelp')} checked={!!config.EnableHttps} onChange={field.value('EnableHttps')} color='#4caf50' />
+            <ToggleRow label={globalize.translate('LabelRequireHttps')} description={globalize.translate('LabelRequireHttpsHelp')} checked={!!config.RequireHttps} onChange={field.value('RequireHttps')} color='#4caf50' />
+        </Stack>
+        <Stack spacing={2.5} sx={{ mt: 2.5 }}>
+            <BrowseField label={globalize.translate('LabelCustomCertificatePath')} helperText={globalize.translate('LabelCustomCertificatePathHelp')}
+                value={config.CertificatePath || ''} onChange={field.value('CertificatePath')} placeholder='/config/cert.pfx' />
+            <TextField type='password' label={globalize.translate('LabelCertificatePassword')} helperText={globalize.translate('LabelCertificatePasswordHelp')}
+                value={config.CertificatePassword || ''} onChange={field.input('CertificatePassword')} autoComplete='new-password' fullWidth slotProps={fieldSlot} />
+        </Stack>
+    </SectionCard>
+);
+
+/** Remote access: on or off, the addresses it allows or blocks, and the public ports. */
+const RemoteAccessCard: FC<{ config: NetworkConfiguration; field: Fields; onFilterMode: (e: React.MouseEvent, v: string | null) => void }> = ({ config, field, onFilterMode }) => {
+    const remote = !!config.EnableRemoteAccess;
+    return (
+        <SectionCard title={globalize.translate('HeaderRemoteAccessSettings')} icon={<PublicIcon />} accentColor='#aa5cc3'>
+            <Stack spacing={2.5}>
+                <ToggleRow label={globalize.translate('AllowRemoteAccess')} description={globalize.translate('AllowRemoteAccessHelp')} checked={remote} onChange={field.value('EnableRemoteAccess')} color='#aa5cc3' />
+                {remote && (
+                    <>
+                        <Box>
+                            <Typography sx={{ fontSize: '0.78rem', color: 'rgba(255,255,255,0.55)', mb: 1 }}>{globalize.translate('LabelAllowedRemoteAddressesMode')}</Typography>
+                            <ToggleButtonGroup size='small' exclusive value={config.IsRemoteIPFilterBlacklist ? 'blacklist' : 'whitelist'}
+                                onChange={onFilterMode} sx={toggleSx}>
+                                <ToggleButton value='whitelist'>{globalize.translate('Whitelist')}</ToggleButton>
+                                <ToggleButton value='blacklist'>{globalize.translate('Blacklist')}</ToggleButton>
+                            </ToggleButtonGroup>
+                            <Typography sx={{ fontSize: '0.74rem', color: TEXT_TERTIARY, mt: 1 }}>
+                                {globalize.translate(config.IsRemoteIPFilterBlacklist ? 'NetBlacklistHelp' : 'NetWhitelistHelp')}
+                            </Typography>
+                        </Box>
+                        <CategoryInput label={globalize.translate('LabelAllowedRemoteAddresses')} helperText={globalize.translate('AllowedRemoteAddressesHelp')}
+                            value={config.RemoteIPFilter || []} onChange={field.value('RemoteIPFilter')} color={config.IsRemoteIPFilterBlacklist ? '#ef5350' : '#4caf50'} />
+                        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 2 }}>
+                            <TextField type='number' label={globalize.translate('LabelPublicHttpPort')} helperText={globalize.translate('LabelPublicHttpPortHelp')}
+                                value={config.PublicHttpPort ?? ''} onChange={field.input('PublicHttpPort', toInt)} slotProps={{ htmlInput: { min: 1, max: 65535 }, ...fieldSlot }} />
+                            <TextField type='number' label={globalize.translate('LabelPublicHttpsPort')} helperText={globalize.translate('LabelPublicHttpsPortHelp')}
+                                value={config.PublicHttpsPort ?? ''} onChange={field.input('PublicHttpsPort', toInt)} slotProps={{ htmlInput: { min: 1, max: 65535 }, ...fieldSlot }} />
+                        </Box>
+                    </>
+                )}
+            </Stack>
+        </SectionCard>
+    );
+};
+
 export const Component = () => {
     const { api } = useApi();
     const { data: initial, isPending, isError } = useNamedConfiguration<NetworkConfiguration>(CONFIG_KEY);
@@ -107,6 +198,16 @@ export const Component = () => {
     }, [ initial, config ]);
 
     const update = useCallback((patch: Partial<NetworkConfiguration>) => setConfig(c => ({ ...c, ...patch })), []);
+    const field = useFieldSetters(update);
+    /** The published addresses: one for all, or one inside and one outside the home. */
+    const uriFields = useMemo(() => ({
+        all: (e: React.ChangeEvent<HTMLInputElement>) => setUris(u => ({ ...u, all: e.target.value })),
+        internal: (e: React.ChangeEvent<HTMLInputElement>) => setUris(u => ({ ...u, internal: e.target.value })),
+        external: (e: React.ChangeEvent<HTMLInputElement>) => setUris(u => ({ ...u, external: e.target.value }))
+    }), []);
+    const onFilterMode = useCallback((_e: React.MouseEvent, v: string | null) => {
+        if (v) update({ IsRemoteIPFilterBlacklist: v === 'blacklist' });
+    }, [ update ]);
 
     const save = useMutation({
         mutationFn: async (body: NetworkConfiguration) => {
@@ -138,7 +239,7 @@ export const Component = () => {
 
     const addresses = useMemo(() => {
         if (!config) return [];
-        const base = (config.BaseUrl || '').replace(/\/+$/, '');
+        const base = trimSlashes(config.BaseUrl || '');
         const list: { label: string; value: string; color: string; icon: React.ReactNode }[] = [];
         let host = window.location.hostname;
         try {
@@ -154,9 +255,6 @@ export const Component = () => {
     }, [ config, sameUri, systemInfo, uris ]);
 
     if (isPending || !config) return <Loading />;
-
-    const remote = !!config.EnableRemoteAccess;
-    const filterCount = config.RemoteIPFilter?.length || 0;
 
     return (
         <Page id='networkingPage' title={globalize.translate('TabNetworking')} className='type-interior mainAnimatedPage fullWidthContent'>
@@ -178,15 +276,7 @@ export const Component = () => {
                             </Alert>
                         )}
 
-                        <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 2, mb: 2.5 }}>
-                            <InfoTile icon={<RouterIcon />} label={globalize.translate('NetHttpPort')} value={config.InternalHttpPort ?? '—'} color='#00a4dc' secondary={config.BaseUrl ? `${globalize.translate('NetBase')}: ${config.BaseUrl}` : undefined} />
-                            <InfoTile icon={config.EnableHttps ? <LockIcon /> : <LockOpenIcon />} label='HTTPS' value={globalize.translate(config.EnableHttps ? 'NetOn' : 'NetOff')} color={config.EnableHttps ? '#4caf50' : '#90a4ae'}
-                                secondary={config.EnableHttps ? `${globalize.translate('NetPort')} ${config.InternalHttpsPort}${config.RequireHttps ? ` · ${globalize.translate('NetRequired')}` : ''}` : undefined} />
-                            <InfoTile icon={remote ? <PublicIcon /> : <PublicOffIcon />} label={globalize.translate('NetRemote')} value={globalize.translate(remote ? 'NetAllowed' : 'NetBlocked')} color={remote ? '#aa5cc3' : '#ef5350'}
-                                secondary={remote && filterCount ? globalize.translate(config.IsRemoteIPFilterBlacklist ? 'NetBlockedCount' : 'NetAllowedCount', filterCount) : undefined} />
-                            <InfoTile icon={<LanIcon />} label={globalize.translate('NetLanNetworks')} value={config.LocalNetworkSubnets?.length || globalize.translate('Auto')} color='#26c6da' />
-                            <InfoTile icon={<RadarIcon />} label={globalize.translate('NetDiscovery')} value={globalize.translate(config.AutoDiscovery ? 'NetOn' : 'NetOff')} color={config.AutoDiscovery ? '#ffca28' : '#90a4ae'} />
-                        </Box>
+                        <NetworkSummary config={config} />
 
                         <SectionCard title={globalize.translate('NetAddresses')} icon={<LinkIcon />} accentColor='#00a4dc' description={globalize.translate('NetAddressesHelp')}>
                             <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 300px), 1fr))', gap: 1.25 }}>
@@ -200,41 +290,30 @@ export const Component = () => {
                                     <Stack spacing={2.5}>
                                         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 2 }}>
                                             <TextField type='number' label={globalize.translate('LabelLocalHttpServerPortNumber')} helperText={globalize.translate('NetHttpPortHelp')}
-                                                value={config.InternalHttpPort ?? ''} onChange={e => update({ InternalHttpPort: toInt(e.target.value) })} slotProps={{ htmlInput: { min: 1, max: 65535 }, ...fieldSlot }} />
+                                                value={config.InternalHttpPort ?? ''} onChange={field.input('InternalHttpPort', toInt)} slotProps={{ htmlInput: { min: 1, max: 65535 }, ...fieldSlot }} />
                                             <TextField type='number' label={globalize.translate('LabelHttpsPort')} helperText={globalize.translate('NetHttpsPortHelp')}
-                                                value={config.InternalHttpsPort ?? ''} onChange={e => update({ InternalHttpsPort: toInt(e.target.value) })} slotProps={{ htmlInput: { min: 1, max: 65535 }, ...fieldSlot }} />
+                                                value={config.InternalHttpsPort ?? ''} onChange={field.input('InternalHttpsPort', toInt)} slotProps={{ htmlInput: { min: 1, max: 65535 }, ...fieldSlot }} />
                                         </Box>
                                         {/* Some translations show the example with <code> and <b> */}
                                         <TextField label={globalize.translate('LabelBaseUrl')} helperText={<LimitedHtmlText text={globalize.translate('LabelBaseUrlHelp')} />} placeholder='/jellyfin'
-                                            value={config.BaseUrl || ''} onChange={e => update({ BaseUrl: e.target.value })} fullWidth slotProps={{ input: { sx: { fontFamily: 'monospace' } }, ...fieldSlot }} />
+                                            value={config.BaseUrl || ''} onChange={field.input('BaseUrl')} fullWidth slotProps={{ input: { sx: { fontFamily: 'monospace' } }, ...fieldSlot }} />
                                     </Stack>
                                 </SectionCard>
 
-                                <SectionCard title={globalize.translate('HeaderHttpsSettings')} icon={<HttpsIcon />} accentColor='#4caf50' description={globalize.translate('NetHttpsHelp')}>
-                                    <Stack spacing={1.25}>
-                                        <ToggleRow label={globalize.translate('LabelEnableHttps')} description={globalize.translate('LabelEnableHttpsHelp')} checked={!!config.EnableHttps} onChange={v => update({ EnableHttps: v })} color='#4caf50' />
-                                        <ToggleRow label={globalize.translate('LabelRequireHttps')} description={globalize.translate('LabelRequireHttpsHelp')} checked={!!config.RequireHttps} onChange={v => update({ RequireHttps: v })} color='#4caf50' />
-                                    </Stack>
-                                    <Stack spacing={2.5} sx={{ mt: 2.5 }}>
-                                        <BrowseField label={globalize.translate('LabelCustomCertificatePath')} helperText={globalize.translate('LabelCustomCertificatePathHelp')}
-                                            value={config.CertificatePath || ''} onChange={v => update({ CertificatePath: v })} placeholder='/config/cert.pfx' />
-                                        <TextField type='password' label={globalize.translate('LabelCertificatePassword')} helperText={globalize.translate('LabelCertificatePasswordHelp')}
-                                            value={config.CertificatePassword || ''} onChange={e => update({ CertificatePassword: e.target.value })} autoComplete='new-password' fullWidth slotProps={fieldSlot} />
-                                    </Stack>
-                                </SectionCard>
+                                <HttpsCard config={config} field={field} />
 
                                 <SectionCard title={globalize.translate('NetPublishedTitle')} icon={<CloudIcon />} accentColor='#aa5cc3' description={globalize.translate('NetPublishedHelp')}>
                                     <Stack spacing={2.5}>
                                         <ToggleRow label={globalize.translate('LabelUseSamePublishedServerUri')} checked={sameUri} onChange={setSameUri} color='#aa5cc3' />
                                         {sameUri ? (
                                             <TextField label={globalize.translate('LabelPublishedServerUri')} helperText={globalize.translate('LabelPublishedServerUriHelp')} placeholder='https://jellyfin.midominio.com'
-                                                value={uris.all || ''} onChange={e => setUris(u => ({ ...u, all: e.target.value }))} fullWidth slotProps={{ input: { sx: { fontFamily: 'monospace' } }, ...fieldSlot }} />
+                                                value={uris.all || ''} onChange={uriFields.all} fullWidth slotProps={{ input: { sx: { fontFamily: 'monospace' } }, ...fieldSlot }} />
                                         ) : (
                                             <>
                                                 <TextField label={globalize.translate('LabelInternalServerUri')} helperText={globalize.translate('LabelInternalServerUriHelp')}
-                                                    value={uris.internal || ''} onChange={e => setUris(u => ({ ...u, internal: e.target.value }))} fullWidth slotProps={{ input: { sx: { fontFamily: 'monospace' } }, ...fieldSlot }} />
+                                                    value={uris.internal || ''} onChange={uriFields.internal} fullWidth slotProps={{ input: { sx: { fontFamily: 'monospace' } }, ...fieldSlot }} />
                                                 <TextField label={globalize.translate('LabelExternalServerUri')} helperText={globalize.translate('LabelExternalServerUriHelp')}
-                                                    value={uris.external || ''} onChange={e => setUris(u => ({ ...u, external: e.target.value }))} fullWidth slotProps={{ input: { sx: { fontFamily: 'monospace' } }, ...fieldSlot }} />
+                                                    value={uris.external || ''} onChange={uriFields.external} fullWidth slotProps={{ input: { sx: { fontFamily: 'monospace' } }, ...fieldSlot }} />
                                             </>
                                         )}
                                     </Stack>
@@ -242,57 +321,30 @@ export const Component = () => {
                             </Column>
 
                             <Column>
-                                <SectionCard title={globalize.translate('HeaderRemoteAccessSettings')} icon={<PublicIcon />} accentColor='#aa5cc3'>
-                                    <Stack spacing={2.5}>
-                                        <ToggleRow label={globalize.translate('AllowRemoteAccess')} description={globalize.translate('AllowRemoteAccessHelp')} checked={remote} onChange={v => update({ EnableRemoteAccess: v })} color='#aa5cc3' />
-                                        {remote && (
-                                            <>
-                                                <Box>
-                                                    <Typography sx={{ fontSize: '0.78rem', color: 'rgba(255,255,255,0.55)', mb: 1 }}>{globalize.translate('LabelAllowedRemoteAddressesMode')}</Typography>
-                                                    <ToggleButtonGroup size='small' exclusive value={config.IsRemoteIPFilterBlacklist ? 'blacklist' : 'whitelist'}
-                                                        onChange={(_, v: string | null) => v && update({ IsRemoteIPFilterBlacklist: v === 'blacklist' })} sx={toggleSx}>
-                                                        <ToggleButton value='whitelist'>{globalize.translate('Whitelist')}</ToggleButton>
-                                                        <ToggleButton value='blacklist'>{globalize.translate('Blacklist')}</ToggleButton>
-                                                    </ToggleButtonGroup>
-                                                    <Typography sx={{ fontSize: '0.74rem', color: TEXT_TERTIARY, mt: 1 }}>
-                                                        {globalize.translate(config.IsRemoteIPFilterBlacklist ? 'NetBlacklistHelp' : 'NetWhitelistHelp')}
-                                                    </Typography>
-                                                </Box>
-                                                <CategoryInput label={globalize.translate('LabelAllowedRemoteAddresses')} helperText={globalize.translate('AllowedRemoteAddressesHelp')}
-                                                    value={config.RemoteIPFilter || []} onChange={v => update({ RemoteIPFilter: v })} color={config.IsRemoteIPFilterBlacklist ? '#ef5350' : '#4caf50'} />
-                                                <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 2 }}>
-                                                    <TextField type='number' label={globalize.translate('LabelPublicHttpPort')} helperText={globalize.translate('LabelPublicHttpPortHelp')}
-                                                        value={config.PublicHttpPort ?? ''} onChange={e => update({ PublicHttpPort: toInt(e.target.value) })} slotProps={{ htmlInput: { min: 1, max: 65535 }, ...fieldSlot }} />
-                                                    <TextField type='number' label={globalize.translate('LabelPublicHttpsPort')} helperText={globalize.translate('LabelPublicHttpsPortHelp')}
-                                                        value={config.PublicHttpsPort ?? ''} onChange={e => update({ PublicHttpsPort: toInt(e.target.value) })} slotProps={{ htmlInput: { min: 1, max: 65535 }, ...fieldSlot }} />
-                                                </Box>
-                                            </>
-                                        )}
-                                    </Stack>
-                                </SectionCard>
+                                <RemoteAccessCard config={config} field={field} onFilterMode={onFilterMode} />
 
                                 <SectionCard title={globalize.translate('NetLocalTitle')} icon={<LanIcon />} accentColor='#26c6da'>
                                     <Stack spacing={2.5}>
                                         <CategoryInput label={globalize.translate('LabelLanNetworks')} helperText={globalize.translate('LanNetworksHelp')}
-                                            value={config.LocalNetworkSubnets || []} onChange={v => update({ LocalNetworkSubnets: v })} color='#26c6da' />
+                                            value={config.LocalNetworkSubnets || []} onChange={field.value('LocalNetworkSubnets')} color='#26c6da' />
                                         <CategoryInput label={globalize.translate('LabelBindToLocalNetworkAddress')} helperText={globalize.translate('LabelBindToLocalNetworkAddressHelp')}
-                                            value={config.LocalNetworkAddresses || []} onChange={v => update({ LocalNetworkAddresses: v })} color='#00a4dc' />
+                                            value={config.LocalNetworkAddresses || []} onChange={field.value('LocalNetworkAddresses')} color='#00a4dc' />
                                         <CategoryInput label={globalize.translate('LabelKnownProxies')} helperText={globalize.translate('KnownProxiesHelp')}
-                                            value={config.KnownProxies || []} onChange={v => update({ KnownProxies: v })} color='#ff9800' />
+                                            value={config.KnownProxies || []} onChange={field.value('KnownProxies')} color='#ff9800' />
                                     </Stack>
                                 </SectionCard>
 
                                 <SectionCard title={globalize.translate('HeaderNetworking')} icon={<ShieldIcon />} accentColor='#ffca28'>
                                     <Stack spacing={1.25}>
-                                        <ToggleRow label={globalize.translate('LabelEnableIP4')} description={globalize.translate('LabelEnableIP4Help')} checked={!!config.EnableIPv4} onChange={v => update({ EnableIPv4: v })} color='#ffca28' />
-                                        <ToggleRow label={globalize.translate('LabelEnableIP6')} description={globalize.translate('LabelEnableIP6Help')} checked={!!config.EnableIPv6} onChange={v => update({ EnableIPv6: v })} color='#ffca28' />
-                                        <ToggleRow label={globalize.translate('LabelAutomaticDiscovery')} description={globalize.translate('LabelAutomaticDiscoveryHelp')} checked={!!config.AutoDiscovery} onChange={v => update({ AutoDiscovery: v })} color='#ffca28' />
-                                        <ToggleRow label={globalize.translate('NetIgnoreVirtual')} description={globalize.translate('NetIgnoreVirtualHelp')} checked={!!config.IgnoreVirtualInterfaces} onChange={v => update({ IgnoreVirtualInterfaces: v })} color='#ffca28' />
+                                        <ToggleRow label={globalize.translate('LabelEnableIP4')} description={globalize.translate('LabelEnableIP4Help')} checked={!!config.EnableIPv4} onChange={field.value('EnableIPv4')} color='#ffca28' />
+                                        <ToggleRow label={globalize.translate('LabelEnableIP6')} description={globalize.translate('LabelEnableIP6Help')} checked={!!config.EnableIPv6} onChange={field.value('EnableIPv6')} color='#ffca28' />
+                                        <ToggleRow label={globalize.translate('LabelAutomaticDiscovery')} description={globalize.translate('LabelAutomaticDiscoveryHelp')} checked={!!config.AutoDiscovery} onChange={field.value('AutoDiscovery')} color='#ffca28' />
+                                        <ToggleRow label={globalize.translate('NetIgnoreVirtual')} description={globalize.translate('NetIgnoreVirtualHelp')} checked={!!config.IgnoreVirtualInterfaces} onChange={field.value('IgnoreVirtualInterfaces')} color='#ffca28' />
                                     </Stack>
                                     {config.IgnoreVirtualInterfaces && (
                                         <Box sx={{ mt: 2.5 }}>
                                             <CategoryInput label={globalize.translate('NetVirtualNames')} helperText={globalize.translate('NetVirtualNamesHelp')}
-                                                value={config.VirtualInterfaceNames || []} onChange={v => update({ VirtualInterfaceNames: v })} color='#ffca28' />
+                                                value={config.VirtualInterfaceNames || []} onChange={field.value('VirtualInterfaceNames')} color='#ffca28' />
                                         </Box>
                                     )}
                                 </SectionCard>

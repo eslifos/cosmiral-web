@@ -68,6 +68,10 @@ const folderOf = (p?: string | null) => (p || '').replace(/[\\/][^\\/]*$/, '');
 const CreateDialog: FC<{ open: boolean; onClose: () => void; onCreate: (o: BackupOptionsDto) => void }> = ({ open, onClose, onCreate }) => {
     const [ opts, setOpts ] = useState<BackupOptionsDto>({ Database: true, Metadata: false, Subtitles: false, Trickplay: false });
     const create = useCallback(() => onCreate(opts), [ onCreate, opts ]);
+    /** One switch per part of the backup (the database always goes). */
+    const toggles = useMemo(() => Object.fromEntries(CONTENTS.map(c => [
+        c.key, (v: boolean) => setOpts(o => ({ ...o, [c.key]: v }))
+    ])), []);
 
     return (
         <Dialog open={open} onClose={onClose} maxWidth='sm' fullWidth>
@@ -81,7 +85,7 @@ const CreateDialog: FC<{ open: boolean; onClose: () => void; onCreate: (o: Backu
                             label={globalize.translate(c.labelKey)}
                             description={globalize.translate(c.helpKey)}
                             checked={c.key === 'Database' ? true : !!opts[c.key]}
-                            onChange={c.key === 'Database' ? undefined : v => setOpts(o => ({ ...o, [c.key]: v }))}
+                            onChange={c.key === 'Database' ? undefined : toggles[c.key]}
                             color={c.color}
                         />
                     ))}

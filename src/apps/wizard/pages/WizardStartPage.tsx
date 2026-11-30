@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { type ChangeEvent, type FormEvent, useCallback, useEffect, useState } from 'react';
 import globalize from 'lib/globalize';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
@@ -30,11 +30,13 @@ const WizardStartPage = () => {
         }
     }, [ config ]);
 
-    const handleSubmit = async (e: React.FormEvent) => {
+    const handleSubmit = useCallback(async (e: FormEvent) => {
         e.preventDefault();
         await updateConfig({ ServerName: serverName, UICulture: language });
         navigate('/wizard/user');
-    };
+    }, [ language, navigate, serverName, updateConfig ]);
+    const onServerName = useCallback((e: ChangeEvent<HTMLInputElement>) => setServerName(e.target.value), []);
+    const onLanguage = useCallback((e: ChangeEvent<HTMLInputElement>) => setLanguage(e.target.value), []);
 
     const isLoading = configLoading || langLoading;
 
@@ -86,7 +88,7 @@ const WizardStartPage = () => {
                         <TextField
                             label={globalize.translate('LabelServerName')}
                             value={serverName}
-                            onChange={e => setServerName(e.target.value)}
+                            onChange={onServerName}
                             required
                             fullWidth
                             variant='filled'
@@ -98,7 +100,7 @@ const WizardStartPage = () => {
                             select
                             label={globalize.translate('LabelPreferredDisplayLanguage')}
                             value={language}
-                            onChange={e => setLanguage(e.target.value)}
+                            onChange={onLanguage}
                             fullWidth
                             variant='filled'
                         >

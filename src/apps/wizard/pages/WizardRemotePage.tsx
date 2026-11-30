@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { type FormEvent, useCallback, useState } from 'react';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import CircularProgress from '@mui/material/CircularProgress';
@@ -12,6 +12,8 @@ import { useNavigate } from 'react-router-dom';
 import globalize from 'lib/globalize';
 
 import { useSetRemoteAccess } from '../api/useStartupConfig';
+import { useGoTo, useTargetChecked } from 'hooks/useHandlers';
+
 import WizardLayout from '../components/WizardLayout';
 import { TEXT_TERTIARY } from 'themes/cosmic/textColors';
 
@@ -21,11 +23,14 @@ const WizardRemotePage = () => {
     const [ enableRemote, setEnableRemote ] = useState(true);
     const [ enableUpnp, setEnableUpnp ] = useState(false);
 
-    const handleSubmit = async (e: React.FormEvent) => {
+    const handleSubmit = useCallback(async (e: FormEvent) => {
         e.preventDefault();
         await setRemoteAccess({ EnableRemoteAccess: enableRemote, EnableAutomaticPortMapping: enableUpnp });
         navigate('/wizard/finish');
-    };
+    }, [ enableRemote, enableUpnp, navigate, setRemoteAccess ]);
+    const onRemote = useTargetChecked(setEnableRemote);
+    const onUpnp = useTargetChecked(setEnableUpnp);
+    const goBack = useGoTo('/wizard/settings');
 
     return (
         <WizardLayout>
@@ -59,7 +64,7 @@ const WizardRemotePage = () => {
                         control={
                             <Switch
                                 checked={enableRemote}
-                                onChange={e => setEnableRemote(e.target.checked)}
+                                onChange={onRemote}
                                 sx={{ '& .MuiSwitch-thumb': { bgcolor: enableRemote ? '#00a4dc' : undefined } }}
                             />
                         }
@@ -87,7 +92,7 @@ const WizardRemotePage = () => {
                         control={
                             <Switch
                                 checked={enableUpnp}
-                                onChange={e => setEnableUpnp(e.target.checked)}
+                                onChange={onUpnp}
                                 disabled={!enableRemote}
                                 sx={{ '& .MuiSwitch-thumb': { bgcolor: enableUpnp ? '#00a4dc' : undefined } }}
                             />
@@ -107,7 +112,7 @@ const WizardRemotePage = () => {
 
                 <Box className='wizardNav' sx={{ display: 'flex', justifyContent: 'space-between', mt: 3 }}>
                     <Button variant='text'
-                        onClick={() => navigate('/wizard/settings')}
+                        onClick={goBack}
                         startIcon={<ArrowBackIcon />}
                         sx={{ color: 'rgba(255,255,255,0.6)', border: '1px solid rgba(255,255,255,0.14)', borderRadius: 2, '&:hover': { borderColor: 'rgba(0,164,220,0.35)', color: '#00a4dc', bgcolor: 'rgba(0,164,220,0.08)' } }}
                     >

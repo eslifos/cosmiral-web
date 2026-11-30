@@ -133,6 +133,68 @@ const ACCENTS = [ '#4caf50', '#ff9800', '#e91e63', '#26c6da', '#ffca28', '#8d6e6
 
 interface GroupingOption { Id: string; Name: string }
 
+type ListSetter = React.Dispatch<React.SetStateAction<string[]>>;
+
+/** Adds the id to the list, or takes it out. */
+const toggleInList = (setter: ListSetter, id: string, include: boolean) => {
+    setter(prev => (include ? [ ...prev.filter(x => x !== id), id ] : prev.filter(x => x !== id)));
+};
+
+interface LibraryCardProps {
+    item: BaseItemDto;
+    accent: string;
+    open: boolean;
+    onToggle: (id: string) => void;
+    myMediaExcludes: string[];
+    latestExcludes: string[];
+    landing: string;
+    setMyMediaExcludes: ListSetter;
+    setLatestExcludes: ListSetter;
+    setLandings: React.Dispatch<React.SetStateAction<Record<string, string>>>;
+}
+
+/** The card of a library: whether it shows in My media and in the other sections, and the screen it opens on. */
+const LibraryCard: FC<LibraryCardProps> = ({ item, accent, open, onToggle, myMediaExcludes, latestExcludes, landing, setMyMediaExcludes, setLatestExcludes, setLandings }) => {
+    const id = item.Id ?? '';
+    const type = getCollectionType(item);
+    const showMyMedia = hasMyMediaOption(item);
+    const inMyMedia = !myMediaExcludes.includes(id);
+    const showLatest = !EXCLUDE_FROM_LATEST.includes(type) && (!showMyMedia || inMyMedia);
+    const landingOptions = LANDING_OPTIONS[type];
+    const landingId = getLandingId(item);
+    const cardId = `lib-${id}`;
+
+    const onMyMedia = useCallback((v: boolean) => toggleInList(setMyMediaExcludes, id, !v), [ id, setMyMediaExcludes ]);
+    const onLatest = useCallback((v: boolean) => toggleInList(setLatestExcludes, id, !v), [ id, setLatestExcludes ]);
+    const onLanding = useCallback((v: string) => setLandings(prev => ({ ...prev, [landingId]: v })), [ landingId, setLandings ]);
+
+    return (
+        <Card id={cardId} title={item.Name ?? ''} icon={<VideoLibraryIcon />} accentColor={accent} open={open} onToggle={onToggle}>
+            {showMyMedia && (
+                <Check label={globalize.translate('DisplayInMyMedia')} checked={inMyMedia} color={accent} onChange={onMyMedia} />
+            )}
+            {showLatest && (
+                <Check label={globalize.translate('DisplayInOtherHomeScreenSections')} checked={!latestExcludes.includes(id)} color={accent} onChange={onLatest} />
+            )}
+            {landingOptions && (
+                <Box sx={{ mt: (showMyMedia || showLatest) ? 1.5 : 0 }}>
+                    <Sel label={globalize.translate('LabelDefaultScreen')} value={landing} onChange={onLanding}>
+                        {landingOptions.map((o, i) => (
+                            <MenuItem key={o.value} value={i === 0 ? '' : o.value}>{globalize.translate(o.label)}</MenuItem>
+                        ))}
+                    </Sel>
+                </Box>
+            )}
+        </Card>
+    );
+};
+
+/** A folder that can be grouped with the others of its kind. */
+const FolderCheck: FC<{ folder: GroupingOption; checked: boolean; setGroupedFolders: ListSetter }> = ({ folder, checked, setGroupedFolders }) => {
+    const onChange = useCallback((v: boolean) => toggleInList(setGroupedFolders, folder.Id, v), [ folder.Id, setGroupedFolders ]);
+    return <Check label={folder.Name} checked={checked} color='#607d8b' onChange={onChange} />;
+};
+
 const HomePreferencesPage: FC = () => {
     const { api, user: currentUser, __legacyApiClient__: apiClient } = useApi();
     const [ searchParams ] = useSearchParams();
@@ -204,7 +266,9 @@ const HomePreferencesPage: FC = () => {
         };
 
         load().catch(err => console.error('[HomePreferences] failed to load settings', err));
-        return () => { cancelled = true; };
+        return () => {
+            cancelled = true;
+        };
     }, [ api, apiClient, userId, settings ]);
 
     const moveView = useCallback((index: number, delta: number) => {
@@ -217,9 +281,12 @@ const HomePreferencesPage: FC = () => {
         });
     }, []);
 
-    const toggleInList = (setter: React.Dispatch<React.SetStateAction<string[]>>, id: string, include: boolean) => {
-        setter(prev => (include ? [ ...prev.filter(x => x !== id), id ] : prev.filter(x => x !== id)));
-    };
+    /** The arrows of a library in the order: data-index and data-delta (-1 up, 1 down). */
+    const onMoveButton = useCallback((e: React.MouseEvent<HTMLElement>) => {
+        const { index, delta } = e.currentTarget.dataset;
+        moveView(Number(index), Number(delta));
+    }, [ moveView ]);
+    const closeSaved = useCallback(() => setSaved(false), []);
 
     const handleSave = useCallback(async () => {
         if (!apiClient || !userId) return;
@@ -296,11 +363,11 @@ const HomePreferencesPage: FC = () => {
                                 }}>
                                     <FolderOpenIcon sx={{ color: '#aa5cc3', fontSize: '1.1rem', flexShrink: 0 }} />
                                     <Typography sx={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere', lineHeight: 1.3, fontSize: '0.88rem', color: 'rgba(255,255,255,0.82)' }}>{view.Name}</Typography>
-                                    <IconButton size='small' title={globalize.translate('Up')} disabled={i === 0} onClick={() => moveView(i, -1)}
+                                    <IconButton size='small' title={globalize.translate('Up')} disabled={i === 0} data-index={i} data-delta={-1} onClick={onMoveButton}
                                         sx={{ color: 'rgba(255,255,255,0.5)', '&:hover': { color: '#aa5cc3' } }}>
                                         <KeyboardArrowUpIcon fontSize='small' />
                                     </IconButton>
-                                    <IconButton size='small' title={globalize.translate('Down')} disabled={i === views.length - 1} onClick={() => moveView(i, 1)}
+                                    <IconButton size='small' title={globalize.translate('Down')} disabled={i === views.length - 1} data-index={i} data-delta={1} onClick={onMoveButton}
                                         sx={{ color: 'rgba(255,255,255,0.5)', '&:hover': { color: '#aa5cc3' } }}>
                                         <KeyboardArrowDownIcon fontSize='small' />
                                     </IconButton>
@@ -308,49 +375,19 @@ const HomePreferencesPage: FC = () => {
                             ))}
                         </Card>
 
-                        {perLibraryViews.map((item, idx) => {
-                            const id = item.Id ?? '';
-                            const type = getCollectionType(item);
-                            const accent = ACCENTS[idx % ACCENTS.length];
-                            const showMyMedia = hasMyMediaOption(item);
-                            const inMyMedia = !myMediaExcludes.includes(id);
-                            const showLatest = !EXCLUDE_FROM_LATEST.includes(type) && (!showMyMedia || inMyMedia);
-                            const landingOptions = LANDING_OPTIONS[type];
-                            const landingId = getLandingId(item);
-                            const cardId = `lib-${id}`;
-
-                            return (
-                                <Card key={cardId} id={cardId} title={item.Name ?? ''} icon={<VideoLibraryIcon />} accentColor={accent}
-                                    open={expanded[cardId] ?? true} onToggle={toggle}>
-                                    {showMyMedia && (
-                                        <Check label={globalize.translate('DisplayInMyMedia')} checked={inMyMedia} color={accent}
-                                            onChange={v => toggleInList(setMyMediaExcludes, id, !v)} />
-                                    )}
-                                    {showLatest && (
-                                        <Check label={globalize.translate('DisplayInOtherHomeScreenSections')} checked={!latestExcludes.includes(id)} color={accent}
-                                            onChange={v => toggleInList(setLatestExcludes, id, !v)} />
-                                    )}
-                                    {landingOptions && (
-                                        <Box sx={{ mt: (showMyMedia || showLatest) ? 1.5 : 0 }}>
-                                            <Sel label={globalize.translate('LabelDefaultScreen')} value={landings[landingId] ?? ''}
-                                                onChange={v => setLandings(prev => ({ ...prev, [landingId]: v }))}>
-                                                {landingOptions.map((o, i) => (
-                                                    <MenuItem key={o.value} value={i === 0 ? '' : o.value}>{globalize.translate(o.label)}</MenuItem>
-                                                ))}
-                                            </Sel>
-                                        </Box>
-                                    )}
-                                </Card>
-                            );
-                        })}
+                        {perLibraryViews.map((item, idx) => (
+                            <LibraryCard key={item.Id} item={item} accent={ACCENTS[idx % ACCENTS.length]}
+                                open={expanded[`lib-${item.Id ?? ''}`] ?? true} onToggle={toggle}
+                                myMediaExcludes={myMediaExcludes} latestExcludes={latestExcludes} landing={landings[getLandingId(item)] ?? ''}
+                                setMyMediaExcludes={setMyMediaExcludes} setLatestExcludes={setLatestExcludes} setLandings={setLandings} />
+                        ))}
 
                         <Card id='folders' title={globalize.translate('HeaderLibraryFolders')} icon={<FolderCopyIcon />} accentColor='#607d8b' open={expanded.folders} onToggle={toggle}>
                             <Typography sx={{ fontSize: '0.85rem', color: 'rgba(255,255,255,0.7)', mb: 1 }}>
                                 {globalize.translate('LabelSelectFolderGroups')}
                             </Typography>
                             {groupingOptions.map(folder => (
-                                <Check key={folder.Id} label={folder.Name} checked={groupedFolders.includes(folder.Id)} color='#607d8b'
-                                    onChange={v => toggleInList(setGroupedFolders, folder.Id, v)} />
+                                <FolderCheck key={folder.Id} folder={folder} checked={groupedFolders.includes(folder.Id)} setGroupedFolders={setGroupedFolders} />
                             ))}
                             <Typography sx={{ fontSize: '0.73rem', color: TEXT_TERTIARY, lineHeight: 1.4, mt: 1 }}>
                                 {globalize.translate('LabelSelectFolderGroupsHelp')}
@@ -362,7 +399,7 @@ const HomePreferencesPage: FC = () => {
                 <SaveButton saving={saving} onClick={handleSave} />
             </Box>
 
-            <SavedSnackbar open={saved} onClose={() => setSaved(false)} />
+            <SavedSnackbar open={saved} onClose={closeSaved} />
         </Page>
     );
 };

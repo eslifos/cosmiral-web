@@ -69,6 +69,12 @@ const sameTrigger = (a: TaskTriggerInfo, b: TaskTriggerInfo) => (
 const fullDate = (d?: string | null) => (d ? new Date(d).toLocaleString(globalize.getCurrentDateTimeLocale(), { dateStyle: 'medium', timeStyle: 'medium' }) : '—');
 
 /** Name of the button that opens or closes the error of the last run. */
+/** The time limit of a trigger, after its next run. */
+const limitText = (hours: number) => {
+    if (!hours) return '';
+    return ' · ' + globalize.translate(hours === 1 ? 'ValueTimeLimitSingleHour' : 'ValueTimeLimitMultiHour', hours);
+};
+
 const errorToggleLabel = (open: boolean) => globalize.translate(open ? 'ShowLess' : 'ShowMore');
 
 const Row: FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
@@ -95,6 +101,9 @@ export const Component = () => {
         if (task?.Id) updateTask.mutate({ taskId: task.Id, taskTriggerInfo: triggers });
     }, [ task?.Id, updateTask ]);
 
+    const askDelete = useCallback((e: React.MouseEvent<HTMLElement>) => {
+        setToDelete((task?.Triggers || [])[Number(e.currentTarget.dataset.index)] ?? null);
+    }, [ task?.Triggers ]);
     const onAdd = useCallback((trigger: TaskTriggerInfo) => {
         saveTriggers([ ...(task?.Triggers || []), trigger ]);
         setAddOpen(false);
@@ -105,6 +114,10 @@ export const Component = () => {
         setToDelete(null);
     }, [ saveTriggers, task?.Triggers, toDelete ]);
 
+    const addPreset = useCallback((e: React.MouseEvent<HTMLElement>) => {
+        const preset = PRESETS.find(p => p.key === e.currentTarget.dataset.preset);
+        if (preset) onAdd(preset.trigger);
+    }, [ onAdd ]);
     const openAdd = useCallback(() => setAddOpen(true), []);
     const closeAdd = useCallback(() => setAddOpen(false), []);
     const cancelDelete = useCallback(() => setToDelete(null), []);
@@ -181,17 +194,17 @@ export const Component = () => {
                                 const tn = nextRunOf(t, last?.EndTimeUtc);
                                 const limit = t.MaxRuntimeTicks ? t.MaxRuntimeTicks / HOUR_TICKS : 0;
                                 return (
-                                    <Box key={`${t.Type}-${i}`} sx={{ display: 'flex', alignItems: 'center', gap: 1.5, p: 1.25, borderRadius: '12px', background: 'rgba(255,255,255,0.03)', border: `1px solid ${style.color}33` }}>
+                                    <Box key={JSON.stringify(t)} sx={{ display: 'flex', alignItems: 'center', gap: 1.5, p: 1.25, borderRadius: '12px', background: 'rgba(255,255,255,0.03)', border: `1px solid ${style.color}33` }}>
                                         <IconBox color={style.color} size={36}>{style.icon}</IconBox>
                                         <Box sx={{ flex: 1, minWidth: 0 }}>
                                             <Typography sx={{ fontSize: '0.88rem', fontWeight: 600 }}>{getTriggerFriendlyName(t, dateFnsLocale)}</Typography>
                                             <Typography sx={{ fontSize: '0.72rem', color: 'rgba(255,255,255,0.5)' }}>
                                                 {tn ? `${globalize.translate('TskNext')}: ${relativeTime(tn)}` : globalize.translate('TskWhenServerStarts')}
-                                                {limit ? ` · ${globalize.translate(limit === 1 ? 'ValueTimeLimitSingleHour' : 'ValueTimeLimitMultiHour', limit)}` : ''}
+                                                {limitText(limit)}
                                             </Typography>
                                         </Box>
                                         <Tooltip title={globalize.translate('ButtonRemove')}>
-                                            <IconButton aria-label={globalize.translate('ButtonRemove')} size='small' onClick={() => setToDelete(t)} disabled={updateTask.isPending} sx={{ color: '#ef5350' }}><DeleteIcon fontSize='small' /></IconButton>
+                                            <IconButton aria-label={globalize.translate('ButtonRemove')} size='small' data-index={i} onClick={askDelete} disabled={updateTask.isPending} sx={{ color: '#ef5350' }}><DeleteIcon fontSize='small' /></IconButton>
                                         </Tooltip>
                                     </Box>
                                 );
@@ -202,7 +215,7 @@ export const Component = () => {
                             <Typography sx={{ fontSize: '0.74rem', color: 'rgba(255,255,255,0.5)', mb: 1 }}>{globalize.translate('TskQuickAdd')}</Typography>
                             <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
                                 {missingPresets.map(p => (
-                                    <Button key={p.key} size='small' variant='outlined' startIcon={TRIGGER_STYLE[p.trigger.Type || '']?.icon} onClick={() => onAdd(p.trigger)} disabled={updateTask.isPending}>
+                                    <Button key={p.key} size='small' variant='outlined' startIcon={TRIGGER_STYLE[p.trigger.Type || '']?.icon} data-preset={p.key} onClick={addPreset} disabled={updateTask.isPending}>
                                         {globalize.translate(p.key)}
                                     </Button>
                                 ))}

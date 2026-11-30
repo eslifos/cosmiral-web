@@ -4,7 +4,7 @@ import Dialog from '@mui/material/Dialog';
 import IconButton from '@mui/material/IconButton';
 import Typography from '@mui/material/Typography';
 import CloseIcon from '@mui/icons-material/Close';
-import React, { type FC } from 'react';
+import React, { type FC, useCallback } from 'react';
 
 import globalize from 'lib/globalize';
 
@@ -14,6 +14,12 @@ import { useProfiles } from './useProfiles';
 /** "Switch profile" dialog opened from the floating user menu. */
 const ProfileSwitchDialog: FC<{ open: boolean; onClose: () => void }> = ({ open, onClose }) => {
     const { list, isLoading, isError, busyId, refresh, select } = useProfiles(open);
+    const onSelect = useCallback((profile: Parameters<typeof select>[0]) => {
+        select(profile, '/home', onClose).catch(err => console.error('[ProfileSwitchDialog] could not open the profile', err));
+    }, [ onClose, select ]);
+    const onChanged = useCallback(() => {
+        refresh().catch(err => console.error('[ProfileSwitchDialog] could not load the profiles', err));
+    }, [ refresh ]);
 
     return (
         <Dialog
@@ -49,8 +55,8 @@ const ProfileSwitchDialog: FC<{ open: boolean; onClose: () => void }> = ({ open,
                 <ProfilePicker
                     list={list}
                     size={110}
-                    onSelect={profile => void select(profile, '/home', onClose)}
-                    onChanged={() => void refresh()}
+                    onSelect={onSelect}
+                    onChanged={onChanged}
                     busyId={busyId}
                 />
             )}

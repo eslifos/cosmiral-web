@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { type FormEvent, type MouseEvent, useCallback, useState } from 'react';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
@@ -23,11 +23,12 @@ import TvIcon from '@mui/icons-material/Tv';
 import BookIcon from '@mui/icons-material/Book';
 import PhotoIcon from '@mui/icons-material/Photo';
 import FolderIcon from '@mui/icons-material/Folder';
-import { useNavigate } from 'react-router-dom';
 
 import globalize from 'lib/globalize';
 
 import { useVirtualFolders, useAddVirtualFolder, useDeleteVirtualFolder } from '../api/useVirtualFolders';
+import { useGoTo, useSetTo, useTargetValue } from 'hooks/useHandlers';
+
 import WizardLayout from '../components/WizardLayout';
 import { TEXT_TERTIARY } from 'themes/cosmic/textColors';
 
@@ -50,7 +51,6 @@ const getIcon = (type?: string) => {
 };
 
 const WizardLibraryPage = () => {
-    const navigate = useNavigate();
     const { data: folders = [], isPending } = useVirtualFolders();
     const { mutateAsync: addFolder, isPending: adding } = useAddVirtualFolder();
     const { mutateAsync: deleteFolder } = useDeleteVirtualFolder();
@@ -60,14 +60,25 @@ const WizardLibraryPage = () => {
     const [ type, setType ] = useState('movies');
     const [ path, setPath ] = useState('');
 
-    const handleAdd = async (e: React.FormEvent) => {
+    const handleAdd = useCallback(async (e: FormEvent) => {
         e.preventDefault();
         await addFolder({ name, collectionType: type, paths: path ? [ path ] : [] });
         setOpen(false);
         setName('');
         setType('movies');
         setPath('');
-    };
+    }, [ addFolder, name, path, type ]);
+    const onDelete = useCallback((e: MouseEvent<HTMLButtonElement>) => {
+        deleteFolder(e.currentTarget.dataset.name ?? '')
+            .catch(err => console.error('[WizardLibraryPage] could not delete the library', err));
+    }, [ deleteFolder ]);
+    const openDialog = useSetTo(setOpen, true);
+    const closeDialog = useSetTo(setOpen, false);
+    const onType = useTargetValue(setType);
+    const onName = useTargetValue(setName);
+    const onPath = useTargetValue(setPath);
+    const goBack = useGoTo('/wizard/user');
+    const goNext = useGoTo('/wizard/settings');
 
     return (
         <WizardLayout maxWidth={860}>
@@ -146,7 +157,8 @@ const WizardLibraryPage = () => {
                                     size='small'
                                     aria-label={globalize.translate('Delete')}
                                     title={globalize.translate('Delete')}
-                                    onClick={() => void deleteFolder(folder.Name ?? '')}
+                                    data-name={folder.Name ?? ''}
+                                    onClick={onDelete}
                                     sx={{ color: TEXT_TERTIARY, mt: 0.5, '&:hover': { color: '#ef5350' } }}
                                 >
                                     <DeleteIcon fontSize='small' />
@@ -168,7 +180,7 @@ const WizardLibraryPage = () => {
                         }}
                     >
                         <CardActionArea
-                            onClick={() => setOpen(true)}
+                            onClick={openDialog}
                             sx={{ height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 1, py: 3 }}
                         >
                             <AddCircleOutlineIcon sx={{ color: '#00a4dc', fontSize: '2rem' }} />
@@ -183,14 +195,14 @@ const WizardLibraryPage = () => {
             {/* Navigation */}
             <Box className='wizardNav' sx={{ display: 'flex', justifyContent: 'space-between' }}>
                 <Button variant='text'
-                    onClick={() => navigate('/wizard/user')}
+                    onClick={goBack}
                     startIcon={<ArrowBackIcon />}
                     sx={{ color: 'rgba(255,255,255,0.6)', border: '1px solid rgba(255,255,255,0.14)', borderRadius: 2, '&:hover': { borderColor: 'rgba(0,164,220,0.35)', color: '#00a4dc', bgcolor: 'rgba(0,164,220,0.08)' } }}
                 >
                     {globalize.translate('Previous')}
                 </Button>
                 <Button
-                    onClick={() => navigate('/wizard/settings')}
+                    onClick={goNext}
                     variant='contained'
                     endIcon={<ArrowForwardIcon />}
                     sx={{ background: 'linear-gradient(135deg, #00a4dc, #0077b6)', borderRadius: 2, px: 3, fontWeight: 600, '&:hover': { background: 'linear-gradient(135deg, #00b8f0, #0090d0)', transform: 'translateY(-2px)', boxShadow: '0 8px 24px rgba(0,164,220,0.45)' } }}
@@ -203,7 +215,7 @@ const WizardLibraryPage = () => {
             <Dialog
                 className='wizardTouch'
                 open={open}
-                onClose={() => setOpen(false)}
+                onClose={closeDialog}
                 maxWidth='sm'
                 fullWidth
                 PaperProps={{
@@ -225,7 +237,7 @@ const WizardLibraryPage = () => {
                             select
                             label={globalize.translate('LabelContentType')}
                             value={type}
-                            onChange={e => setType(e.target.value)}
+                            onChange={onType}
                             fullWidth
                             variant='filled'
                             sx={{ mb: 2 }}
@@ -237,7 +249,7 @@ const WizardLibraryPage = () => {
                         <TextField
                             label={globalize.translate('LabelDisplayName')}
                             value={name}
-                            onChange={e => setName(e.target.value)}
+                            onChange={onName}
                             required
                             fullWidth
                             variant='filled'
@@ -246,7 +258,7 @@ const WizardLibraryPage = () => {
                         <TextField
                             label={globalize.translate('LabelFolder')}
                             value={path}
-                            onChange={e => setPath(e.target.value)}
+                            onChange={onPath}
                             fullWidth
                             variant='filled'
                             helperText={globalize.translate('LabelFolderPathExample', PATH_EXAMPLE)}
@@ -254,7 +266,7 @@ const WizardLibraryPage = () => {
                     </Box>
                 </DialogContent>
                 <DialogActions sx={{ background: 'rgba(0,0,0,0.2)', borderTop: '1px solid rgba(0,164,220,0.1)', p: 2 }}>
-                    <Button variant='text' onClick={() => setOpen(false)} sx={{ color: 'rgba(255,255,255,0.6)' }}>{globalize.translate('ButtonCancel')}</Button>
+                    <Button variant='text' onClick={closeDialog} sx={{ color: 'rgba(255,255,255,0.6)' }}>{globalize.translate('ButtonCancel')}</Button>
                     <Button
                         type='submit'
                         form='add-library-form'

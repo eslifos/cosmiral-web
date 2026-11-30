@@ -14,6 +14,7 @@ import React, { type FC, useCallback, useEffect, useMemo, useState } from 'react
 
 import { useUserViews } from 'hooks/api/useUserViews';
 import globalize from 'lib/globalize';
+import { useSetTo } from 'hooks/useHandlers';
 import { type Profile, setKidsProfile } from 'utils/profiles';
 
 /** Libraries of something to watch or hear (not live TV or playlists, which are not of one library). */
@@ -23,6 +24,12 @@ const NOT_LIBRARIES = new Set([ 'livetv', 'playlists', 'boxsets' ]);
  * A switch or a check box as one row that is a button: OK on the remote (Enter) toggles it, as a click does (the
  * switches and check boxes of Material UI only take the space bar), and the focus shows on the whole row.
  */
+/** A library the kids profile can see (or not). */
+const LibraryToggle: FC<{ id: string; label: string; checked: boolean; onToggle: (id: string) => void }> = ({ id, label, checked, onToggle }) => {
+    const toggle = useSetTo(onToggle, id);
+    return <ToggleRow kind='checkbox' checked={checked} label={label} onToggle={toggle} />;
+};
+
 const ToggleRow: FC<{ kind: 'switch' | 'checkbox'; checked: boolean; label: string; onToggle: () => void }> = ({ kind, checked, label, onToggle }) => (
     <ButtonBase
         className='cosmic-toggle-row'
@@ -83,6 +90,7 @@ const KidsProfileDialog: FC<KidsProfileDialogProps> = ({ profile, onClose, onSav
 
     const canSave = !saving && (!isKids || chosen.size > 0);
 
+    const toggleKids = useCallback(() => setIsKids(value => !value), []);
     const onSave = useCallback(async () => {
         if (!profile) return;
         setSaving(true);
@@ -98,6 +106,9 @@ const KidsProfileDialog: FC<KidsProfileDialogProps> = ({ profile, onClose, onSav
             setSaving(false);
         }
     }, [ profile, isKids, chosen, onSaved, onClose ]);
+    const save = useCallback(() => {
+        onSave().catch(err => console.error('[KidsProfileDialog] save failed', err));
+    }, [ onSave ]);
 
     return (
         <Dialog
@@ -121,7 +132,7 @@ const KidsProfileDialog: FC<KidsProfileDialogProps> = ({ profile, onClose, onSav
             </Typography>
 
             <Box sx={{ mt: 2 }}>
-                <ToggleRow kind='switch' checked={isKids} label={globalize.translate('ProfileKidsSwitch')} onToggle={() => setIsKids(value => !value)} />
+                <ToggleRow kind='switch' checked={isKids} label={globalize.translate('ProfileKidsSwitch')} onToggle={toggleKids} />
             </Box>
 
             {isKids && (
@@ -131,13 +142,7 @@ const KidsProfileDialog: FC<KidsProfileDialogProps> = ({ profile, onClose, onSav
                     </Typography>
                     {isPending && <CircularProgress size={24} sx={{ color: '#00a4dc', my: 1 }} />}
                     {libraries.map(view => (
-                        <ToggleRow
-                            key={view.Id}
-                            kind='checkbox'
-                            checked={chosen.has(view.Id!)}
-                            label={view.Name ?? ''}
-                            onToggle={() => toggle(view.Id!)}
-                        />
+                        <LibraryToggle key={view.Id} id={view.Id!} label={view.Name ?? ''} checked={chosen.has(view.Id!)} onToggle={toggle} />
                     ))}
                     {chosen.size === 0 && (
                         <Typography sx={{ fontSize: '13px', color: 'rgba(255,255,255,0.55)' }}>
@@ -151,7 +156,7 @@ const KidsProfileDialog: FC<KidsProfileDialogProps> = ({ profile, onClose, onSav
 
             <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, mt: 3 }}>
                 <Button variant='text' onClick={onClose} sx={{ color: 'rgba(255,255,255,0.75)' }}>{globalize.translate('ButtonCancel')}</Button>
-                <Button variant='contained' onClick={() => void onSave()} disabled={!canSave}>
+                <Button variant='contained' onClick={save} disabled={!canSave}>
                     {saving ? <CircularProgress size={20} /> : globalize.translate('Save')}
                 </Button>
             </Box>

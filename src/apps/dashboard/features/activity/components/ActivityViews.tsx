@@ -1,4 +1,6 @@
-import React, { type FC, useState } from 'react';
+import React, { type FC, useCallback, useState } from 'react';
+
+import { useSetTo } from 'hooks/useHandlers';
 import type { ActivityLogEntry } from '@jellyfin/sdk/lib/generated-client/models/activity-log-entry';
 import type { UserDto } from '@jellyfin/sdk/lib/generated-client/models/user-dto';
 import { LogLevel } from '@jellyfin/sdk/lib/generated-client/models/log-level';
@@ -105,24 +107,33 @@ const TypeIcon: FC<{ type?: string | null; level?: LogLevel | null; size?: numbe
     );
 };
 
-const EntryActions: FC<{ entry: ActivityLogEntry; deleting: boolean; onDelete: (e: ActivityLogEntry) => void }> = ({ entry, deleting, onDelete }) => (
-    <Box sx={{ display: 'flex', gap: 0.25, flexShrink: 0 }}>
-        {entry.ItemId && (
-            <Tooltip title={globalize.translate('LabelMediaDetails')}>
-                <IconButton aria-label={globalize.translate('LabelMediaDetails')} size='small' component={Link} to={`/details?id=${entry.ItemId}`} sx={{ color: '#00a4dc' }}>
-                    <PermMediaIcon fontSize='small' />
-                </IconButton>
+const EntryActions: FC<{ entry: ActivityLogEntry; deleting: boolean; onDelete: (e: ActivityLogEntry) => void }> = ({ entry, deleting, onDelete }) => {
+    const deleteEntry = useSetTo(onDelete, entry);
+    return (
+        <Box sx={{ display: 'flex', gap: 0.25, flexShrink: 0 }}>
+            {entry.ItemId && (
+                <Tooltip title={globalize.translate('LabelMediaDetails')}>
+                    <IconButton aria-label={globalize.translate('LabelMediaDetails')} size='small' component={Link} to={`/details?id=${entry.ItemId}`} sx={{ color: '#00a4dc' }}>
+                        <PermMediaIcon fontSize='small' />
+                    </IconButton>
+                </Tooltip>
+            )}
+            <Tooltip title={globalize.translate('ActDeleteEntry')}>
+                <span>
+                    <IconButton aria-label={globalize.translate('ActDeleteEntry')} size='small' disabled={deleting} onClick={deleteEntry} sx={{ color: 'rgba(239,83,80,0.8)' }}>
+                        <DeleteIcon fontSize='small' />
+                    </IconButton>
+                </span>
             </Tooltip>
-        )}
-        <Tooltip title={globalize.translate('ActDeleteEntry')}>
-            <span>
-                <IconButton aria-label={globalize.translate('ActDeleteEntry')} size='small' disabled={deleting} onClick={() => onDelete(entry)} sx={{ color: 'rgba(239,83,80,0.8)' }}>
-                    <DeleteIcon fontSize='small' />
-                </IconButton>
-            </span>
-        </Tooltip>
-    </Box>
-);
+        </Box>
+    );
+};
+
+/** The chip of the kind of entry: shows only the entries of that kind. */
+const TypeFilterChip: FC<{ type?: string | null; onFilterType: (type: string) => void }> = ({ type, onFilterType }) => {
+    const filter = useSetTo(onFilterType, type ?? '');
+    return <TypeChip type={type} onClick={type ? filter : undefined} />;
+};
 
 const EntryCard: FC<{ entry: ActivityLogEntry; users: Record<string, UserDto>; deleting: boolean } & ActivityActions> = ({ entry, users, deleting, onDelete, onFilterType, onFilterUser }) => {
     const [ open, setOpen ] = useState(false);
@@ -131,11 +142,14 @@ const EntryCard: FC<{ entry: ActivityLogEntry; users: Record<string, UserDto>; d
     const isProblem = entry.Severity === LogLevel.Error || entry.Severity === LogLevel.Critical || entry.Severity === LogLevel.Warning;
     const accent = isProblem ? severityColor(entry.Severity) : getTypeInfo(entry.Type).color;
     const details = entry.Overview && entry.Overview !== entry.ShortOverview ? entry.Overview : '';
+    const borderColor = isProblem ? `${accent}44` : 'rgba(255,255,255,0.07)';
+    const filterUser = useSetTo(onFilterUser, name ?? '');
+    const toggleDetails = useCallback(() => setOpen(o => !o), []);
 
     return (
         <Paper elevation={0} sx={{
             position: 'relative', overflow: 'hidden', p: 1.5, pl: 2, borderRadius: '14px',
-            border: `1px solid ${isProblem ? `${accent}44` : 'rgba(255,255,255,0.07)'}`,
+            border: `1px solid ${borderColor}`,
             transition: 'border-color 0.2s', '&:hover': { borderColor: `${accent}77` }
         }}>
             <Box sx={{ position: 'absolute', left: 0, top: 10, bottom: 10, width: '3px', borderRadius: '0 3px 3px 0', background: accent }} />
@@ -147,11 +161,11 @@ const EntryCard: FC<{ entry: ActivityLogEntry; users: Record<string, UserDto>; d
                         <Typography sx={{ fontSize: '0.78rem', color: 'rgba(255,255,255,0.55)', mt: 0.25, wordBreak: 'break-word' }}>{entry.ShortOverview}</Typography>
                     )}
                     <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 0.75, mt: 1 }}>
-                        <TypeChip type={entry.Type} onClick={entry.Type ? () => onFilterType(entry.Type!) : undefined} />
+                        <TypeFilterChip type={entry.Type} onFilterType={onFilterType} />
                         {entry.Severity !== LogLevel.Information && <SeverityBadge level={entry.Severity} />}
                         {name && (
                             <Tooltip title={globalize.translate('ActFilterByThis')}>
-                                <Box component='button' type='button' onClick={() => onFilterUser(name)} sx={{
+                                <Box component='button' type='button' onClick={filterUser} sx={{
                                     display: 'inline-flex', alignItems: 'center', gap: 0.6, p: 0, pr: 0.75, border: 'none', background: 'rgba(255,255,255,0.05)',
                                     borderRadius: '8px', color: 'rgba(255,255,255,0.75)', fontSize: '0.7rem', cursor: 'pointer', fontFamily: 'inherit',
                                     '& .MuiAvatar-root': { width: 20, height: 20, fontSize: '0.62rem' }, '&:hover': { background: 'rgba(255,255,255,0.1)' }
@@ -162,7 +176,7 @@ const EntryCard: FC<{ entry: ActivityLogEntry; users: Record<string, UserDto>; d
                             </Tooltip>
                         )}
                         {details && (
-                            <Box component='button' type='button' onClick={() => setOpen(o => !o)} sx={{
+                            <Box component='button' type='button' onClick={toggleDetails} sx={{
                                 display: 'inline-flex', alignItems: 'center', gap: 0.25, border: 'none', background: 'none', p: 0, cursor: 'pointer',
                                 color: '#00a4dc', fontSize: '0.7rem', fontWeight: 600, fontFamily: 'inherit'
                             }}>
@@ -228,9 +242,50 @@ export const ActivityTimelineView: FC<ActivityViewProps> = ({ entries, users, de
     );
 };
 
+const cellSx = { borderColor: 'rgba(255,255,255,0.06)', fontSize: '0.82rem' };
+
+const ActivityRow: FC<{ entry: ActivityLogEntry; users: Record<string, UserDto>; deleting: boolean } & ActivityActions> = ({ entry, users, deleting, onDelete, onFilterType, onFilterUser }) => {
+    const user = entry.UserId ? users[entry.UserId] : undefined;
+    const name = userName(entry, users);
+    const filterUser = useSetTo(onFilterUser, name ?? '');
+    return (
+        <TableRow hover>
+            <TableCell sx={{ ...cellSx, whiteSpace: 'nowrap' }}>
+                <Tooltip title={fullDate(entry.Date)}><span>{relative(entry.Date)}</span></Tooltip>
+            </TableCell>
+            <TableCell sx={cellSx}><SeverityBadge level={entry.Severity} /></TableCell>
+            <TableCell sx={cellSx}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                    <TypeIcon type={entry.Type} level={entry.Severity} size={28} />
+                    <TypeFilterChip type={entry.Type} onFilterType={onFilterType} />
+                </Box>
+            </TableCell>
+            <TableCell sx={cellSx}>
+                {name ? (
+                    <Box component='button' type='button' onClick={filterUser} sx={{
+                        display: 'flex', alignItems: 'center', gap: 1, border: 'none', background: 'none', p: 0, cursor: 'pointer',
+                        color: 'inherit', fontSize: 'inherit', fontFamily: 'inherit', '& .MuiAvatar-root': { width: 24, height: 24, fontSize: '0.7rem' }
+                    }}>
+                        {user && <UserAvatar user={user} size={AVATAR_SIZE} />}
+                        {name}
+                    </Box>
+                ) : <Typography sx={{ fontSize: '0.75rem', color: TEXT_TERTIARY }}>{globalize.translate('LabelSystem')}</Typography>}
+            </TableCell>
+            <TableCell sx={{ ...cellSx, maxWidth: 360 }}>{entry.Name}</TableCell>
+            <TableCell sx={{ ...cellSx, maxWidth: 260, color: 'rgba(255,255,255,0.6)' }}>
+                <Tooltip title={entry.Overview || ''}>
+                    <Box sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{entry.ShortOverview || entry.Overview}</Box>
+                </Tooltip>
+            </TableCell>
+            <TableCell sx={cellSx} align='right'>
+                <EntryActions entry={entry} deleting={deleting} onDelete={onDelete} />
+            </TableCell>
+        </TableRow>
+    );
+};
+
 export const ActivityTableView: FC<ActivityViewProps> = ({ entries, users, deletingId, onDelete, onFilterType, onFilterUser }) => {
     const headSx = { fontSize: '0.68rem', fontWeight: 700, letterSpacing: '1px', textTransform: 'uppercase', color: 'rgba(255,255,255,0.5)', borderColor: 'rgba(255,255,255,0.08)', whiteSpace: 'nowrap' };
-    const cellSx = { borderColor: 'rgba(255,255,255,0.06)', fontSize: '0.82rem' };
 
     return (
         <TableContainer component={Paper} elevation={0} sx={{ borderRadius: '16px' }}>
@@ -247,44 +302,9 @@ export const ActivityTableView: FC<ActivityViewProps> = ({ entries, users, delet
                     </TableRow>
                 </TableHead>
                 <TableBody>
-                    {entries.map(entry => {
-                        const user = entry.UserId ? users[entry.UserId] : undefined;
-                        const name = userName(entry, users);
-                        return (
-                            <TableRow key={entry.Id} hover>
-                                <TableCell sx={{ ...cellSx, whiteSpace: 'nowrap' }}>
-                                    <Tooltip title={fullDate(entry.Date)}><span>{relative(entry.Date)}</span></Tooltip>
-                                </TableCell>
-                                <TableCell sx={cellSx}><SeverityBadge level={entry.Severity} /></TableCell>
-                                <TableCell sx={cellSx}>
-                                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                                        <TypeIcon type={entry.Type} level={entry.Severity} size={28} />
-                                        <TypeChip type={entry.Type} onClick={entry.Type ? () => onFilterType(entry.Type!) : undefined} />
-                                    </Box>
-                                </TableCell>
-                                <TableCell sx={cellSx}>
-                                    {name ? (
-                                        <Box component='button' type='button' onClick={() => onFilterUser(name)} sx={{
-                                            display: 'flex', alignItems: 'center', gap: 1, border: 'none', background: 'none', p: 0, cursor: 'pointer',
-                                            color: 'inherit', fontSize: 'inherit', fontFamily: 'inherit', '& .MuiAvatar-root': { width: 24, height: 24, fontSize: '0.7rem' }
-                                        }}>
-                                            {user && <UserAvatar user={user} size={AVATAR_SIZE} />}
-                                            {name}
-                                        </Box>
-                                    ) : <Typography sx={{ fontSize: '0.75rem', color: TEXT_TERTIARY }}>{globalize.translate('LabelSystem')}</Typography>}
-                                </TableCell>
-                                <TableCell sx={{ ...cellSx, maxWidth: 360 }}>{entry.Name}</TableCell>
-                                <TableCell sx={{ ...cellSx, maxWidth: 260, color: 'rgba(255,255,255,0.6)' }}>
-                                    <Tooltip title={entry.Overview || ''}>
-                                        <Box sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{entry.ShortOverview || entry.Overview}</Box>
-                                    </Tooltip>
-                                </TableCell>
-                                <TableCell sx={cellSx} align='right'>
-                                    <EntryActions entry={entry} deleting={deletingId === entry.Id} onDelete={onDelete} />
-                                </TableCell>
-                            </TableRow>
-                        );
-                    })}
+                    {entries.map(entry => (
+                        <ActivityRow key={entry.Id} entry={entry} users={users} deleting={deletingId === entry.Id} onDelete={onDelete} onFilterType={onFilterType} onFilterUser={onFilterUser} />
+                    ))}
                 </TableBody>
             </Table>
         </TableContainer>

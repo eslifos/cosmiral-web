@@ -26,6 +26,7 @@ const ControlsPreferencesPage: FC = () => {
     const [ gamepad, setGamepad ] = useState<boolean>(() => Boolean(appSettings.enableGamepad()));
     const [ smoothScroll, setSmoothScroll ] = useState<boolean>(() => Boolean(appSettings.enableSmoothScroll()));
     const [ saved, setSaved ] = useState(false);
+    const closeSaved = useCallback(() => setSaved(false), []);
 
     const showGamepad = keyboardNavigation.canEnableGamepad();
     const showSmoothScroll = layoutManager.tv;
@@ -62,7 +63,7 @@ const ControlsPreferencesPage: FC = () => {
                 {(showGamepad || showSmoothScroll) && <SaveButton saving={false} onClick={handleSave} />}
             </Box>
 
-            <SavedSnackbar open={saved} onClose={() => setSaved(false)} />
+            <SavedSnackbar open={saved} onClose={closeSaved} />
         </Page>
     );
 };

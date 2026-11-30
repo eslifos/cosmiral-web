@@ -305,6 +305,10 @@ export const DiscoverCard: FC = () => {
             setAddingUrl(null);
         }
     }, [ api ]);
+    const addFromButton = useCallback((e: React.MouseEvent<HTMLElement>) => {
+        const tuner = (found || []).find(t => `${t.Type}-${t.Url}` === e.currentTarget.dataset.tuner);
+        if (tuner) add(tuner).catch(err => console.error('[LiveTv] add tuner failed', err));
+    }, [ add, found ]);
 
     return (
         <SectionCard title={globalize.translate('LtvDiscover')} icon={<WifiFindIcon />} accentColor='#4caf50' description={globalize.translate('LtvDiscoverHelp')}>
@@ -323,7 +327,7 @@ export const DiscoverCard: FC = () => {
                                 <Typography noWrap sx={{ fontSize: '0.86rem', fontWeight: 600 }}>{t.FriendlyName || getTunerName(t.Type)}</Typography>
                                 <Typography noWrap sx={{ fontSize: '0.72rem', fontFamily: 'monospace', color: 'rgba(255,255,255,0.5)' }}>{t.Url}</Typography>
                             </Box>
-                            <Button size='small' variant='contained' startIcon={addingUrl === (t.Url || '') ? <CircularProgress size={14} color='inherit' /> : <AddIcon />} disabled={addingUrl !== null} onClick={() => add(t)} sx={{ borderRadius: '10px' }}>
+                            <Button size='small' variant='contained' startIcon={addingUrl === (t.Url || '') ? <CircularProgress size={14} color='inherit' /> : <AddIcon />} disabled={addingUrl !== null} data-tuner={`${t.Type}-${t.Url}`} onClick={addFromButton} sx={{ borderRadius: '10px' }}>
                                 {globalize.translate('Add')}
                             </Button>
                         </Box>
@@ -371,7 +375,8 @@ const timeRange = (timer: TimerInfoDto) => {
     const end = timer.EndDate ? new Date(timer.EndDate) : null;
     const day = start.toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'short' });
     const opts: Intl.DateTimeFormatOptions = { hour: '2-digit', minute: '2-digit' };
-    return `${day} · ${start.toLocaleTimeString(locale, opts)}${end ? ` – ${end.toLocaleTimeString(locale, opts)}` : ''}`;
+    const until = end ? ` – ${end.toLocaleTimeString(locale, opts)}` : '';
+    return `${day} · ${start.toLocaleTimeString(locale, opts)}${until}`;
 };
 
 /** Next scheduled recordings with a cancel button. */
@@ -381,6 +386,9 @@ export const UpcomingRecordingsCard: FC<{ timers: TimerInfoDto[] }> = ({ timers 
     const upcoming = timers.filter(t => t.Status !== 'Completed' && t.Status !== 'Cancelled').slice(0, 6);
 
     const closeCancel = useCallback(() => setToCancel(null), []);
+    const askCancel = useCallback((e: React.MouseEvent<HTMLElement>) => {
+        setToCancel(timers.find(t => t.Id === e.currentTarget.dataset.id) ?? null);
+    }, [ timers ]);
     const confirmCancel = useCallback(async () => {
         const timer = toCancel;
         setToCancel(null);
@@ -416,7 +424,7 @@ export const UpcomingRecordingsCard: FC<{ timers: TimerInfoDto[] }> = ({ timers 
                                 {isRecording && <OptionChip label={globalize.translate('LtvRecordingNow')} color='#ef5350' />}
                                 {t.SeriesTimerId && !isRecording && <OptionChip label={globalize.translate('LtvSeries')} color='#aa5cc3' />}
                                 <Tooltip title={globalize.translate('LtvCancelRecording')}>
-                                    <IconButton aria-label={globalize.translate('LtvCancelRecording')} size='small' onClick={() => setToCancel(t)} sx={{ color: 'rgba(239,83,80,0.85)' }}><CancelIcon fontSize='small' /></IconButton>
+                                    <IconButton aria-label={globalize.translate('LtvCancelRecording')} size='small' data-id={t.Id} onClick={askCancel} sx={{ color: 'rgba(239,83,80,0.85)' }}><CancelIcon fontSize='small' /></IconButton>
                                 </Tooltip>
                             </Box>
                         );

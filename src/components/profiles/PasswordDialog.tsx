@@ -31,6 +31,12 @@ export const PasswordDialog: FC<PasswordDialogProps> = ({ open, title, descripti
     const submit = useCallback(() => {
         if (password) onSubmit(password);
     }, [ password, onSubmit ]);
+    const onPassword = useCallback((e: React.ChangeEvent<HTMLInputElement>) => setPassword(e.target.value), []);
+    const onKey = useCallback((e: React.KeyboardEvent) => {
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        submit();
+    }, [ submit ]);
 
     return (
         <Dialog
@@ -58,13 +64,8 @@ export const PasswordDialog: FC<PasswordDialogProps> = ({ open, title, descripti
                 inputRef={field}
                 type='password'
                 value={password}
-                onChange={e => setPassword(e.target.value)}
-                onKeyDown={e => {
-                    if (e.key === 'Enter') {
-                        e.preventDefault();
-                        submit();
-                    }
-                }}
+                onChange={onPassword}
+                onKeyDown={onKey}
                 label={globalize.translate('LabelPassword')}
                 autoComplete='current-password'
                 fullWidth

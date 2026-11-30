@@ -5,7 +5,7 @@
 import type { BaseItemDto } from '@jellyfin/sdk/lib/generated-client/models/base-item-dto';
 import { ImageType } from '@jellyfin/sdk/lib/generated-client/models/image-type';
 import { getImageApi } from '@jellyfin/sdk/lib/utils/api/image-api';
-import React, { type FC, type ReactNode, useRef } from 'react';
+import React, { type FC, type ReactNode, useCallback, useRef } from 'react';
 import Box from '@mui/material/Box';
 import IconButton from '@mui/material/IconButton';
 import Typography from '@mui/material/Typography';
@@ -105,6 +105,8 @@ interface SectionProps {
 export const RowSection: FC<SectionProps> = ({ title, icon, actions, children }) => {
     const scroller = useRef<HTMLDivElement>(null);
     const scroll = (dir: number) => scroller.current?.scrollBy({ left: dir * scroller.current.clientWidth * 0.8, behavior: scrollBehavior() });
+    const scrollBack = useCallback(() => scroll(-1), []);
+    const scrollOn = useCallback(() => scroll(1), []);
 
     return (
         <Box component='section' sx={glassCard}>
@@ -112,8 +114,8 @@ export const RowSection: FC<SectionProps> = ({ title, icon, actions, children })
                 {icon && <Box sx={{ color: '#00a4dc', display: 'flex' }}>{icon}</Box>}
                 <Typography component='h2' sx={{ fontSize: '1.25rem', fontWeight: 800, flex: 1, minWidth: 0 }}>{title}</Typography>
                 {actions}
-                <IconButton aria-label={globalize.translate('Previous')} size='small' onClick={() => scroll(-1)} sx={{ display: { xs: 'none', sm: 'inline-flex' }, border: '1px solid rgba(255,255,255,0.12)' }}><ChevronLeftIcon /></IconButton>
-                <IconButton aria-label={globalize.translate('Next')} size='small' onClick={() => scroll(1)} sx={{ display: { xs: 'none', sm: 'inline-flex' }, border: '1px solid rgba(255,255,255,0.12)' }}><ChevronRightIcon /></IconButton>
+                <IconButton aria-label={globalize.translate('Previous')} size='small' onClick={scrollBack} sx={{ display: { xs: 'none', sm: 'inline-flex' }, border: '1px solid rgba(255,255,255,0.12)' }}><ChevronLeftIcon /></IconButton>
+                <IconButton aria-label={globalize.translate('Next')} size='small' onClick={scrollOn} sx={{ display: { xs: 'none', sm: 'inline-flex' }, border: '1px solid rgba(255,255,255,0.12)' }}><ChevronRightIcon /></IconButton>
             </Box>
             <Box ref={scroller} sx={{
                 display: 'flex', gap: 1.6, overflowX: 'auto', pb: 1, pt: 0.5, px: 0.5,
@@ -134,6 +136,11 @@ interface PersonCardProps {
     badge?: string;
 }
 
+/** A photo that does not load leaves the initials under it. */
+const hideImage = (e: React.SyntheticEvent<HTMLImageElement>) => {
+    e.currentTarget.style.display = 'none';
+};
+
 export const PersonCard: FC<PersonCardProps> = ({ id, name, subtitle, badge }) => {
     const { api } = useApi();
     const img = api && id && !/^0+$/.test(id.replace(/-/g, '')) ? getImageApi(api).getItemImageUrlById(id, ImageType.Primary, { maxWidth: 240 }) : null;
@@ -152,7 +159,7 @@ export const PersonCard: FC<PersonCardProps> = ({ id, name, subtitle, badge }) =
                 {initials(name)}
                 {img && (
                     <Box component='img' src={img} alt='' loading='lazy'
-                        onError={(e: React.SyntheticEvent<HTMLImageElement>) => { e.currentTarget.style.display = 'none'; }}
+                        onError={hideImage}
                         sx={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
                 )}
             </Box>

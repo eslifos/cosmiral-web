@@ -47,6 +47,7 @@ import { useUser } from 'hooks/api/useUser';
 import { get } from 'apps/modern/components/QuickHome/parts';
 import { useApi } from 'hooks/useApi';
 import globalize from 'lib/globalize';
+import { useTargetValue } from 'hooks/useHandlers';
 import { queryClient } from 'utils/query/queryClient';
 import { KIND_COLORS, type HistoryEntry, type StatsDay, type StatsRank, daySegments, entryMedia, formatDuration, hideBrokenImage, kindLegend } from 'apps/dashboard/features/stats/api/playbackStats';
 import BarChart, { type BarDatum } from 'apps/dashboard/features/stats/components/BarChart';
@@ -94,9 +95,37 @@ interface PersonalStats {
 const ACCENT = '#00a4dc';
 const locale = () => globalize.getCurrentDateTimeLocale();
 
+/** The hour or day with the most, or -1 when there is nothing. */
+const peakIndex = (values: number[]) => (values.some(v => v > 0) ? values.indexOf(Math.max(...values)) : -1);
+
+/** A day of the server ("2026-11-30") as the person reads it. */
+const dayText = (day?: string | null) => (day ? new Date(`${day}T12:00:00`).toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) : '');
+
+/** Since when the person watches: month and year. */
+const sinceText = (utc?: string | null) => (utc ? new Date(utc).toLocaleDateString(locale(), { month: 'long', year: 'numeric' }) : null);
+
+/** Who else is watching now, besides this person. */
+const onlineText = (others?: number) => {
+    if (!others) return globalize.translate('HomeOnline');
+    return globalize.translate(others === 1 ? 'HomeOnlineOne' : 'HomeOnlineMany', others);
+};
+
+/** The field that gets the focus when the dialog opens (the first one to type in). */
+const focusOnMount = (el: HTMLInputElement | null) => el?.focus();
+
+/** A whole number for the bars of the chart. */
+const roundValue = (v: number) => String(Math.round(v));
+
+/** The label under a day of the chart: every fifth day and the last one (today). */
+const dayTick = (i: number, n: number, date: Date) => {
+    if (i === n - 1) return globalize.translate('StsToday');
+    if (i % 5 === 0) return date.toLocaleDateString(locale(), { day: 'numeric', month: 'short' });
+    return '';
+};
+
 const timeZone = () => {
     try {
-        return Intl.DateTimeFormat().resolvedOptions().timeZone;
+        return new Intl.DateTimeFormat().resolvedOptions().timeZone;
     } catch {
         return undefined;
     }
@@ -267,8 +296,8 @@ const ClientList: FC<{ rows: StatsRank[] }> = ({ rows }) => {
     if (!rows.length) return <Empty text={globalize.translate('StsEmpty')} />;
     return (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-            {rows.map((r, i) => (
-                <Box key={`${r.Name}-${i}`}>
+            {rows.map(r => (
+                <Box key={`${r.Name}-${r.WatchedSeconds}-${r.Plays}`}>
                     <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1 }}>
                         <Typography noWrap sx={{ fontSize: '0.84rem', color: '#fff', fontWeight: 600 }}>{r.Name || '—'}</Typography>
                         <Typography sx={{ fontSize: '0.74rem', color: 'rgba(255,255,255,0.55)', flexShrink: 0 }}>{formatDuration(r.WatchedSeconds)} · {r.Plays}×</Typography>
@@ -310,6 +339,9 @@ const PasswordDialog: FC<{ open: boolean; onClose: () => void; user: UserDto; ca
     const [ current, setCurrent ] = useState('');
     const [ next, setNext ] = useState('');
     const [ confirmNext, setConfirmNext ] = useState('');
+    const onCurrent = useTargetValue(setCurrent);
+    const onNext = useTargetValue(setNext);
+    const onConfirmNext = useTargetValue(setConfirmNext);
     const [ error, setError ] = useState<string | null>(null);
     const [ saving, setSaving ] = useState(false);
     const needsCurrent = !!user.HasConfiguredPassword;
@@ -347,7 +379,7 @@ const PasswordDialog: FC<{ open: boolean; onClose: () => void; user: UserDto; ca
         });
     };
 
-    const onReset = () => {
+    const onReset = useCallback(() => {
         if (!user.Id) return;
         const id = user.Id;
         confirm(globalize.translate('PasswordResetConfirmation'), globalize.translate('ResetPassword')).then(() => {
@@ -361,7 +393,7 @@ const PasswordDialog: FC<{ open: boolean; onClose: () => void; user: UserDto; ca
         }).catch(() => {
             // dialog closed
         });
-    };
+    }, [ onClose, user.Id ]);
 
     return (
         <Dialog
@@ -392,12 +424,12 @@ const PasswordDialog: FC<{ open: boolean; onClose: () => void; user: UserDto; ca
             <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
                 {needsCurrent && (
                     <TextField type='password' label={globalize.translate('LabelCurrentPassword')} value={current}
-                        onChange={e => setCurrent(e.target.value)} autoComplete='current-password' autoFocus fullWidth sx={fieldSx} />
+                        onChange={onCurrent} autoComplete='current-password' inputRef={focusOnMount} fullWidth sx={fieldSx} />
                 )}
                 <TextField type='password' label={globalize.translate('LabelNewPassword')} value={next}
-                    onChange={e => setNext(e.target.value)} autoComplete='new-password' autoFocus={!needsCurrent} fullWidth sx={fieldSx} />
+                    onChange={onNext} autoComplete='new-password' inputRef={needsCurrent ? undefined : focusOnMount} fullWidth sx={fieldSx} />
                 <TextField type='password' label={globalize.translate('LabelNewPasswordConfirm')} value={confirmNext}
-                    onChange={e => setConfirmNext(e.target.value)} autoComplete='new-password' fullWidth sx={fieldSx} />
+                    onChange={onConfirmNext} autoComplete='new-password' fullWidth sx={fieldSx} />
                 {error && <Alert severity='error' variant='outlined' sx={{ borderRadius: '12px' }}>{error}</Alert>}
             </Box>
 
@@ -445,6 +477,12 @@ const UserProfile: FC = () => {
     const canEditImage = !!user && (!!loggedInUser?.Policy?.IsAdministrator || !!user.Policy?.EnableUserPreferenceAccess);
     const canUpload = canEditImage && appHost.supports('fileinput');
 
+    const pickPhoto = useCallback(() => {
+        if (!fileInput.current) return;
+        fileInput.current.value = '';
+        fileInput.current.click();
+    }, []);
+
     const refreshUser = useCallback(() => {
         void queryClient.invalidateQueries({ queryKey: [ 'User' ] });
     }, []);
@@ -486,7 +524,7 @@ const UserProfile: FC = () => {
             const date = new Date(`${d.Date}T12:00:00`);
             return {
                 id: d.Date,
-                label: i % 5 === 0 || i === n - 1 ? (i === n - 1 ? globalize.translate('StsToday') : date.toLocaleDateString(locale(), { day: 'numeric', month: 'short' })) : '',
+                label: dayTick(i, n, date),
                 title: `${date.toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' })} · ${globalize.translate('StsPlaysN', d.Plays)}`,
                 segments: daySegments(d)
             };
@@ -521,11 +559,11 @@ const UserProfile: FC = () => {
     const hasStats = !!stats && (stats.TotalPlays ?? stats.Plays30) > 0;
     const hours = stats?.PlaysByHour || [];
     const week = stats?.SecondsByWeekday || [];
-    const favHour = hours.some(v => v > 0) ? hours.indexOf(Math.max(...hours)) : -1;
-    const favDay = week.some(v => v > 0) ? week.indexOf(Math.max(...week)) : -1;
+    const favHour = peakIndex(hours);
+    const favDay = peakIndex(week);
     const binge = stats && stats.BingeEpisodes > 1 && stats.BingeSeriesName ? stats : null;
-    const bingeDate = binge?.BingeDate ? new Date(`${binge.BingeDate}T12:00:00`).toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) : '';
-    const since = stats?.FirstPlayUtc ? new Date(stats.FirstPlayUtc).toLocaleDateString(locale(), { month: 'long', year: 'numeric' }) : null;
+    const bingeDate = dayText(binge?.BingeDate);
+    const since = sinceText(stats?.FirstPlayUtc);
 
     const mediaTops = [
         { key: 'artists', titleKey: 'PrfTopArtists', icon: <PersonIcon />, color: KIND_COLORS.music, rows: stats?.TopArtists },
@@ -568,7 +606,7 @@ const UserProfile: FC = () => {
                             {canUpload && (
                                 <Tooltip title={globalize.translate(user.PrimaryImageTag ? 'PrfChangePhoto' : 'ButtonAddImage')}>
                                     <IconButton
-                                        onClick={() => { if (fileInput.current) { fileInput.current.value = ''; fileInput.current.click(); } }}
+                                        onClick={pickPhoto}
                                         aria-label={globalize.translate('PrfChangePhoto')}
                                         sx={{ position: 'absolute', right: -2, bottom: -2, width: 38, height: 38, background: ACCENT, color: '#fff', border: '3px solid #0b0f1f', '&:hover': { background: '#0090c4' } }}
                                     >
@@ -586,9 +624,7 @@ const UserProfile: FC = () => {
                             {stats && (
                                 <Typography sx={{ fontSize: '0.82rem', color: 'rgba(255,255,255,0.65)', mt: 0.75, display: 'flex', alignItems: 'center', gap: 0.75 }}>
                                     <Box component='span' sx={{ width: 8, height: 8, borderRadius: '50%', background: '#4caf50', boxShadow: '0 0 8px #4caf50', flexShrink: 0 }} />
-                                    {stats.OthersWatching ?
-                                        globalize.translate(stats.OthersWatching === 1 ? 'HomeOnlineOne' : 'HomeOnlineMany', stats.OthersWatching) :
-                                        globalize.translate('HomeOnline')}
+                                    {onlineText(stats.OthersWatching)}
                                 </Typography>
                             )}
                             <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', mt: 1.5 }}>
@@ -667,7 +703,7 @@ const UserProfile: FC = () => {
 
                         <Box sx={grid2}>
                             <Card title={globalize.translate('StsTimeOfDay')} icon={<AccessTimeIcon />} color='#aa5cc3'>
-                                <BarChart data={hourData} height={150} formatValue={v => String(Math.round(v))} ariaLabel={globalize.translate('StsTimeOfDay')} />
+                                <BarChart data={hourData} height={150} formatValue={roundValue} ariaLabel={globalize.translate('StsTimeOfDay')} />
                                 {favHour >= 0 && <Typography sx={{ fontSize: '0.8rem', color: 'rgba(255,255,255,0.65)', mt: 1.5 }}>{globalize.translate('PrfFavHour')}: <b>{hourLabel(favHour)}</b></Typography>}
                             </Card>
                             <Card title={globalize.translate('StsDayOfWeek')} icon={<CalendarViewWeekIcon />} color='#aa5cc3'>

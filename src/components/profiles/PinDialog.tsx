@@ -60,6 +60,7 @@ export const PinDialog: FC<PinDialogProps> = ({ open, title, description, error,
             setPin(value => (value.length < MAX_DIGITS ? value + key : value));
         }
     }, [ pin, onSubmit ]);
+    const onKeyButton = useCallback((e: React.MouseEvent<HTMLElement>) => press(e.currentTarget.dataset.key ?? ''), [ press ]);
 
     // The number keys of a remote or a keyboard, and its delete key; with enough digits the focus goes to OK, so
     // Enter (or the OK of the remote) confirms instead of typing the key in focus
@@ -134,7 +135,8 @@ export const PinDialog: FC<PinDialogProps> = ({ open, title, description, error,
                         <ButtonBase
                             key={key}
                             ref={keyRefs[key]}
-                            onClick={() => press(key)}
+                            data-key={key}
+                            onClick={onKeyButton}
                             disabled={key === 'ok' && !ready}
                             aria-label={name}
                             sx={key === 'ok' ? { ...keySx, background: ready ? ACCENT : keySx.background } : keySx}

@@ -14,7 +14,7 @@ interface UserEditCardProps {
 /** Glass card used inside the (legacy) user edit forms; see userEditCards.scss. */
 const UserEditCard: FC<UserEditCardProps> = ({ title, icon, accent = '#00a4dc', description, className, children }) => (
     <div
-        className={`uecCard${className ? ` ${className}` : ''}`}
+        className={[ 'uecCard', className ].filter(Boolean).join(' ')}
         style={{ '--uec-accent': accent, '--uec-accent2': accent === '#00a4dc' ? '#aa5cc3' : '#00a4dc' } as CSSProperties}
     >
         <div className='uecHeader'>

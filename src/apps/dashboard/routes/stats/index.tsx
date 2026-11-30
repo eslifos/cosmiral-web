@@ -1,4 +1,4 @@
-import React, { type FC, useMemo, useState } from 'react';
+import React, { type FC, useCallback, useMemo, useState } from 'react';
 import { ImageType } from '@jellyfin/sdk/lib/generated-client/models/image-type';
 import { getImageApi } from '@jellyfin/sdk/lib/utils/api/image-api';
 import Alert from '@mui/material/Alert';
@@ -48,6 +48,23 @@ import { TEXT_TERTIARY } from 'themes/cosmic/textColors';
 const RANGES = [ 7, 30, 90, 365 ];
 const RANGE_KEY = 'dashboardStatsRange';
 const locale = () => globalize.getCurrentDateTimeLocale();
+
+/** Instead of the statistics: the server does not have them, or they could not be loaded. */
+const statsNotice = (data: unknown, failed: boolean) => {
+    if (data === null) return <Alert severity='info'>{globalize.translate('StsServerOld')}</Alert>;
+    if (failed) return <Alert severity='error'>{globalize.translate('StsLoadError')}</Alert>;
+    return null;
+};
+
+/** A whole number for the bars of the chart. */
+const roundValue = (v: number) => String(Math.round(v));
+
+/** The label under a day of the chart: one every few days and the last one (today). */
+const dayTick = (i: number, n: number, every: number, date: Date) => {
+    if (i === n - 1) return globalize.translate('StsToday');
+    if (i % every === 0) return date.toLocaleDateString(locale(), { day: 'numeric', month: 'short' });
+    return '';
+};
 
 const readRange = () => {
     try {
@@ -128,7 +145,7 @@ const RankList: FC<{ rows: StatsRank[]; kind: RankKind; emptyKey: string }> = ({
                         </Box>
                     </Box>
                 );
-                return link ? <Box key={`${r.Id}-${r.Name}`} component={Link} to={link} sx={{ textDecoration: 'none', color: 'inherit' }}>{content}</Box> : <Box key={`${r.Name}-${i}`}>{content}</Box>;
+                return link ? <Box key={`${r.Id}-${r.Name}`} component={Link} to={link} sx={{ textDecoration: 'none', color: 'inherit' }}>{content}</Box> : <Box key={`${r.Name}-${r.WatchedSeconds}-${r.Plays}`}>{content}</Box>;
             })}
         </Stack>
     );
@@ -139,7 +156,8 @@ export const Component = () => {
     const { data, isPending, isError } = useStatsOverview(days);
     const [ showTable, setShowTable ] = useState(false);
 
-    const onRange = (_: unknown, v: number | null) => {
+    const toggleTable = useCallback(() => setShowTable(v => !v), []);
+    const onRange = useCallback((_: unknown, v: number | null) => {
         if (!v) return;
         setDays(v);
         try {
@@ -147,7 +165,7 @@ export const Component = () => {
         } catch {
             // storage blocked
         }
-    };
+    }, []);
 
     const dailyData = useMemo<BarDatum[]>(() => {
         if (!data) return [];
@@ -157,7 +175,7 @@ export const Component = () => {
             const date = new Date(`${d.Date}T12:00:00`);
             return {
                 id: d.Date,
-                label: i % every === 0 || i === n - 1 ? (i === n - 1 ? globalize.translate('StsToday') : date.toLocaleDateString(locale(), { day: 'numeric', month: 'short' })) : '',
+                label: dayTick(i, n, every, date),
                 title: `${date.toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' })} · ${globalize.translate('StsPlaysN', d.Plays)}`,
                 segments: daySegments(d)
             };
@@ -216,11 +234,7 @@ export const Component = () => {
                     )}
                 />
 
-                {data === null ? (
-                    <Alert severity='info'>{globalize.translate('StsServerOld')}</Alert>
-                ) : isError || !data || !cur || !prev ? (
-                    <Alert severity='error'>{globalize.translate('StsLoadError')}</Alert>
-                ) : (
+                {statsNotice(data, isError || !data || !cur || !prev) ?? (cur && prev && data && (
                     <>
                         <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 1.5, mb: 1 }}>
                             <KpiTile icon={<PlayArrowIcon />} color='#00a4dc' value={String(cur.Plays)} label={globalize.translate('StsPlaysPerDay', (cur.Plays / days).toFixed(1))} change={delta(cur.Plays, prev.Plays)} />
@@ -236,7 +250,7 @@ export const Component = () => {
 
                         <SectionCard title={globalize.translate('StsWatchPerDayTitle')} icon={<ShowChartIcon />} accentColor='#3987e5'>
                             <Box sx={{ display: 'flex', justifyContent: 'flex-end', mt: -1, mb: 1 }}>
-                                <Button size='small' onClick={() => setShowTable(v => !v)}>{globalize.translate(showTable ? 'StsShowChart' : 'StsShowTable')}</Button>
+                                <Button size='small' onClick={toggleTable}>{globalize.translate(showTable ? 'StsShowChart' : 'StsShowTable')}</Button>
                             </Box>
                             {showTable ? (
                                 <Box sx={{ overflowX: 'auto' }}><Box component='table' sx={{ width: '100%', minWidth: 560, borderCollapse: 'collapse', fontSize: '0.78rem', '& th, & td': { textAlign: 'left', py: 0.5, px: 1, borderBottom: '1px solid rgba(255,255,255,0.06)' }, '& th': { color: 'rgba(255,255,255,0.55)', fontWeight: 600 } }}>
@@ -266,7 +280,7 @@ export const Component = () => {
 
                         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', lg: '1fr 1fr' }, gap: 2 }}>
                             <SectionCard title={globalize.translate('StsTimeOfDay')} icon={<AccessTimeIcon />} accentColor='#3987e5' description={globalize.translate('StsTimeOfDayHelp')}>
-                                <BarChart data={hourData} height={160} formatValue={v => String(Math.round(v))} ariaLabel={globalize.translate('StsTimeOfDay')} />
+                                <BarChart data={hourData} height={160} formatValue={roundValue} ariaLabel={globalize.translate('StsTimeOfDay')} />
                                 {hasData && busiestHour >= 0 && (
                                     <Typography sx={{ fontSize: '0.78rem', color: 'rgba(255,255,255,0.65)', mt: 1 }}>
                                         {globalize.translate('StsBusiest')}: <b>{hourData[busiestHour]?.title}</b>
@@ -314,7 +328,7 @@ export const Component = () => {
                             </SectionCard>
                         </Box>
                     </>
-                )}
+                ))}
             </Box>
         </Page>
     );

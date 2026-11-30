@@ -96,6 +96,7 @@ export const Component = () => {
     }, [ actionData ]);
 
     const onLimitChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => setLimit(e.target.value), []);
+    const choosePreset = useCallback((e: React.MouseEvent<HTMLElement>) => setLimit(e.currentTarget.dataset.limit ?? ''), []);
     const closeSaved = useCallback(() => setSaved(false), []);
 
     const usersWithLimit = useMemo(() => (users || [])
@@ -155,7 +156,8 @@ export const Component = () => {
                                                 <Chip
                                                     key={p}
                                                     label={p === 0 ? globalize.translate('PbNoLimit') : `${p} Mbps`}
-                                                    onClick={() => setLimit(p === 0 ? '' : String(p))}
+                                                    data-limit={p === 0 ? '' : String(p)}
+                                                    onClick={choosePreset}
                                                     sx={{
                                                         fontWeight: 600,
                                                         color: selected ? '#fff' : 'rgba(255,255,255,0.7)',

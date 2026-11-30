@@ -101,13 +101,27 @@ export const Component = () => {
         let list = pluginDetails;
 
         switch (status) {
-            case STATUS.Installed: list = list.filter(p => p.status); break;
-            case STATUS.Available: list = list.filter(p => !p.status); break;
-            case STATUS.Active: list = list.filter(p => p.status === PluginStatus.Active); break;
-            case STATUS.Disabled: list = list.filter(p => p.status === PluginStatus.Disabled); break;
-            case STATUS.Restart: list = list.filter(p => p.status === PluginStatus.Restart); break;
-            case STATUS.Problems: list = list.filter(p => PROBLEM_STATUSES.includes(p.status)); break;
-            case STATUS.Updates: list = list.filter(p => updates.has(p.id)); break;
+            case STATUS.Installed:
+                list = list.filter(p => p.status);
+                break;
+            case STATUS.Available:
+                list = list.filter(p => !p.status);
+                break;
+            case STATUS.Active:
+                list = list.filter(p => p.status === PluginStatus.Active);
+                break;
+            case STATUS.Disabled:
+                list = list.filter(p => p.status === PluginStatus.Disabled);
+                break;
+            case STATUS.Restart:
+                list = list.filter(p => p.status === PluginStatus.Restart);
+                break;
+            case STATUS.Problems:
+                list = list.filter(p => PROBLEM_STATUSES.includes(p.status));
+                break;
+            case STATUS.Updates:
+                list = list.filter(p => updates.has(p.id));
+                break;
         }
 
         if (category) {
@@ -138,6 +152,22 @@ export const Component = () => {
     }, [ filtered, sort ]);
 
     const toggleStatus = useCallback((value: string) => setStatus(status === value ? STATUS.Installed : value), [ setStatus, status ]);
+    /** What each tile of the summary does: show its plugins (or, the second time, the installed ones again). */
+    const tileClicks = useMemo(() => ({
+        installed: () => setStatus(STATUS.Installed),
+        active: () => toggleStatus(STATUS.Active),
+        disabled: () => toggleStatus(STATUS.Disabled),
+        updates: () => toggleStatus(STATUS.Updates),
+        restart: () => toggleStatus(STATUS.Restart),
+        problems: () => toggleStatus(STATUS.Problems),
+        available: () => setStatus(STATUS.Available)
+    }), [ setStatus, toggleStatus ]);
+    const onSearch = useCallback((e: React.ChangeEvent<HTMLInputElement>) => setSearchQuery(e.target.value), [ setSearchQuery ]);
+    const onMainStatus = useCallback((_e: React.MouseEvent, v: string | null) => {
+        if (v) setStatus(v);
+    }, [ setStatus ]);
+    const onCategory = useCallback((e: React.ChangeEvent<HTMLInputElement>) => setCategory(e.target.value), [ setCategory ]);
+    const onSort = useCallback((e: React.ChangeEvent<HTMLInputElement>) => setSort(e.target.value as SortKey), []);
 
     const onRefresh = useCallback(() => {
         setRefreshing(true);
@@ -229,15 +259,15 @@ export const Component = () => {
                         )}
 
                         <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))', gap: 1.5, mb: 2.5 }}>
-                            <StatTile icon={<ExtensionIcon />} label={globalize.translate('LabelInstalled')} value={counts.installed} color='#00a4dc' active={status === STATUS.Installed} onClick={() => setStatus(STATUS.Installed)} />
-                            <StatTile icon={<CheckCircleIcon />} label={globalize.translate('PlgStatusActive')} value={counts.active} color='#4caf50' active={status === STATUS.Active} onClick={() => toggleStatus(STATUS.Active)} />
-                            <StatTile icon={<BlockIcon />} label={globalize.translate('PlgStatusDisabled')} value={counts.disabled} color='#90a4ae' active={status === STATUS.Disabled} onClick={() => toggleStatus(STATUS.Disabled)} />
-                            <StatTile icon={<SystemUpdateAltIcon />} label={globalize.translate('PlgUpdates')} value={counts.updates} color='#ffca28' active={status === STATUS.Updates} onClick={() => toggleStatus(STATUS.Updates)} />
-                            <StatTile icon={<RestartAltIcon />} label={globalize.translate('PlgStatusRestart')} value={counts.restart} color='#ff9800' active={status === STATUS.Restart} onClick={() => toggleStatus(STATUS.Restart)} />
+                            <StatTile icon={<ExtensionIcon />} label={globalize.translate('LabelInstalled')} value={counts.installed} color='#00a4dc' active={status === STATUS.Installed} onClick={tileClicks.installed} />
+                            <StatTile icon={<CheckCircleIcon />} label={globalize.translate('PlgStatusActive')} value={counts.active} color='#4caf50' active={status === STATUS.Active} onClick={tileClicks.active} />
+                            <StatTile icon={<BlockIcon />} label={globalize.translate('PlgStatusDisabled')} value={counts.disabled} color='#90a4ae' active={status === STATUS.Disabled} onClick={tileClicks.disabled} />
+                            <StatTile icon={<SystemUpdateAltIcon />} label={globalize.translate('PlgUpdates')} value={counts.updates} color='#ffca28' active={status === STATUS.Updates} onClick={tileClicks.updates} />
+                            <StatTile icon={<RestartAltIcon />} label={globalize.translate('PlgStatusRestart')} value={counts.restart} color='#ff9800' active={status === STATUS.Restart} onClick={tileClicks.restart} />
                             {counts.problems > 0 && (
-                                <StatTile icon={<ErrorIcon />} label={globalize.translate('PlgProblems')} value={counts.problems} color='#ef5350' active={status === STATUS.Problems} onClick={() => toggleStatus(STATUS.Problems)} />
+                                <StatTile icon={<ErrorIcon />} label={globalize.translate('PlgProblems')} value={counts.problems} color='#ef5350' active={status === STATUS.Problems} onClick={tileClicks.problems} />
                             )}
-                            <StatTile icon={<StorefrontIcon />} label={globalize.translate('LabelAvailable')} value={counts.available} color='#aa5cc3' active={status === STATUS.Available} onClick={() => setStatus(STATUS.Available)} />
+                            <StatTile icon={<StorefrontIcon />} label={globalize.translate('LabelAvailable')} value={counts.available} color='#aa5cc3' active={status === STATUS.Available} onClick={tileClicks.available} />
                         </Box>
 
                         <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', alignItems: 'center', mb: 2.5 }}>
@@ -245,21 +275,21 @@ export const Component = () => {
                                 size='small'
                                 placeholder={globalize.translate('PlgSearchPlaceholder')}
                                 value={searchQuery}
-                                onChange={e => setSearchQuery(e.target.value)}
+                                onChange={onSearch}
                                 sx={{ flex: '1 1 240px', minWidth: 200 }}
                                 slotProps={{ input: { startAdornment: <InputAdornment position='start'><SearchIcon fontSize='small' /></InputAdornment> } }}
                             />
-                            <ToggleButtonGroup size='small' exclusive value={mainStatus} onChange={(_, v: string | null) => v && setStatus(v)} sx={toggleSx}>
+                            <ToggleButtonGroup size='small' exclusive value={mainStatus} onChange={onMainStatus} sx={toggleSx}>
                                 <ToggleButton value={STATUS.Installed}>{globalize.translate('LabelInstalled')}</ToggleButton>
                                 <ToggleButton value={STATUS.Available}>{globalize.translate('LabelAvailable')}</ToggleButton>
                                 <ToggleButton value={STATUS.All}>{globalize.translate('All')}</ToggleButton>
                             </ToggleButtonGroup>
-                            <TextField select size='small' label={globalize.translate('PlgCategory')} value={category} onChange={e => setCategory(e.target.value)} sx={{ minWidth: 170 }}
+                            <TextField select size='small' label={globalize.translate('PlgCategory')} value={category} onChange={onCategory} sx={{ minWidth: 170 }}
                                 slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}>
                                 <MenuItem value=''>{globalize.translate('All')}</MenuItem>
                                 {Object.values(PluginCategory).map(c => <MenuItem key={c} value={c.toLowerCase()}>{categoryLabel(c)}</MenuItem>)}
                             </TextField>
-                            <TextField select size='small' label={globalize.translate('LabelSortBy')} value={sort} onChange={e => setSort(e.target.value as SortKey)} sx={{ minWidth: 150 }}
+                            <TextField select size='small' label={globalize.translate('LabelSortBy')} value={sort} onChange={onSort} sx={{ minWidth: 150 }}
                                 slotProps={{ inputLabel: { shrink: true } }}>
                                 <MenuItem value='name'>{globalize.translate('Name')}</MenuItem>
                                 <MenuItem value='category'>{globalize.translate('PlgCategory')}</MenuItem>

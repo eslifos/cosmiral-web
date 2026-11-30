@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useCallback } from 'react';
 import globalize from 'lib/globalize';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
@@ -18,10 +18,11 @@ const WizardFinishPage = () => {
     const navigate = useNavigate();
     const { mutateAsync: completeWizard, isPending: completing } = useCompleteWizard();
 
-    const handleFinish = async () => {
+    const handleFinish = useCallback(async () => {
         await completeWizard();
         navigate('/');
-    };
+    }, [ completeWizard, navigate ]);
+    const goBack = useCallback(() => navigate('/wizard/remoteaccess'), [ navigate ]);
 
     // The name of the button goes in bold inside the translated sentence, wherever each language puts it
     const [ before, after = '' ] = globalize.translate('WizardFinishHelp', BUTTON_MARK).split(BUTTON_MARK);
@@ -53,7 +54,7 @@ const WizardFinishPage = () => {
 
                 <Box className='wizardNav' sx={{ display: 'flex', justifyContent: 'space-between' }}>
                     <Button variant='text'
-                        onClick={() => navigate('/wizard/remoteaccess')}
+                        onClick={goBack}
                         startIcon={<ArrowBackIcon />}
                         sx={{ color: 'rgba(255,255,255,0.6)', border: '1px solid rgba(255,255,255,0.14)', borderRadius: 2, '&:hover': { borderColor: 'rgba(0,164,220,0.35)', color: '#00a4dc', bgcolor: 'rgba(0,164,220,0.08)' } }}
                     >

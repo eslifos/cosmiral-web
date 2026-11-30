@@ -26,7 +26,9 @@ const live = new Map<string, { progress: number; at: number }>();
 const listeners = new Set<() => void>();
 let unsubscribe: (() => void) | undefined;
 
-const notify = () => listeners.forEach(l => l());
+const notify = () => {
+    for (const l of listeners) l();
+};
 
 export const useLibraryScans = () => {
     const { api, user } = useApi();

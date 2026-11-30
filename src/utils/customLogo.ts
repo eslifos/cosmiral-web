@@ -44,7 +44,7 @@ const getServerBase = () => {
 };
 
 export const getCustomLogoUrl = (type: CustomLogoType, tag?: string | null) => (
-    `${getServerBase()}/Branding/Logo?type=${type}${tag ? `&tag=${encodeURIComponent(tag)}` : ''}`
+    `${getServerBase()}/Branding/Logo?type=${type}` + (tag ? `&tag=${encodeURIComponent(tag)}` : '')
 );
 
 const applyStyles = () => {
@@ -80,7 +80,7 @@ const applyStyles = () => {
 const setState = (next: CustomLogoState) => {
     state = next;
     applyStyles();
-    listeners.forEach(listener => listener());
+    for (const listener of listeners) listener();
 };
 
 /** Fetches the custom logo info from the server and applies it. */
@@ -100,9 +100,16 @@ export const refreshCustomLogo = async () => {
     }
 };
 
+/** The address without the slashes at its end. */
+const trimSlashes = (address: string) => {
+    let end = address.length;
+    while (end > 0 && address[end - 1] === '/') end--;
+    return address.slice(0, end);
+};
+
 /** Called at startup with the server address the app connects to. */
 export const initCustomLogo = (address?: string | null) => {
-    if (address) serverBase = address.replace(/\/+$/, '');
+    if (address) serverBase = trimSlashes(address);
     void refreshCustomLogo();
 };
 

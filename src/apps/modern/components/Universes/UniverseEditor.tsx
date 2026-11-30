@@ -7,7 +7,7 @@ import { BaseItemKind } from '@jellyfin/sdk/lib/generated-client/models/base-ite
 import { ImageType } from '@jellyfin/sdk/lib/generated-client/models/image-type';
 import { getImageApi } from '@jellyfin/sdk/lib/utils/api/image-api';
 import { getLibraryApi } from '@jellyfin/sdk/lib/utils/api/library-api';
-import React, { type FC, useEffect, useMemo, useState } from 'react';
+import React, { type FC, useCallback, useEffect, useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Dialog from '@mui/material/Dialog';
@@ -35,7 +35,33 @@ import globalize from 'lib/globalize';
 import { normId, type UniverseDefinition, type UniverseDetails, useUniverseMutations } from './api';
 
 const t = (key: string, ...args: (string | number)[]) => globalize.translate(key, ...args);
-const lines = (v: string) => v.split(/\r?\n|,(?![^(]*\))/).map(x => x.trim()).filter(Boolean);
+/** A list typed one per line or separated by commas (a comma inside parentheses stays: "Disney (Pixar, 2006)"). */
+const lines = (v: string) => {
+    const parts: string[] = [];
+    let current = '';
+    let depth = 0;
+    for (const c of v) {
+        if (c === '(') depth++;
+        if (c === ')') depth = Math.max(0, depth - 1);
+        if (c === '\n' || (c === ',' && depth === 0)) {
+            parts.push(current);
+            current = '';
+        } else {
+            current += c;
+        }
+    }
+    parts.push(current);
+    return parts.map(x => x.trim()).filter(Boolean);
+};
+
+/** The order of the timeline when the editor opens: the chronology of the universe, or the release order. */
+const chronoOf = (details?: UniverseDetails) => {
+    if (!details) return [];
+    return details.HasChronology ? details.ChronologicalOrder : details.ReleaseOrder;
+};
+
+/** The field that gets the focus when the editor opens. */
+const focusOnMount = (el: HTMLInputElement | null) => el?.focus();
 const SEARCH_TYPES = [ BaseItemKind.Movie, BaseItemKind.Series, BaseItemKind.MusicAlbum, BaseItemKind.BoxSet, BaseItemKind.Book ];
 
 interface Props {
@@ -99,7 +125,7 @@ const UniverseEditor: FC<Props> = ({ open, onClose, onSaved, definition, details
             titles: definition.TitlePatterns.join('\n'),
             collections: definition.TmdbCollectionIds.join(', ')
         });
-        setChrono(details ? (details.HasChronology ? details.ChronologicalOrder : details.ReleaseOrder) : []);
+        setChrono(chronoOf(details));
         setChronoTouched(false);
         setSearch('');
         setResults([]);
@@ -114,6 +140,7 @@ const UniverseEditor: FC<Props> = ({ open, onClose, onSaved, definition, details
             setResults([]);
             return;
         }
+        // eslint-disable-next-line compat/compat -- abortcontroller-polyfill is loaded with the app (index.jsx)
         const controller = new AbortController();
         const timer = window.setTimeout(() => {
             getLibraryApi(api).getItems({
@@ -136,7 +163,7 @@ const UniverseEditor: FC<Props> = ({ open, onClose, onSaved, definition, details
 
     const lookup = (id: string) => known.get(normId(id));
 
-    const add = (item: BaseItemDto) => {
+    const add = useCallback((item: BaseItemDto) => {
         setKnown(m => new Map(m).set(normId(item.Id), item));
         setDef(d => ({
             ...d,
@@ -146,17 +173,17 @@ const UniverseEditor: FC<Props> = ({ open, onClose, onSaved, definition, details
         if ((item.Type === 'Movie' || item.Type === 'Series') && !chrono.some(x => normId(x) === normId(item.Id))) {
             setChrono(c => [ ...c, item.Id! ]);
         }
-    };
+    }, [ chrono ]);
 
-    const removeItem = (id: string) => setDef(d => ({
+    const removeItem = useCallback((id: string) => setDef(d => ({
         ...d,
         IncludeIds: d.IncludeIds.filter(x => normId(x) !== normId(id)),
         ExcludeIds: d.ExcludeIds.some(x => normId(x) === normId(id)) ? d.ExcludeIds : [ ...d.ExcludeIds, id ]
-    }));
+    })), []);
 
-    const restore = (id: string) => setDef(d => ({ ...d, ExcludeIds: d.ExcludeIds.filter(x => normId(x) !== normId(id)) }));
+    const restore = useCallback((id: string) => setDef(d => ({ ...d, ExcludeIds: d.ExcludeIds.filter(x => normId(x) !== normId(id)) })), []);
 
-    const move = (index: number, delta: number) => {
+    const move = useCallback((index: number, delta: number) => {
         setChrono(c => {
             const next = [ ...c ];
             const target = index + delta;
@@ -165,9 +192,41 @@ const UniverseEditor: FC<Props> = ({ open, onClose, onSaved, definition, details
             return next;
         });
         setChronoTouched(true);
-    };
+    }, []);
 
-    const onSave = () => {
+    /** The buttons of the lists: data-id (and data-delta for the arrows of the timeline). */
+    const addResult = useCallback((e: React.MouseEvent<HTMLElement>) => {
+        const item = results.find(r => r.Id === e.currentTarget.dataset.id);
+        if (item) add(item);
+    }, [ add, results ]);
+    const toggleBanner = useCallback((e: React.MouseEvent<HTMLElement>) => {
+        const id = e.currentTarget.dataset.id ?? '';
+        setDef(d => ({ ...d, BackdropItemId: normId(d.BackdropItemId) === normId(id) ? null : id }));
+    }, []);
+    const removeFromButton = useCallback((e: React.MouseEvent<HTMLElement>) => removeItem(e.currentTarget.dataset.id ?? ''), [ removeItem ]);
+    const restoreFromButton = useCallback((e: React.MouseEvent<HTMLElement>) => restore(e.currentTarget.dataset.id ?? ''), [ restore ]);
+    const moveFromButton = useCallback((e: React.MouseEvent<HTMLElement>) => {
+        move(Number(e.currentTarget.dataset.index), Number(e.currentTarget.dataset.delta));
+    }, [ move ]);
+    const resetChrono = useCallback(() => {
+        setChrono(details?.ReleaseOrder ?? []);
+        setDef(d => ({ ...d, ChronologicalOrder: [] }));
+        setChronoTouched(false);
+    }, [ details ]);
+    const onTab = useCallback((_e: React.SyntheticEvent, v: number) => setTab(v), []);
+    /** The fields of the definition and of the rules, each writing its value. */
+    const fields = useMemo(() => ({
+        name: (e: React.ChangeEvent<HTMLInputElement>) => setDef(d => ({ ...d, Name: e.target.value })),
+        overview: (e: React.ChangeEvent<HTMLInputElement>) => setDef(d => ({ ...d, Overview: e.target.value })),
+        hidden: (e: React.ChangeEvent<HTMLInputElement>) => setDef(d => ({ ...d, Hidden: e.target.checked })),
+        tags: (e: React.ChangeEvent<HTMLInputElement>) => setRules(r => ({ ...r, tags: e.target.value })),
+        studios: (e: React.ChangeEvent<HTMLInputElement>) => setRules(r => ({ ...r, studios: e.target.value })),
+        titles: (e: React.ChangeEvent<HTMLInputElement>) => setRules(r => ({ ...r, titles: e.target.value })),
+        collections: (e: React.ChangeEvent<HTMLInputElement>) => setRules(r => ({ ...r, collections: e.target.value })),
+        search: (e: React.ChangeEvent<HTMLInputElement>) => setSearch(e.target.value)
+    }), []);
+
+    const onSave = useCallback(() => {
         if (!def.Name.trim()) {
             setTab(0);
             setError(t('UniNameRequired'));
@@ -189,13 +248,13 @@ const UniverseEditor: FC<Props> = ({ open, onClose, onSaved, definition, details
             },
             onError: () => setError(t('UniSaveError'))
         });
-    };
+    }, [ chrono, chronoTouched, def, onClose, onSaved, rules, save ]);
 
-    const onDelete = () => {
+    const onDelete = useCallback(() => {
         const custom = def.Source === 'custom';
         if (!window.confirm(t(custom ? 'UniDeleteConfirm' : 'UniResetConfirm', def.Name))) return;
         remove.mutate(def.Id, { onSettled: () => onClose() });
-    };
+    }, [ def.Id, def.Name, def.Source, onClose, remove ]);
 
     const field = { '& .MuiOutlinedInput-root': { borderRadius: '12px', background: 'rgba(255,255,255,0.03)' } };
 
@@ -217,7 +276,7 @@ const UniverseEditor: FC<Props> = ({ open, onClose, onSaved, definition, details
                 </Typography>
                 <Typography component='span' sx={{ fontSize: '1.35rem', fontWeight: 800 }}>{def.Name || t('UniNew')}</Typography>
             </DialogTitle>
-            <Tabs value={tab} onChange={(_, v: number) => setTab(v)} variant='scrollable' sx={{ px: 2, borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
+            <Tabs value={tab} onChange={onTab} variant='scrollable' sx={{ px: 2, borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
                 <Tab label={t('UniTabGeneral')} />
                 <Tab label={t('UniTabRules')} />
                 <Tab label={t('UniTabContent')} />
@@ -228,10 +287,10 @@ const UniverseEditor: FC<Props> = ({ open, onClose, onSaved, definition, details
 
                 {tab === 0 && (
                     <Box sx={{ display: 'grid', gap: 2, pt: 1 }}>
-                        <TextField label={t('LabelName')} value={def.Name} onChange={e => setDef({ ...def, Name: e.target.value })} sx={field} autoFocus />
-                        <TextField label={t('UniOverview')} value={def.Overview || ''} onChange={e => setDef({ ...def, Overview: e.target.value })} multiline minRows={3} sx={field} />
+                        <TextField label={t('LabelName')} value={def.Name} onChange={fields.name} sx={field} inputRef={focusOnMount} />
+                        <TextField label={t('UniOverview')} value={def.Overview || ''} onChange={fields.overview} multiline minRows={3} sx={field} />
                         <FormControlLabel
-                            control={<Switch checked={def.Hidden} onChange={e => setDef({ ...def, Hidden: e.target.checked })} />}
+                            control={<Switch checked={def.Hidden} onChange={fields.hidden} />}
                             label={t('UniHiddenHelp')}
                         />
                         {def.Source !== 'custom' && (
@@ -245,21 +304,21 @@ const UniverseEditor: FC<Props> = ({ open, onClose, onSaved, definition, details
                 {tab === 1 && (
                     <Box sx={{ display: 'grid', gap: 2, pt: 1, gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' } }}>
                         <Typography sx={{ gridColumn: '1 / -1', fontSize: '0.85rem', color: 'rgba(255,255,255,0.6)' }}>{t('UniRulesHelp')}</Typography>
-                        <TextField label={t('UniRuleTags')} helperText={t('UniRuleTagsHelp')} value={rules.tags} onChange={e => setRules({ ...rules, tags: e.target.value })} multiline minRows={4} sx={field} />
-                        <TextField label={t('UniRuleStudios')} helperText={t('UniRuleStudiosHelp')} value={rules.studios} onChange={e => setRules({ ...rules, studios: e.target.value })} multiline minRows={4} sx={field} />
-                        <TextField label={t('UniRuleTitles')} helperText={t('UniRuleTitlesHelp')} value={rules.titles} onChange={e => setRules({ ...rules, titles: e.target.value })} multiline minRows={4} sx={field} />
-                        <TextField label={t('UniRuleCollections')} helperText={t('UniRuleCollectionsHelp')} value={rules.collections} onChange={e => setRules({ ...rules, collections: e.target.value })} sx={field} />
+                        <TextField label={t('UniRuleTags')} helperText={t('UniRuleTagsHelp')} value={rules.tags} onChange={fields.tags} multiline minRows={4} sx={field} />
+                        <TextField label={t('UniRuleStudios')} helperText={t('UniRuleStudiosHelp')} value={rules.studios} onChange={fields.studios} multiline minRows={4} sx={field} />
+                        <TextField label={t('UniRuleTitles')} helperText={t('UniRuleTitlesHelp')} value={rules.titles} onChange={fields.titles} multiline minRows={4} sx={field} />
+                        <TextField label={t('UniRuleCollections')} helperText={t('UniRuleCollectionsHelp')} value={rules.collections} onChange={fields.collections} sx={field} />
                     </Box>
                 )}
 
                 {tab === 2 && (
                     <Box sx={{ pt: 1 }}>
-                        <TextField fullWidth label={t('UniAddSearch')} value={search} onChange={e => setSearch(e.target.value)} sx={field} />
+                        <TextField fullWidth label={t('UniAddSearch')} value={search} onChange={fields.search} sx={field} />
                         {results.length > 0 && (
                             <Box sx={{ mt: 1, mb: 2, p: 1, borderRadius: '12px', background: 'rgba(0,164,220,0.06)', border: '1px solid rgba(0,164,220,0.2)' }}>
                                 {results.map(r => (
                                     <ItemLine key={r.Id} item={r} fallback={r.Name || ''}>
-                                        <Button size='small' startIcon={<AddRoundedIcon />} onClick={() => add(r)}
+                                        <Button size='small' startIcon={<AddRoundedIcon />} data-id={r.Id} onClick={addResult}
                                             disabled={memberIds.some(x => normId(x) === normId(r.Id))}>
                                             {t('Add')}
                                         </Button>
@@ -275,13 +334,13 @@ const UniverseEditor: FC<Props> = ({ open, onClose, onSaved, definition, details
                                 <ItemLine key={id} item={item} fallback={id}>
                                     {item?.BackdropImageTags?.length ? (
                                         <Tooltip title={t('UniUseAsBanner')}>
-                                            <IconButton aria-label={t('UniUseAsBanner')} size='small' onClick={() => setDef({ ...def, BackdropItemId: isBanner ? null : id })} sx={{ color: isBanner ? '#00a4dc' : 'inherit' }}>
+                                            <IconButton aria-label={t('UniUseAsBanner')} size='small' data-id={id} onClick={toggleBanner} sx={{ color: isBanner ? '#00a4dc' : 'inherit' }}>
                                                 <WallpaperRoundedIcon fontSize='small' />
                                             </IconButton>
                                         </Tooltip>
                                     ) : null}
                                     <Tooltip title={t('UniRemove')}>
-                                        <IconButton aria-label={t('UniRemove')} size='small' onClick={() => removeItem(id)}><CloseRoundedIcon fontSize='small' /></IconButton>
+                                        <IconButton aria-label={t('UniRemove')} size='small' data-id={id} onClick={removeFromButton}><CloseRoundedIcon fontSize='small' /></IconButton>
                                     </Tooltip>
                                 </ItemLine>
                             );
@@ -292,7 +351,7 @@ const UniverseEditor: FC<Props> = ({ open, onClose, onSaved, definition, details
                                 {def.ExcludeIds.map(id => (
                                     <ItemLine key={id} item={lookup(id)} fallback={id}>
                                         <Tooltip title={t('UniRestore')}>
-                                            <IconButton aria-label={t('UniRestore')} size='small' onClick={() => restore(id)}><RestoreRoundedIcon fontSize='small' /></IconButton>
+                                            <IconButton aria-label={t('UniRestore')} size='small' data-id={id} onClick={restoreFromButton}><RestoreRoundedIcon fontSize='small' /></IconButton>
                                         </Tooltip>
                                     </ItemLine>
                                 ))}
@@ -305,19 +364,15 @@ const UniverseEditor: FC<Props> = ({ open, onClose, onSaved, definition, details
                     <Box sx={{ pt: 1 }}>
                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1, flexWrap: 'wrap' }}>
                             <Typography sx={{ flex: 1, fontSize: '0.85rem', color: 'rgba(255,255,255,0.6)' }}>{t('UniChronologyHelp')}</Typography>
-                            <Button size='small' startIcon={<RestoreRoundedIcon />} onClick={() => {
-                                setChrono(details.ReleaseOrder);
-                                setDef(d => ({ ...d, ChronologicalOrder: [] }));
-                                setChronoTouched(false);
-                            }}>
+                            <Button size='small' startIcon={<RestoreRoundedIcon />} onClick={resetChrono}>
                                 {t('UniChronologyReset')}
                             </Button>
                         </Box>
                         {chrono.map((id, index) => (
                             <ItemLine key={id} item={lookup(id)} fallback={id}>
                                 <Typography sx={{ width: 28, textAlign: 'right', fontWeight: 800, color: '#00a4dc' }}>{index + 1}</Typography>
-                                <Tooltip title={t('NavMoveUp')}><span><IconButton aria-label={t('NavMoveUp')} size='small' disabled={index === 0} onClick={() => move(index, -1)}><ArrowUpwardRoundedIcon fontSize='small' /></IconButton></span></Tooltip>
-                                <Tooltip title={t('NavMoveDown')}><span><IconButton aria-label={t('NavMoveDown')} size='small' disabled={index === chrono.length - 1} onClick={() => move(index, 1)}><ArrowDownwardRoundedIcon fontSize='small' /></IconButton></span></Tooltip>
+                                <Tooltip title={t('NavMoveUp')}><span><IconButton aria-label={t('NavMoveUp')} size='small' disabled={index === 0} data-index={index} data-delta={-1} onClick={moveFromButton}><ArrowUpwardRoundedIcon fontSize='small' /></IconButton></span></Tooltip>
+                                <Tooltip title={t('NavMoveDown')}><span><IconButton aria-label={t('NavMoveDown')} size='small' disabled={index === chrono.length - 1} data-index={index} data-delta={1} onClick={moveFromButton}><ArrowDownwardRoundedIcon fontSize='small' /></IconButton></span></Tooltip>
                             </ItemLine>
                         ))}
                     </Box>

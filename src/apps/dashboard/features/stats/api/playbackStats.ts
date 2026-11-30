@@ -97,7 +97,7 @@ export interface HistoryPage {
 
 const timeZone = () => {
     try {
-        return Intl.DateTimeFormat().resolvedOptions().timeZone;
+        return new Intl.DateTimeFormat().resolvedOptions().timeZone;
     } catch {
         return undefined;
     }

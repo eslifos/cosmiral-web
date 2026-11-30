@@ -107,14 +107,15 @@ interface SegmentRowProps {
     start?: number | null;
     end?: number | null;
     source?: string | null;
-    onPreview: (ticks: number) => void;
+    itemId: string;
+    onPreview: (itemId: string, ticks: number) => void;
 }
 
-const SegmentRow = ({ label, color, start, end, source, onPreview }: SegmentRowProps) => {
+const SegmentRow = ({ label, color, start, end, source, itemId, onPreview }: SegmentRowProps) => {
     const found = start != null && end != null;
     const preview = useCallback(() => {
-        if (start != null) onPreview(start);
-    }, [ start, onPreview ]);
+        if (start != null) onPreview(itemId, start);
+    }, [ itemId, start, onPreview ]);
 
     return (
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, minWidth: 0 }}>
@@ -262,7 +263,8 @@ const IntroCreditsDialog = ({ item, onClose }: IntroCreditsDialogProps) => {
                                 start={result.IntroStartTicks}
                                 end={result.IntroEndTicks}
                                 source={result.IntroSource}
-                                onPreview={ticks => preview(result.ItemId, ticks)}
+                                itemId={result.ItemId}
+                                onPreview={preview}
                             />
                             <SegmentRow
                                 label={globalize.translate('IntroCreditsCredits')}
@@ -270,7 +272,8 @@ const IntroCreditsDialog = ({ item, onClose }: IntroCreditsDialogProps) => {
                                 start={result.CreditsStartTicks}
                                 end={result.CreditsEndTicks}
                                 source={result.CreditsSource}
-                                onPreview={ticks => preview(result.ItemId, ticks)}
+                                itemId={result.ItemId}
+                                onPreview={preview}
                             />
                             {!result.IsAnalyzed && !isDetecting && (
                                 <Typography sx={{ fontSize: '0.72rem', color: 'rgba(255,255,255,0.4)' }}>{globalize.translate('IntroCreditsNotAnalyzed')}</Typography>
@@ -302,12 +305,11 @@ const IntroCreditsDialog = ({ item, onClose }: IntroCreditsDialogProps) => {
 export const showIntroCreditsDialog = (item: BaseItemDto) => {
     const container = document.createElement('div');
     document.body.appendChild(container);
-    let unmount: (() => void) | undefined;
     const onClose = () => {
-        unmount?.();
+        unmount();
         setTimeout(() => container.remove());
     };
-    unmount = renderComponent(IntroCreditsDialog, { item, onClose }, container);
+    const unmount = renderComponent(IntroCreditsDialog, { item, onClose }, container);
 };
 
 export default showIntroCreditsDialog;

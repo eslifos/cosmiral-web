@@ -4,7 +4,7 @@
  */
 import { ImageType } from '@jellyfin/sdk/lib/generated-client/models/image-type';
 import { getImageApi } from '@jellyfin/sdk/lib/utils/api/image-api';
-import React, { type FC, useMemo, useState } from 'react';
+import React, { type FC, useCallback, useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import CircularProgress from '@mui/material/CircularProgress';
@@ -24,6 +24,8 @@ import globalize from 'lib/globalize';
 import { emptyDefinition, type UniverseSummary, useUniverseMutations, useUniverses } from '../components/Universes/api';
 import UniverseEditor from '../components/Universes/UniverseEditor';
 import { glassCard } from '../components/Universes/UniverseParts';
+import { countsOf, yearsOf } from '../components/Universes/summaryText';
+import { useSetTo, useTargetChecked } from 'hooks/useHandlers';
 
 const t = (key: string, ...args: (string | number)[]) => globalize.translate(key, ...args);
 
@@ -32,11 +34,7 @@ const UniverseTile: FC<{ universe: UniverseSummary }> = ({ universe: u }) => {
     if (!api) return null;
     const backdrop = u.BackdropItemIds[0];
     const posters = u.PosterItemIds.slice(0, 4);
-    const counts = [
-        u.MovieCount ? t(u.MovieCount === 1 ? 'UniCountMovie' : 'UniCountMovies', u.MovieCount) : '',
-        u.SeriesCount ? t(u.SeriesCount === 1 ? 'UniCountSeriesOne' : 'UniCountSeries', u.SeriesCount) : '',
-        u.AlbumCount ? t(u.AlbumCount === 1 ? 'UniCountAlbum' : 'UniCountAlbums', u.AlbumCount) : ''
-    ].filter(Boolean).join(' · ');
+    const counts = countsOf(u).join(' · ');
 
     return (
         <Box
@@ -76,7 +74,7 @@ const UniverseTile: FC<{ universe: UniverseSummary }> = ({ universe: u }) => {
                 </Box>
                 <Typography sx={{ fontSize: { xs: '1.1rem', sm: '1.35rem' }, fontWeight: 900, lineHeight: 1.1, textShadow: '0 2px 12px rgba(0,0,0,0.8)' }}>{u.Name}</Typography>
                 <Typography noWrap sx={{ mt: 0.4, fontSize: '0.8rem', fontWeight: 600, color: 'rgba(255,255,255,0.78)' }}>
-                    {[ counts, u.FirstYear ? (u.LastYear && u.LastYear !== u.FirstYear ? `${u.FirstYear}–${u.LastYear}` : u.FirstYear) : '' ].filter(Boolean).join('  ·  ')}
+                    {[ counts, yearsOf(u) ].filter(Boolean).join('  ·  ')}
                 </Typography>
             </Box>
         </Box>
@@ -89,8 +87,13 @@ const Universes: FC = () => {
     const isAdmin = !!user?.Policy?.IsAdministrator;
     const [ showHidden, setShowHidden ] = useState(false);
     const [ creating, setCreating ] = useState(false);
+    const onShowHidden = useTargetChecked(setShowHidden);
+    const startCreating = useSetTo(setCreating, true);
+    const stopCreating = useSetTo(setCreating, false);
+    const openUniverse = useCallback((saved: { Id: string }) => navigate(`/universe?id=${encodeURIComponent(saved.Id)}`), [ navigate ]);
     const { data, isLoading, isError } = useUniverses(isAdmin && showHidden);
     const { rebuild } = useUniverseMutations();
+    const rebuildAll = useCallback(() => rebuild.mutate(), [ rebuild ]);
     const newDefinition = useMemo(() => emptyDefinition(), [ creating ]);
 
     const pill = {
@@ -112,10 +115,10 @@ const Universes: FC = () => {
                     </Box>
                     {isAdmin && (
                         <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap' }}>
-                            <FormControlLabel control={<Switch checked={showHidden} onChange={e => setShowHidden(e.target.checked)} />} label={t('UniShowHidden')} />
-                            <Button startIcon={<RefreshRoundedIcon />} sx={pill} onClick={() => rebuild.mutate()} disabled={rebuild.isPending}>{t('UniRebuild')}</Button>
+                            <FormControlLabel control={<Switch checked={showHidden} onChange={onShowHidden} />} label={t('UniShowHidden')} />
+                            <Button startIcon={<RefreshRoundedIcon />} sx={pill} onClick={rebuildAll} disabled={rebuild.isPending}>{t('UniRebuild')}</Button>
                             <Button startIcon={<AddRoundedIcon />} sx={{ ...pill, background: 'linear-gradient(135deg, #00a4dc 0%, #0077b6 100%)', '&:hover': { color: '#fff', filter: 'brightness(1.1)' } }}
-                                onClick={() => setCreating(true)}>{t('UniNew')}</Button>
+                                onClick={startCreating}>{t('UniNew')}</Button>
                         </Box>
                     )}
                 </Box>
@@ -134,8 +137,8 @@ const Universes: FC = () => {
             {isAdmin && (
                 <UniverseEditor
                     open={creating}
-                    onClose={() => setCreating(false)}
-                    onSaved={saved => navigate(`/universe?id=${encodeURIComponent(saved.Id)}`)}
+                    onClose={stopCreating}
+                    onSaved={openUniverse}
                     definition={newDefinition}
                 />
             )}

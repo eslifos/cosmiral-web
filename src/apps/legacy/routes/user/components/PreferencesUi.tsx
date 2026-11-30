@@ -18,6 +18,7 @@ import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import SaveIcon from '@mui/icons-material/Save';
 
 import globalize from 'lib/globalize';
+import { useSetTo, useTargetChecked, useTargetValue } from 'hooks/useHandlers';
 import { TEXT_TERTIARY } from 'themes/cosmic/textColors';
 
 /**
@@ -70,55 +71,64 @@ interface CardProps {
 }
 
 /** Custom collapsible card — uses onClick directly on the header, no MUI Accordion. */
-export const Card: FC<CardProps> = ({ id, title, icon, accentColor = '#00a4dc', open, onToggle, children }) => (
-    <Paper elevation={0} sx={{
-        background: 'rgba(10,12,22,0.78)', backdropFilter: 'blur(20px) saturate(1.4)',
-        WebkitBackdropFilter: 'blur(20px) saturate(1.4)', border: `1px solid ${open ? `${accentColor}40` : 'rgba(0,164,220,0.18)'}`,
-        borderRadius: '18px', mb: 2, overflow: 'hidden', position: 'relative',
-        transition: 'border-color 0.2s, box-shadow 0.2s',
-        boxShadow: open ? `0 8px 32px rgba(0,0,0,0.4), 0 0 20px ${accentColor}15` : 'none'
-    }}>
-        {/* Accent line */}
-        <Box sx={{ position: 'absolute', top: 0, left: '1.5rem', right: '1.5rem', height: '2px', pointerEvents: 'none', background: `linear-gradient(90deg, transparent, ${accentColor} 40%, ${accentColor === '#00a4dc' ? '#aa5cc3' : '#00a4dc'} 60%, transparent)`, borderRadius: '0 0 4px 4px' }} />
+export const Card: FC<CardProps> = ({ id, title, icon, accentColor = '#00a4dc', open, onToggle, children }) => {
+    const toggle = useSetTo(onToggle, id);
+    const borderColor = open ? `${accentColor}40` : 'rgba(0,164,220,0.18)';
+    return (
+        <Paper elevation={0} sx={{
+            background: 'rgba(10,12,22,0.78)', backdropFilter: 'blur(20px) saturate(1.4)',
+            WebkitBackdropFilter: 'blur(20px) saturate(1.4)', border: `1px solid ${borderColor}`,
+            borderRadius: '18px', mb: 2, overflow: 'hidden', position: 'relative',
+            transition: 'border-color 0.2s, box-shadow 0.2s',
+            boxShadow: open ? `0 8px 32px rgba(0,0,0,0.4), 0 0 20px ${accentColor}15` : 'none'
+        }}>
+            {/* Accent line */}
+            <Box sx={{ position: 'absolute', top: 0, left: '1.5rem', right: '1.5rem', height: '2px', pointerEvents: 'none', background: `linear-gradient(90deg, transparent, ${accentColor} 40%, ${accentColor === '#00a4dc' ? '#aa5cc3' : '#00a4dc'} 60%, transparent)`, borderRadius: '0 0 4px 4px' }} />
 
-        {/* Header — clickable */}
-        <Box
-            onClick={() => onToggle(id)}
-            sx={{ display: 'flex', alignItems: 'center', gap: 1, px: { xs: 1.75, sm: 2.5 }, py: 1.5, cursor: 'pointer', userSelect: 'none', '&:hover': { background: 'rgba(255,255,255,0.03)' } }}
-        >
-            <Box sx={{ color: accentColor, display: 'flex', flexShrink: 0, '& svg': { fontSize: '1rem' } }}>{icon}</Box>
-            <Typography variant='overline' sx={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere', lineHeight: 1.6, fontSize: '0.7rem', letterSpacing: '1.5px', color: accentColor, fontWeight: 700 }}>{title}</Typography>
-            <ExpandMoreIcon sx={{ flexShrink: 0, color: accentColor, fontSize: '1.2rem', transition: 'transform 0.25s', transform: open ? 'rotate(180deg)' : 'rotate(0deg)' }} />
-        </Box>
+            {/* Header — clickable */}
+            <Box
+                onClick={toggle}
+                sx={{ display: 'flex', alignItems: 'center', gap: 1, px: { xs: 1.75, sm: 2.5 }, py: 1.5, cursor: 'pointer', userSelect: 'none', '&:hover': { background: 'rgba(255,255,255,0.03)' } }}
+            >
+                <Box sx={{ color: accentColor, display: 'flex', flexShrink: 0, '& svg': { fontSize: '1rem' } }}>{icon}</Box>
+                <Typography variant='overline' sx={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere', lineHeight: 1.6, fontSize: '0.7rem', letterSpacing: '1.5px', color: accentColor, fontWeight: 700 }}>{title}</Typography>
+                <ExpandMoreIcon sx={{ flexShrink: 0, color: accentColor, fontSize: '1.2rem', transition: 'transform 0.25s', transform: open ? 'rotate(180deg)' : 'rotate(0deg)' }} />
+            </Box>
 
-        {/* Content: less room at the sides on phones */}
-        <Box sx={{ overflow: 'hidden', maxHeight: open ? '4000px' : 0, transition: 'max-height 0.35s ease', px: { xs: 1.75, sm: 2.5 }, pb: open ? 2.5 : 0 }}>
-            {children}
-        </Box>
-    </Paper>
-);
+            {/* Content: less room at the sides on phones */}
+            <Box sx={{ overflow: 'hidden', maxHeight: open ? '4000px' : 0, transition: 'max-height 0.35s ease', px: { xs: 1.75, sm: 2.5 }, pb: open ? 2.5 : 0 }}>
+                {children}
+            </Box>
+        </Paper>
+    );
+};
 
 export const Sel: FC<{ label: string; value: string; onChange: (v: string) => void; helper?: string; children: React.ReactNode }> =
-    ({ label, value, onChange, helper, children }) => (
-        <TextField select label={label} value={value} onChange={e => onChange(e.target.value)} fullWidth variant='filled' helperText={helper} SelectProps={selectProps} InputLabelProps={{ shrink: true }} sx={fieldSx}>{children}</TextField>
-    );
+    ({ label, value, onChange, helper, children }) => {
+        const onSelect = useTargetValue(onChange);
+        return <TextField select label={label} value={value} onChange={onSelect} fullWidth variant='filled' helperText={helper} SelectProps={selectProps} InputLabelProps={{ shrink: true }} sx={fieldSx}>{children}</TextField>;
+    };
 
 export const Num: FC<{ label: string; value: string; onChange: (v: string) => void; helper?: string; min?: number; max?: number }> =
-    ({ label, value, onChange, helper, min = 0, max = 9999 }) => (
-        <TextField label={label} type='number' value={value} onChange={e => onChange(e.target.value)} fullWidth variant='filled' helperText={helper} inputProps={{ min, max, step: 1 }} sx={fieldSx} />
-    );
+    ({ label, value, onChange, helper, min = 0, max = 9999 }) => {
+        const onNumber = useTargetValue(onChange);
+        return <TextField label={label} type='number' value={value} onChange={onNumber} fullWidth variant='filled' helperText={helper} inputProps={{ min, max, step: 1 }} sx={fieldSx} />;
+    };
 
 export const Check: FC<{ label: string; desc?: string; checked: boolean; onChange: (v: boolean) => void; color?: string }> =
-    ({ label, desc, checked, onChange, color = '#00a4dc' }) => (
-        <Box sx={{ py: 0.4 }}>
-            {/* The text wraps next to the box instead of pushing the card wider */}
-            <FormControlLabel
-                sx={{ mr: 0, maxWidth: '100%' }}
-                control={<Checkbox checked={checked} onChange={e => onChange(e.target.checked)} sx={{ flexShrink: 0, color: TEXT_TERTIARY, '&.Mui-checked': { color } }} />}
-                label={<Box sx={{ minWidth: 0, overflowWrap: 'anywhere' }}><Typography sx={{ fontSize: '0.88rem', color: 'rgba(255,255,255,0.82)' }}>{label}</Typography>{desc && <Typography sx={{ fontSize: '0.73rem', color: TEXT_TERTIARY, lineHeight: 1.4 }}>{desc}</Typography>}</Box>}
-            />
-        </Box>
-    );
+    ({ label, desc, checked, onChange, color = '#00a4dc' }) => {
+        const onCheck = useTargetChecked(onChange);
+        return (
+            <Box sx={{ py: 0.4 }}>
+                {/* The text wraps next to the box instead of pushing the card wider */}
+                <FormControlLabel
+                    sx={{ mr: 0, maxWidth: '100%' }}
+                    control={<Checkbox checked={checked} onChange={onCheck} sx={{ flexShrink: 0, color: TEXT_TERTIARY, '&.Mui-checked': { color } }} />}
+                    label={<Box sx={{ minWidth: 0, overflowWrap: 'anywhere' }}><Typography sx={{ fontSize: '0.88rem', color: 'rgba(255,255,255,0.82)' }}>{label}</Typography>{desc && <Typography sx={{ fontSize: '0.73rem', color: TEXT_TERTIARY, lineHeight: 1.4 }}>{desc}</Typography>}</Box>}
+                />
+            </Box>
+        );
+    };
 
 export const SaveButton: FC<{ saving: boolean; onClick: () => void; disabled?: boolean }> = ({ saving, onClick, disabled }) => (
     <Button onClick={onClick} variant='contained' disabled={saving || disabled}

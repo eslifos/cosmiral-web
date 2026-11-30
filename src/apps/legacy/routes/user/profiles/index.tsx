@@ -28,6 +28,12 @@ const ProfilesPage: FC = () => {
     useEffect(markProfilePickerShown, []);
 
     const goTarget = useCallback(() => navigate(target, { replace: true }), [ navigate, target ]);
+    const onSelect = useCallback((profile: Parameters<typeof select>[0]) => {
+        select(profile, target, goTarget).catch(err => console.error('[ProfilesPage] could not open the profile', err));
+    }, [ goTarget, select, target ]);
+    const onChanged = useCallback(() => {
+        refresh().catch(err => console.error('[ProfilesPage] could not load the profiles', err));
+    }, [ refresh ]);
 
     if (isLoading) return <Loading />;
 
@@ -51,8 +57,8 @@ const ProfilesPage: FC = () => {
                 {list ? (
                     <ProfilePicker
                         list={list}
-                        onSelect={profile => void select(profile, target, goTarget)}
-                        onChanged={() => void refresh()}
+                        onSelect={onSelect}
+                        onChanged={onChanged}
                         busyId={busyId}
                     />
                 ) : null}

@@ -47,6 +47,9 @@ const AlertsLogWidget = () => {
             setDeletingId(null);
         }
     }, [ api, queryClient ]);
+    const onDismissButton = useCallback((e: React.MouseEvent<HTMLElement>) => {
+        onDismiss(Number(e.currentTarget.dataset.id)).catch(err => console.error('[AlertsLogWidget] failed to delete alert', err));
+    }, [ onDismiss ]);
 
     if (isPending || alerts?.Items?.length === 0) return null;
 
@@ -88,14 +91,15 @@ const AlertsLogWidget = () => {
                                     className='alert-dismiss'
                                     size='small'
                                     disabled={deletingId != null}
-                                    onClick={() => void onDismiss(entry.Id)}
+                                    data-id={entry.Id}
+                                    onClick={onDismissButton}
                                     aria-label={globalize.translate('Delete')}
                                     sx={{
                                         mr: 0.5, opacity: 0.55, transition: 'opacity 0.2s, color 0.2s, background 0.2s',
                                         color: 'rgba(255,255,255,0.6)', '&:hover': { color: ACCENT, background: `${ACCENT}1f` }
                                     }}
                                 >
-                                    {deletingId === entry.Id ? <CircularProgress size={16} sx={{ color: ACCENT }} /> : <CloseIcon fontSize='small' />}
+                                    {entry.Id != null && deletingId === entry.Id ? <CircularProgress size={16} sx={{ color: ACCENT }} /> : <CloseIcon fontSize='small' />}
                                 </IconButton>
                             </span>
                         </Tooltip>

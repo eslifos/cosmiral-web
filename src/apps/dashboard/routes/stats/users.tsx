@@ -1,4 +1,4 @@
-import React, { type FC, useMemo, useState } from 'react';
+import React, { type FC, useCallback, useMemo, useState } from 'react';
 import type { SessionInfoDto } from '@jellyfin/sdk/lib/generated-client/models/session-info-dto';
 import type { UserDto } from '@jellyfin/sdk/lib/generated-client/models/user-dto';
 import { ImageType } from '@jellyfin/sdk/lib/generated-client/models/image-type';
@@ -31,6 +31,7 @@ import UserAvatar from 'components/UserAvatar';
 import { useApi } from 'hooks/useApi';
 import { useUsers } from 'hooks/useUsers';
 import globalize from 'lib/globalize';
+import { useTargetValue } from 'hooks/useHandlers';
 
 import { PageHeader, StatTile } from '../../components/cosmic';
 import { TEXT_TERTIARY } from 'themes/cosmic/textColors';
@@ -63,8 +64,8 @@ const Sparkline: FC<{ values: number[] }> = ({ values }) => {
     const max = Math.max(1, ...values);
     return (
         <Box sx={{ display: 'flex', alignItems: 'flex-end', gap: '2px', height: 34 }} aria-hidden>
-            {values.map((v, i) => (
-                <Box key={i} sx={{ flex: 1, height: v > 0 ? `${Math.max(8, (v / max) * 100)}%` : '2px', borderRadius: '2px 2px 0 0', background: v > 0 ? KIND_COLORS.episode : 'rgba(255,255,255,0.08)' }} />
+            {values.map((v, day) => ({ v, day })).map(({ v, day }) => (
+                <Box key={day} sx={{ flex: 1, height: v > 0 ? `${Math.max(8, (v / max) * 100)}%` : '2px', borderRadius: '2px 2px 0 0', background: v > 0 ? KIND_COLORS.episode : 'rgba(255,255,255,0.08)' }} />
             ))}
         </Box>
     );
@@ -76,6 +77,30 @@ const Stat: FC<{ value: string; label: string }> = ({ value, label }) => (
         <Typography noWrap sx={{ fontSize: '0.68rem', color: 'rgba(255,255,255,0.5)' }}>{label}</Typography>
     </Box>
 );
+
+/** Whether the person is watching now, or when they were last seen. */
+const seenText = (watching: boolean, lastSeen?: number | string | null) => {
+    if (watching) return `● ${globalize.translate('PvuWatchingNow')}`;
+    if (lastSeen) return globalize.translate('PvuLastSeen', relativeTime(lastSeen));
+    return globalize.translate('PvuNeverSeen');
+};
+
+/** Since when the person watches, after the last seen. */
+const sinceText = (firstPlayUtc?: string | null) => (firstPlayUtc ?
+    ` · ${globalize.translate('PvuSince', new Date(firstPlayUtc).toLocaleDateString(globalize.getCurrentDateTimeLocale(), { month: 'short', year: 'numeric' }))}` :
+    '');
+
+/** From where the person connects: at home or from outside, and the address. */
+const addressText = (address: string | null | undefined, local: boolean) => {
+    if (!address) return globalize.translate('PvuNoAddress');
+    const where = globalize.translate(local ? 'PvuLocal' : 'PvuRemote');
+    return `${where} · ${address}`;
+};
+
+const AddressIcon: FC<{ address?: string | null; local: boolean }> = ({ address, local }) => {
+    if (!address) return null;
+    return local ? <HomeIcon /> : <PublicIcon />;
+};
 
 const UserCard: FC<{ row: Row; share: number }> = ({ row, share }) => {
     const { api } = useApi();
@@ -92,9 +117,10 @@ const UserCard: FC<{ row: Row; share: number }> = ({ row, share }) => {
     const img = media?.id && api ? getImageApi(api).getItemImageUrlById(media.id, ImageType.Primary, { maxHeight: 96 }) : undefined;
     const address = session?.RemoteEndPoint || last?.RemoteAddress;
     const local = isLocalAddress(address);
+    const openHistory = useCallback(() => navigate(`/dashboard/history?userId=${user.Id}`), [ navigate, user.Id ]);
 
     return (
-        <Paper elevation={0} onClick={() => navigate(`/dashboard/history?userId=${user.Id}`)} sx={{
+        <Paper elevation={0} onClick={openHistory} sx={{
             position: 'relative', overflow: 'hidden', p: 2, display: 'flex', flexDirection: 'column', gap: 1.5, cursor: 'pointer', borderRadius: '18px',
             border: `1px solid ${accent}${watching ? '88' : '33'}`, boxShadow: watching ? `0 0 26px ${accent}33` : '0 8px 28px rgba(0,0,0,0.3)',
             transition: 'transform 0.2s, border-color 0.2s', '&:hover': { transform: 'translateY(-2px)', borderColor: `${accent}aa` }
@@ -108,8 +134,8 @@ const UserCard: FC<{ row: Row; share: number }> = ({ row, share }) => {
                 <Box sx={{ flex: 1, minWidth: 0 }}>
                     <Typography noWrap sx={{ fontWeight: 800, fontSize: '1.05rem', color: '#fff' }}>{user.Name}</Typography>
                     <Typography noWrap sx={{ fontSize: '0.74rem', color: watching ? '#4caf50' : 'rgba(255,255,255,0.55)' }}>
-                        {watching ? `● ${globalize.translate('PvuWatchingNow')}` : row.lastSeen ? globalize.translate('PvuLastSeen', relativeTime(row.lastSeen)) : globalize.translate('PvuNeverSeen')}
-                        {stats?.FirstPlayUtc ? ` · ${globalize.translate('PvuSince', new Date(stats.FirstPlayUtc).toLocaleDateString(globalize.getCurrentDateTimeLocale(), { month: 'short', year: 'numeric' }))}` : ''}
+                        {seenText(watching, row.lastSeen)}
+                        {sinceText(stats?.FirstPlayUtc)}
                     </Typography>
                 </Box>
                 <Tooltip title={globalize.translate('PvuShareHelp')}>
@@ -149,9 +175,9 @@ const UserCard: FC<{ row: Row; share: number }> = ({ row, share }) => {
             </Box>
 
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, color: 'rgba(255,255,255,0.5)', '& svg': { fontSize: '0.95rem' } }}>
-                {address ? (local ? <HomeIcon /> : <PublicIcon />) : null}
+                <AddressIcon address={address} local={local} />
                 <Typography noWrap sx={{ fontSize: '0.72rem' }}>
-                    {address ? `${globalize.translate(local ? 'PvuLocal' : 'PvuRemote')} · ${address}` : globalize.translate('PvuNoAddress')}
+                    {addressText(address, local)}
                     {stats?.TopClient ? ` · ${globalize.translate('PvuUsesMost', stats.TopClient)}` : ''}
                 </Typography>
             </Box>
@@ -168,6 +194,10 @@ export const Component = () => {
     const { data: sessions } = useLiveSessions();
     const [ sort, setSort ] = useState<Sort>('seen');
     const [ query, setQuery ] = useState('');
+    const onQuery = useTargetValue(setQuery);
+    const onSort = useCallback((_e: React.MouseEvent, v: Sort | null) => {
+        if (v) setSort(v);
+    }, []);
 
     const rows = useMemo<Row[]>(() => (users || []).map(user => {
         const s = stats?.find(x => x.UserId.replace(/-/g, '') === (user.Id || '').replace(/-/g, ''));
@@ -216,10 +246,10 @@ export const Component = () => {
                 </Box>
 
                 <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', alignItems: 'center', mb: 2.5 }}>
-                    <TextField size='small' placeholder={globalize.translate('PvuSearch')} value={query} onChange={e => setQuery(e.target.value)} sx={{ flex: '1 1 220px' }}
+                    <TextField size='small' placeholder={globalize.translate('PvuSearch')} value={query} onChange={onQuery} sx={{ flex: '1 1 220px' }}
                         slotProps={{ input: { startAdornment: <InputAdornment position='start'><SearchIcon fontSize='small' /></InputAdornment> } }} />
                     <Typography sx={{ fontSize: '0.78rem', color: 'rgba(255,255,255,0.5)' }}>{globalize.translate('PvuSort')}</Typography>
-                    <ToggleButtonGroup size='small' exclusive value={sort} onChange={(_, v: Sort | null) => v && setSort(v)} sx={sortGroupSx}>
+                    <ToggleButtonGroup size='small' exclusive value={sort} onChange={onSort} sx={sortGroupSx}>
                         <ToggleButton value='seen'>{globalize.translate('PvuSortSeen')}</ToggleButton>
                         <ToggleButton value='time'>{globalize.translate('PvuSortTime')}</ToggleButton>
                         <ToggleButton value='plays'>{globalize.translate('StsPlays')}</ToggleButton>

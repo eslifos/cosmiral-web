@@ -183,6 +183,8 @@ export const TaskTile: FC<{ task: TaskInfo }> = ({ task }) => {
     const next = nextRun(task);
     const open = useCallback(() => navigate(`/dashboard/tasks/${task.Id}`), [ navigate, task.Id ]);
     const last = task.LastExecutionResult;
+    // Without a next run: it runs only when the server starts, or only by hand
+    const noNextKey = task.Triggers?.length ? 'TskOnStartupOnly' : 'TskManualOnly';
 
     return (
         <Paper elevation={0} onClick={open} sx={{
@@ -210,7 +212,7 @@ export const TaskTile: FC<{ task: TaskInfo }> = ({ task }) => {
                         {last?.EndTimeUtc ? `${globalize.translate('TskLast')}: ${relativeTime(last.EndTimeUtc)} · ${duration(last.StartTimeUtc, last.EndTimeUtc)}` : globalize.translate('TskNeverRan')}
                     </Typography>
                     <Typography noWrap sx={{ fontSize: '0.72rem', color: next ? 'rgba(255,255,255,0.55)' : TEXT_TERTIARY }}>
-                        {next ? `${globalize.translate('TskNext')}: ${relativeTime(next)}` : globalize.translate(task.Triggers?.length ? 'TskOnStartupOnly' : 'TskManualOnly')}
+                        {next ? `${globalize.translate('TskNext')}: ${relativeTime(next)}` : globalize.translate(noNextKey)}
                     </Typography>
                 </Box>
                 <RunButton task={task} />

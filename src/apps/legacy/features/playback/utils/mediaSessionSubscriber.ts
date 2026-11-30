@@ -181,7 +181,6 @@ class MediaSessionSubscriber extends PlaybackSubscriber {
 
     /** Where the song is, for the bar of the lock screen. Not every browser has it; a wrong value is skipped. */
     private tellPosition(state: PlayerState, item: ItemDto) {
-        // eslint-disable-next-line compat/compat -- only called with navigator.mediaSession (hasNavigatorSession)
         if (!('setPositionState' in navigator.mediaSession)) return;
         const duration = item.RunTimeTicks ? item.RunTimeTicks / TICKS_PER_MILLISECOND / MILLISECONDS_PER_SECOND : 0;
         if (!duration) return;
@@ -197,7 +196,7 @@ class MediaSessionSubscriber extends PlaybackSubscriber {
 
     onPlayerTimeUpdate() {
         if (!hasNavigatorSession || !this.player || Date.now() - this.positionToldAt < POSITION_EVERY_MS) return;
-        // eslint-disable-next-line compat/compat -- only with navigator.mediaSession (hasNavigatorSession)
+
         const state = this.playbackManager.getPlayerState(this.player);
         if (state.NowPlayingItem) this.tellPosition(state, state.NowPlayingItem);
     }

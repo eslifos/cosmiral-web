@@ -74,9 +74,9 @@ const WizardBackground = () => (
                 { w: 7, l: '85%', t: '60%', d: '5.5s', delay: '0.8s', bg: 'rgba(0,164,220,0.35)' },
                 { w: 3, l: '50%', t: '45%', d: '3s', delay: '2.5s', bg: 'rgba(0,164,220,0.35)' },
                 { w: 5, l: '15%', t: '55%', d: '7s', delay: '1s', bg: 'rgba(170,92,195,0.35)' }
-            ].map((p, i) => (
+            ].map(p => (
                 <Box
-                    key={i}
+                    key={`${p.l}-${p.t}`}
                     sx={{
                         position: 'absolute',
                         width: p.w,

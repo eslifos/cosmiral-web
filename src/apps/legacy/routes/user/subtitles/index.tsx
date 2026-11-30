@@ -24,6 +24,7 @@ import { getStyles } from 'components/subtitlesettings/subtitleappearancehelper'
 import { AppFeature } from 'constants/appFeature';
 import { useApi } from 'hooks/useApi';
 import globalize from 'lib/globalize';
+import { useTargetValue } from 'hooks/useHandlers';
 import rawAppSettings from 'scripts/settings/appSettings';
 import * as userSettings from 'scripts/settings/userSettings';
 import { queryClient } from 'utils/query/queryClient';
@@ -122,6 +123,24 @@ const SubtitlePreferencesPage: FC = () => {
     const setApp = useCallback(<K extends keyof Appearance>(key: K, value: Appearance[K]) => {
         setAppearance(prev => ({ ...prev, [key]: value }));
     }, []);
+    /** One setter per text field of the appearance (the same function between drawings). */
+    const setters = useMemo(() => ({
+        aspectMode: (v: string) => setApp('aspectMode', v),
+        subtitleStyling: (v: string) => setApp('subtitleStyling', v),
+        textSize: (v: string) => setApp('textSize', v),
+        textWeight: (v: string) => setApp('textWeight', v),
+        font: (v: string) => setApp('font', v),
+        dropShadow: (v: string) => setApp('dropShadow', v),
+        textColor: (v: string) => setApp('textColor', v)
+    }), [ setApp ]);
+    const onTextColor = useTargetValue(setters.textColor);
+    const onPosition = useCallback((_e: Event, v: number | number[]) => {
+        setApp('verticalPosition', v as number);
+        setSliderActive(true);
+    }, [ setApp ]);
+    const sliderOn = useCallback(() => setSliderActive(true), []);
+    const sliderOff = useCallback(() => setSliderActive(false), []);
+    const closeSaved = useCallback(() => setSaved(false), []);
 
     useEffect(() => {
         if (!apiClient || !userId) return;
@@ -160,7 +179,9 @@ const SubtitlePreferencesPage: FC = () => {
         };
 
         load().catch(err => console.error('[SubtitlePreferences] failed to load settings', err));
-        return () => { cancelled = true; };
+        return () => {
+            cancelled = true;
+        };
     }, [ apiClient, userId, settings ]);
 
     const handleSave = useCallback(async () => {
@@ -236,7 +257,7 @@ const SubtitlePreferencesPage: FC = () => {
                             {showAspectMode && (
                                 <Box sx={{ mt: 1.5 }}>
                                     <Sel label={globalize.translate('LabelBitmapSubtitleAspectMode')} value={appearance.aspectMode}
-                                        onChange={v => setApp('aspectMode', v)} helper={globalize.translate('BitmapSubtitleAspectModeHelp')}>
+                                        onChange={setters.aspectMode} helper={globalize.translate('BitmapSubtitleAspectModeHelp')}>
                                         {options(ASPECT_MODES)}
                                     </Sel>
                                 </Box>
@@ -250,9 +271,9 @@ const SubtitlePreferencesPage: FC = () => {
                                 <Box sx={{ px: 1, pt: 1 }}>
                                     <Slider
                                         value={appearance.verticalPosition} min={-16} max={16} step={1} valueLabelDisplay='auto'
-                                        onChange={(_, v) => { setApp('verticalPosition', v as number); setSliderActive(true); }}
-                                        onChangeCommitted={() => setSliderActive(false)}
-                                        onMouseEnter={() => setSliderActive(true)} onMouseLeave={() => setSliderActive(false)}
+                                        onChange={onPosition}
+                                        onChangeCommitted={sliderOff}
+                                        onMouseEnter={sliderOn} onMouseLeave={sliderOff}
                                         sx={{ color: C.position }}
                                     />
                                 </Box>
@@ -280,25 +301,25 @@ const SubtitlePreferencesPage: FC = () => {
                                 <Typography sx={{ ...helpSx, mt: 0, mb: 0.5 }}>{globalize.translate('SubtitleAppearanceSettingsDisclaimer')}</Typography>
                                 <Typography sx={{ ...helpSx, mt: 0, mb: 2 }}>{globalize.translate('SubtitleAppearanceSettingsAlsoPassedToCastDevices')}</Typography>
 
-                                <Sel label={globalize.translate('LabelSubtitleStyling')} value={appearance.subtitleStyling} onChange={v => setApp('subtitleStyling', v)}>
+                                <Sel label={globalize.translate('LabelSubtitleStyling')} value={appearance.subtitleStyling} onChange={setters.subtitleStyling}>
                                     {STYLINGS.map(s => <MenuItem key={s.value} value={s.value}>{globalize.translate(s.label)}</MenuItem>)}
                                 </Sel>
                                 {stylingHelp && <Typography sx={helpSx}>{globalize.translate(stylingHelp)}</Typography>}
 
                                 <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, columnGap: 1.5 }}>
-                                    <Sel label={globalize.translate('LabelTextSize')} value={appearance.textSize} onChange={v => setApp('textSize', v)}>{options(TEXT_SIZES)}</Sel>
-                                    <Sel label={globalize.translate('LabelTextWeight')} value={appearance.textWeight} onChange={v => setApp('textWeight', v)}>{options(TEXT_WEIGHTS)}</Sel>
-                                    <Sel label={globalize.translate('LabelFont')} value={appearance.font} onChange={v => setApp('font', v)}>{options(FONTS)}</Sel>
-                                    <Sel label={globalize.translate('LabelDropShadow')} value={appearance.dropShadow} onChange={v => setApp('dropShadow', v)}>{options(DROP_SHADOWS)}</Sel>
+                                    <Sel label={globalize.translate('LabelTextSize')} value={appearance.textSize} onChange={setters.textSize}>{options(TEXT_SIZES)}</Sel>
+                                    <Sel label={globalize.translate('LabelTextWeight')} value={appearance.textWeight} onChange={setters.textWeight}>{options(TEXT_WEIGHTS)}</Sel>
+                                    <Sel label={globalize.translate('LabelFont')} value={appearance.font} onChange={setters.font}>{options(FONTS)}</Sel>
+                                    <Sel label={globalize.translate('LabelDropShadow')} value={appearance.dropShadow} onChange={setters.dropShadow}>{options(DROP_SHADOWS)}</Sel>
                                 </Box>
 
                                 {layoutManager.tv ? (
-                                    <Sel label={globalize.translate('LabelTextColor')} value={appearance.textColor} onChange={v => setApp('textColor', v)}>
+                                    <Sel label={globalize.translate('LabelTextColor')} value={appearance.textColor} onChange={setters.textColor}>
                                         {options(TV_COLORS.some(([ v ]) => v === appearance.textColor) ? TV_COLORS : [ ...TV_COLORS, [ appearance.textColor, appearance.textColor ] ])}
                                     </Sel>
                                 ) : (
                                     <TextField label={globalize.translate('LabelTextColor')} type='color' value={appearance.textColor} variant='filled' fullWidth
-                                        onChange={e => setApp('textColor', e.target.value)} InputLabelProps={{ shrink: true }}
+                                        onChange={onTextColor} InputLabelProps={{ shrink: true }}
                                         sx={{ ...fieldSx, '& input[type=color]': { height: 32, p: '20px 12px 6px', cursor: 'pointer' } }} />
                                 )}
                             </Card>
@@ -325,7 +346,7 @@ const SubtitlePreferencesPage: FC = () => {
                 </Box>
             )}
 
-            <SavedSnackbar open={saved} onClose={() => setSaved(false)} />
+            <SavedSnackbar open={saved} onClose={closeSaved} />
         </Page>
     );
 };

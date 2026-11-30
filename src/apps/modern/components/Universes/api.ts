@@ -117,7 +117,7 @@ export const useUniverseItems = (ids: string[]) => {
                     enableImageTypes: [ 'Primary', 'Backdrop', 'Logo', 'Thumb' ] as never,
                     imageTypeLimit: 1
                 }, { signal });
-                (res.data.Items || []).forEach(it => { map.set(normId(it.Id), it); });
+                for (const it of res.data.Items || []) map.set(normId(it.Id), it);
             }
             return map;
         },

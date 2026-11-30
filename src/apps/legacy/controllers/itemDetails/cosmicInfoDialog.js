@@ -59,10 +59,29 @@ const channelsLabel = (a) => {
     return `${a.Channels - 1}.1`;
 };
 
+/** Whether a series still airs or has ended. */
+const statusText = (status) => {
+    if (status === 'Continuing') return t('InfoContinuing');
+    if (status === 'Ended') return t('InfoEnded');
+    return '';
+};
+
+/** A line of an audio track: its codec (with Atmos), channels and bitrate. */
+const audioLine = (a) => {
+    const atmos = /atmos/i.test(`${a.Profile || ''} ${a.Title || ''}`) ? ' Atmos' : '';
+    return [ codecLabel(a.Codec) + atmos, channelsLabel(a), bitrateLabel(a.BitRate) ].filter(Boolean).join(' · ');
+};
+
+/** The title of a track, dimmed, when it has one. */
+const trackTitle = (track) => (track.Title ? '<span class="cInfo-dim">' + escapeHtml(track.Title) + '</span>' : '');
+
+/** The list of tracks: the languages, then one item per track. */
+const trackList = (langs, items) => '<p class="cInfo-summary">' + escapeHtml(langs.join(' · ')) + '</p><ul class="cInfo-list">' + items.join('') + '</ul>';
+
 const codecLabel = (codec) => {
-    const names = { truehd: 'Dolby TrueHD', eac3: 'Dolby Digital+', ac3: 'Dolby Digital', dts: 'DTS', aac: 'AAC', flac: 'FLAC', opus: 'Opus', mp3: 'MP3', hevc: 'HEVC (H.265)', h264: 'H.264', av1: 'AV1', vp9: 'VP9', mpeg2video: 'MPEG-2', subrip: 'SRT', ass: 'ASS', ssa: 'SSA', pgssub: 'PGS', dvdsub: 'VobSub', dvbsub: 'DVB', mov_text: 'MOV text', webvtt: 'WebVTT' };
+    const names = new Map([ [ 'truehd', 'Dolby TrueHD' ], [ 'eac3', 'Dolby Digital+' ], [ 'ac3', 'Dolby Digital' ], [ 'dts', 'DTS' ], [ 'aac', 'AAC' ], [ 'flac', 'FLAC' ], [ 'opus', 'Opus' ], [ 'mp3', 'MP3' ], [ 'hevc', 'HEVC (H.265)' ], [ 'h264', 'H.264' ], [ 'av1', 'AV1' ], [ 'vp9', 'VP9' ], [ 'mpeg2video', 'MPEG-2' ], [ 'subrip', 'SRT' ], [ 'ass', 'ASS' ], [ 'ssa', 'SSA' ], [ 'pgssub', 'PGS' ], [ 'dvdsub', 'VobSub' ], [ 'dvbsub', 'DVB' ], [ 'mov_text', 'MOV text' ], [ 'webvtt', 'WebVTT' ] ]);
     const key = (codec || '').toLowerCase();
-    return names[key] || (codec || '').toUpperCase();
+    return names.get(key) || (codec || '').toUpperCase();
 };
 
 const bitrateLabel = (bps) => {
@@ -125,7 +144,7 @@ function buildHtml(item, source) {
         row(t('InfoRating'), escapeHtml(item.OfficialRating || '')),
         row(t('InfoScores'), ratings + '<span class="cInfo-imdb"></span>') || '',
         row(t('Genres'), escapeHtml((item.Genres || []).join(', '))),
-        row(t('InfoStatus'), escapeHtml(item.Status === 'Continuing' ? t('InfoContinuing') : (item.Status === 'Ended' ? t('InfoEnded') : ''))),
+        row(t('InfoStatus'), escapeHtml(statusText(item.Status))),
         row(t('InfoCountries'), escapeHtml((item.ProductionLocations || []).join(', '))),
         row(t('Studios'), escapeHtml((item.Studios || []).map(s => s.Name).join(', '))),
         row(t('Tags'), escapeHtml((item.Tags || []).join(', ')))
@@ -163,24 +182,24 @@ function buildHtml(item, source) {
     const audioLangs = [ ...new Set(audios.map(languageName)) ];
     let audioHtml = '';
     if (audios.length) {
-        audioHtml = `<p class="cInfo-summary">${escapeHtml(audioLangs.join(' · '))}</p><ul class="cInfo-list">${audios.map(a => `<li>
+        audioHtml = trackList(audioLangs, audios.map(a => `<li>
             <b>${escapeHtml(languageName(a))}</b>
-            <span>${escapeHtml([ codecLabel(a.Codec) + (/atmos/i.test(`${a.Profile || ''} ${a.Title || ''}`) ? ' Atmos' : ''), channelsLabel(a), bitrateLabel(a.BitRate) ].filter(Boolean).join(' · '))}</span>
-            ${a.Title ? `<span class="cInfo-dim">${escapeHtml(a.Title)}</span>` : ''}
+            <span>${escapeHtml(audioLine(a))}</span>
+            ${trackTitle(a)}
             ${trackTags(a)}
-        </li>`).join('')}</ul>`;
+        </li>`));
     }
 
     // ---- Subtitles
     const subLangs = [ ...new Set(subs.map(languageName)) ];
     let subsHtml = '';
     if (subs.length) {
-        subsHtml = `<p class="cInfo-summary">${escapeHtml(subLangs.join(' · '))}</p><ul class="cInfo-list">${subs.map(s => `<li>
+        subsHtml = trackList(subLangs, subs.map(s => `<li>
             <b>${escapeHtml(languageName(s))}</b>
             <span>${escapeHtml(codecLabel(s.Codec))}</span>
-            ${s.Title ? `<span class="cInfo-dim">${escapeHtml(s.Title)}</span>` : ''}
+            ${trackTitle(s)}
             ${trackTags(s)}
-        </li>`).join('')}</ul>`;
+        </li>`));
     }
 
     const title = escapeHtml(item.Name || '') + (item.ProductionYear ? ` <span class="cInfo-dim">(${item.ProductionYear})</span>` : '');

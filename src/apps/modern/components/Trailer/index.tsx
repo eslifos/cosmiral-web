@@ -13,7 +13,7 @@ import Dialog from '@mui/material/Dialog';
 import IconButton from '@mui/material/IconButton';
 import Typography from '@mui/material/Typography';
 import { useQuery } from '@tanstack/react-query';
-import React, { type FC, useState } from 'react';
+import React, { type FC, useCallback, useState } from 'react';
 
 import { useApi } from 'hooks/useApi';
 import globalize from 'lib/globalize';
@@ -156,10 +156,11 @@ export const TrailerDialog: FC<{ open: boolean; onClose: () => void; source: Tra
 /** Sheet of a movie that is not in the library (in theaters / upcoming), with its trailer. */
 export const ExternalMovieDialog: FC<{ movie: ExternalMovie | null; parentId?: string | null; onClose: () => void }> = ({ movie, parentId, onClose }) => {
     const [ playing, setPlaying ] = useState(false);
-    const close = () => {
+    const close = useCallback(() => {
         setPlaying(false);
         onClose();
-    };
+    }, [ onClose ]);
+    const play = useCallback(() => setPlaying(true), []);
 
     const date = movie ? new Date(movie.ReleaseDate).toLocaleDateString(globalize.getCurrentDateTimeLocale(), { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) : '';
     const released = movie ? new Date(movie.ReleaseDate).getTime() <= Date.now() : false;
@@ -223,7 +224,7 @@ export const ExternalMovieDialog: FC<{ movie: ExternalMovie | null; parentId?: s
                                 </Typography>
                             )}
                             {!playing && (
-                                <Button onClick={() => setPlaying(true)} startIcon={<MovieRoundedIcon />} sx={glassButtonSx}>
+                                <Button onClick={play} startIcon={<MovieRoundedIcon />} sx={glassButtonSx}>
                                     {globalize.translate('WatchTrailer')}
                                 </Button>
                             )}

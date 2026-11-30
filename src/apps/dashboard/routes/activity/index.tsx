@@ -51,6 +51,7 @@ import { useApi } from 'hooks/useApi';
 import { QUERY_KEY as CONFIG_KEY, useConfiguration } from 'hooks/useConfiguration';
 import { useUsersDetails } from 'hooks/useUsers';
 import globalize from 'lib/globalize';
+import { useTargetValue } from 'hooks/useHandlers';
 import { formatNumber } from 'utils/localeNumber';
 import { queryClient } from 'utils/query/queryClient';
 
@@ -66,7 +67,18 @@ const PAGE_SIZE = 50;
 const EXPORT_LIMIT = 10000;
 const LIVE_INTERVAL = 10000;
 const HOUR_MS = 60 * 60 * 1000;
-const PERIOD_HOURS: Record<Period, number> = { '24h': 24, '7d': 24 * 7, '30d': 24 * 30, all: 0 };
+/** The dot of the live button: green and glowing while the log updates by itself. */
+const LIVE_DOT_ON = { background: '#4caf50', boxShadow: '0 0 8px #4caf50' };
+const LIVE_DOT_OFF = { background: 'rgba(255,255,255,0.3)', boxShadow: 'none' };
+
+/** A filter of a tile: on, or off again (to its empty value) when it was on. */
+const toggled = <T, >(on: T, off: T) => (cur: T): T => (cur === on ? off : on);
+
+/** Whether the entries asked are those of a person (true), of the server (false) or both (undefined). */
+const hasUserIdOf = (scope: Scope) => (scope === 'all' ? undefined : scope === 'user');
+
+/** Hours of each period of the filter (0: all the log). */
+const PERIOD_HOURS = Object.fromEntries([ [ '24h', 24 ], [ '7d', 24 * 7 ], [ '30d', 24 * 30 ], [ 'all', 0 ] ]) as Record<Period, number>;
 const RETENTION_OPTIONS = [ 7, 14, 30, 60, 90, 180, 365 ];
 const CLEAN_TASK_KEY = 'CleanActivityLog';
 /** 3:30 in ticks (100 ns). */
@@ -138,6 +150,7 @@ const MaintenanceCard: FC = () => {
     const [ retention, setRetention ] = useState<string>('');
     const [ isSaving, setIsSaving ] = useState(false);
     const [ saved, setSaved ] = useState(false);
+    const onRetention = useTargetValue(setRetention);
 
     const current = config?.ActivityLogRetentionDays;
     useEffect(() => {
@@ -192,7 +205,7 @@ const MaintenanceCard: FC = () => {
                     size='small'
                     label={globalize.translate('ActRetention')}
                     value={retention}
-                    onChange={e => setRetention(e.target.value)}
+                    onChange={onRetention}
                     sx={{ minWidth: 220 }}
                 >
                     {RETENTION_OPTIONS.map(d => <MenuItem key={d} value={String(d)}>{globalize.translate('ActRetentionDays', d)}</MenuItem>)}
@@ -267,7 +280,7 @@ export const Component = () => {
     const refetchInterval = live ? LIVE_INTERVAL : false;
 
     const filters = useMemo<SystemApiGetLogEntriesRequest>(() => ({
-        hasUserId: scope === 'all' ? undefined : scope === 'user',
+        hasUserId: hasUserIdOf(scope),
         name: debouncedSearch || undefined,
         type: type || undefined,
         username: scope !== 'system' && user ? user : undefined,
@@ -292,6 +305,21 @@ export const Component = () => {
     const entries = useMemo(() => list.data?.Items || [], [ list.data ]);
     const matching = list.data?.TotalRecordCount ?? 0;
     const hasFilters = !!(search || type || user || severity || period !== 'all' || scope !== 'all');
+
+    /** What each tile of the summary does: show only those entries, or all again the second time. */
+    const tileClicks = useMemo(() => ({
+        last24h: () => setPeriod(toggled<Period>('24h', 'all')),
+        logins: () => setType(toggled('AuthenticationSucceeded', '')),
+        failedLogins: () => setType(toggled('AuthenticationFailed', '')),
+        warnings: () => setSeverity(toggled<LogLevel | ''>(LogLevel.Warning, '')),
+        errors: () => setSeverity(toggled<LogLevel | ''>(LogLevel.Error, ''))
+    }), []);
+    const onSearch = useTargetValue(setSearch);
+    const onType = useTargetValue(setType);
+    const onUser = useTargetValue(setUser);
+    const onSeverity = useTargetValue<LogLevel | ''>(setSeverity);
+    const onPeriod = useTargetValue<Period>(setPeriod);
+    const onOrder = useCallback((e: React.ChangeEvent<HTMLInputElement>) => setAscending(e.target.value === 'asc'), []);
 
     const clearFilters = useCallback(() => {
         setSearch('');
@@ -367,6 +395,7 @@ export const Component = () => {
     if (isUsersLoading || (list.isPending && !list.data)) return <Loading />;
 
     const viewProps = { entries, users, deletingId, onDelete, onFilterType, onFilterUser };
+    const entryList = view === 'table' ? <ActivityTableView {...viewProps} /> : <ActivityTimelineView {...viewProps} />;
 
     return (
         <Page id='serverActivityPage' title={globalize.translate('HeaderActivity')} className='mainAnimatedPage type-interior fullWidthContent'>
@@ -382,7 +411,7 @@ export const Component = () => {
                                     control={<Switch size='small' checked={live} onChange={onLiveChange} />}
                                     label={(
                                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, fontSize: '0.84rem' }}>
-                                            <Box sx={{ width: 8, height: 8, borderRadius: '50%', background: live ? '#4caf50' : 'rgba(255,255,255,0.3)', boxShadow: live ? '0 0 8px #4caf50' : 'none' }} />
+                                            <Box sx={{ width: 8, height: 8, borderRadius: '50%', ...(live ? LIVE_DOT_ON : LIVE_DOT_OFF) }} />
                                             {globalize.translate('ActLive')}
                                         </Box>
                                     )}
@@ -411,11 +440,11 @@ export const Component = () => {
                     <>
                         <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(190px, 1fr))', gap: 2, mb: 2.5 }}>
                             <StatTile icon={<HistoryIcon />} label={globalize.translate('ActTotal')} value={count(total.data?.TotalRecordCount)} color='#00a4dc' active={!hasFilters} onClick={clearFilters} />
-                            <StatTile icon={<TodayIcon />} label={globalize.translate('ActLast24h')} value={count(last24h.data?.TotalRecordCount)} color='#26c6da' active={period === '24h'} onClick={() => setPeriod(p => (p === '24h' ? 'all' : '24h'))} />
-                            <StatTile icon={<LoginIcon />} label={globalize.translate('ActLogins24h')} value={count(logins.data?.TotalRecordCount)} color='#4caf50' active={type === 'AuthenticationSucceeded'} onClick={() => setType(t => (t === 'AuthenticationSucceeded' ? '' : 'AuthenticationSucceeded'))} />
-                            <StatTile icon={<GppBadIcon />} label={globalize.translate('ActFailedLogins7d')} value={count(failedLogins.data?.TotalRecordCount)} color='#ff7043' active={type === 'AuthenticationFailed'} onClick={() => setType(t => (t === 'AuthenticationFailed' ? '' : 'AuthenticationFailed'))} />
-                            <StatTile icon={<WarningIcon />} label={globalize.translate('ActWarnings')} value={count(warnings.data?.TotalRecordCount)} color='#ff9800' active={severity === LogLevel.Warning} onClick={() => setSeverity(s => (s === LogLevel.Warning ? '' : LogLevel.Warning))} />
-                            <StatTile icon={<ErrorIcon />} label={globalize.translate('ActErrors')} value={count(errors.data?.TotalRecordCount)} color='#ef5350' active={severity === LogLevel.Error} onClick={() => setSeverity(s => (s === LogLevel.Error ? '' : LogLevel.Error))} />
+                            <StatTile icon={<TodayIcon />} label={globalize.translate('ActLast24h')} value={count(last24h.data?.TotalRecordCount)} color='#26c6da' active={period === '24h'} onClick={tileClicks.last24h} />
+                            <StatTile icon={<LoginIcon />} label={globalize.translate('ActLogins24h')} value={count(logins.data?.TotalRecordCount)} color='#4caf50' active={type === 'AuthenticationSucceeded'} onClick={tileClicks.logins} />
+                            <StatTile icon={<GppBadIcon />} label={globalize.translate('ActFailedLogins7d')} value={count(failedLogins.data?.TotalRecordCount)} color='#ff7043' active={type === 'AuthenticationFailed'} onClick={tileClicks.failedLogins} />
+                            <StatTile icon={<WarningIcon />} label={globalize.translate('ActWarnings')} value={count(warnings.data?.TotalRecordCount)} color='#ff9800' active={severity === LogLevel.Warning} onClick={tileClicks.warnings} />
+                            <StatTile icon={<ErrorIcon />} label={globalize.translate('ActErrors')} value={count(errors.data?.TotalRecordCount)} color='#ef5350' active={severity === LogLevel.Error} onClick={tileClicks.errors} />
                         </Box>
 
                         <Paper elevation={0} sx={{ p: 1.5, mb: 2.5, borderRadius: '16px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1.5 }}>
@@ -423,7 +452,7 @@ export const Component = () => {
                                 size='small'
                                 placeholder={globalize.translate('ActSearch')}
                                 value={search}
-                                onChange={e => setSearch(e.target.value)}
+                                onChange={onSearch}
                                 sx={{ flex: '1 1 240px' }}
                                 slotProps={{
                                     input: {
@@ -437,31 +466,31 @@ export const Component = () => {
                                 <ToggleButton value='user'>{globalize.translate('LabelUser')}</ToggleButton>
                                 <ToggleButton value='system'>{globalize.translate('LabelSystem')}</ToggleButton>
                             </ToggleButtonGroup>
-                            <TextField select size='small' value={type} onChange={e => setType(e.target.value)} sx={{ minWidth: 190 }} slotProps={{ select: { displayEmpty: true } }}>
+                            <TextField select size='small' value={type} onChange={onType} sx={{ minWidth: 190 }} slotProps={{ select: { displayEmpty: true } }}>
                                 <MenuItem value=''>{globalize.translate('ActAllTypes')}</MenuItem>
                                 {/* A type set from a card that is not in the list still shows up */}
                                 {type && !TYPE_FILTERS.some(t => t.value === type) && <MenuItem value={type}>{getTypeLabel(type)}</MenuItem>}
                                 {TYPE_FILTERS.map(t => <MenuItem key={t.value} value={t.value}>{globalize.translate(t.labelKey)}</MenuItem>)}
                             </TextField>
                             {scope !== 'system' && (
-                                <TextField select size='small' value={user} onChange={e => setUser(e.target.value)} sx={{ minWidth: 160 }} slotProps={{ select: { displayEmpty: true } }}>
+                                <TextField select size='small' value={user} onChange={onUser} sx={{ minWidth: 160 }} slotProps={{ select: { displayEmpty: true } }}>
                                     <MenuItem value=''>{globalize.translate('DevAllUsers')}</MenuItem>
                                     {userNames.map(u => <MenuItem key={u} value={u}>{u}</MenuItem>)}
                                 </TextField>
                             )}
-                            <TextField select size='small' value={severity} onChange={e => setSeverity(e.target.value as LogLevel | '')} sx={{ minWidth: 150 }} slotProps={{ select: { displayEmpty: true } }}>
+                            <TextField select size='small' value={severity} onChange={onSeverity} sx={{ minWidth: 150 }} slotProps={{ select: { displayEmpty: true } }}>
                                 <MenuItem value=''>{globalize.translate('ActAllLevels')}</MenuItem>
                                 {[ LogLevel.Information, LogLevel.Warning, LogLevel.Error, LogLevel.Critical ].map(l => (
                                     <MenuItem key={l} value={l}>{globalize.translate(`LogLevel.${l}`)}</MenuItem>
                                 ))}
                             </TextField>
-                            <TextField select size='small' value={period} onChange={e => setPeriod(e.target.value as Period)} sx={{ minWidth: 150 }}>
+                            <TextField select size='small' value={period} onChange={onPeriod} sx={{ minWidth: 150 }}>
                                 <MenuItem value='24h'>{globalize.translate('ActPeriod24h')}</MenuItem>
                                 <MenuItem value='7d'>{globalize.translate('ActPeriod7d')}</MenuItem>
                                 <MenuItem value='30d'>{globalize.translate('ActPeriod30d')}</MenuItem>
                                 <MenuItem value='all'>{globalize.translate('ActPeriodAll')}</MenuItem>
                             </TextField>
-                            <TextField select size='small' value={ascending ? 'asc' : 'desc'} onChange={e => setAscending(e.target.value === 'asc')} sx={{ minWidth: 150 }}>
+                            <TextField select size='small' value={ascending ? 'asc' : 'desc'} onChange={onOrder} sx={{ minWidth: 150 }}>
                                 <MenuItem value='desc'>{globalize.translate('ActNewestFirst')}</MenuItem>
                                 <MenuItem value='asc'>{globalize.translate('ActOldestFirst')}</MenuItem>
                             </TextField>
@@ -488,7 +517,7 @@ export const Component = () => {
                                 <HistoryIcon sx={{ fontSize: 48, color: 'rgba(0,164,220,0.5)', mb: 1 }} />
                                 <Typography sx={{ color: 'rgba(255,255,255,0.6)' }}>{globalize.translate('ActNoResults')}</Typography>
                             </Paper>
-                        ) : view === 'table' ? <ActivityTableView {...viewProps} /> : <ActivityTimelineView {...viewProps} />}
+                        ) : entryList}
 
                         {entries.length < matching && (
                             <Box sx={{ display: 'flex', justifyContent: 'center', mt: 2.5 }}>

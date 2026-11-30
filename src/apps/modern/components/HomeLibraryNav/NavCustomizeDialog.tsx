@@ -1,7 +1,7 @@
 /**
  * Dialog to customize the home library bar. Changes preview live; they are saved with "Save".
  */
-import React, { type FC, type ReactNode, useState } from 'react';
+import React, { type FC, type ReactNode, useCallback, useState } from 'react';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Dialog from '@mui/material/Dialog';
@@ -42,44 +42,112 @@ interface Props {
 
 const sectionTitle = { fontSize: '0.8rem', fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.55)', mt: 2.5, mb: 1 } as const;
 
-const Swatch: FC<{ background: string; selected: boolean; label: string; onClick: () => void }> = ({ background, selected, label, onClick }) => (
-    <Box
-        component='button'
-        type='button'
-        title={label}
-        aria-label={label}
-        aria-pressed={selected}
-        onClick={onClick}
-        sx={{
-            width: 38, height: 38, borderRadius: '50%', cursor: 'pointer', p: 0, background,
-            border: selected ? '3px solid #fff' : '2px solid rgba(255,255,255,0.18)',
-            boxShadow: selected ? '0 0 0 2px rgba(0,164,220,0.8)' : 'none',
-            transition: 'transform 0.15s', '&:hover': { transform: 'scale(1.08)' }
-        }}
-    />
-);
+/** A color to choose: it gives its value when pressed (the custom one opens the color picker under it instead). */
+const Swatch: FC<{ background: string; selected: boolean; label: string; value?: string; onPick?: (value: string) => void }> = ({ background, selected, label, value = '', onPick }) => {
+    const pick = useCallback(() => onPick?.(value), [ onPick, value ]);
+    return (
+        <Box
+            component='button'
+            type='button'
+            title={label}
+            aria-label={label}
+            aria-pressed={selected}
+            onClick={pick}
+            sx={{
+                width: 38, height: 38, borderRadius: '50%', cursor: 'pointer', p: 0, background,
+                border: selected ? '3px solid #fff' : '2px solid rgba(255,255,255,0.18)',
+                boxShadow: selected ? '0 0 0 2px rgba(0,164,220,0.8)' : 'none',
+                transition: 'transform 0.15s', '&:hover': { transform: 'scale(1.08)' }
+            }}
+        />
+    );
+};
+
+interface NavEntryRowProps {
+    entry: NavEntry;
+    index: number;
+    count: number;
+    hidden: boolean;
+    dragging: boolean;
+    onDragStart: (key: string) => void;
+    onDragEnd: () => void;
+    onDragOverKey: (index: number) => void;
+    onMove: (from: number, to: number) => void;
+    onToggleHidden: (key: string) => void;
+}
+
+/** A section of the menu: drag it or move it with the arrows, show it or hide it. */
+const NavEntryRow: FC<NavEntryRowProps> = ({ entry, index, count, hidden, dragging, onDragStart, onDragEnd, onDragOverKey, onMove, onToggleHidden }) => {
+    const dragStart = useCallback(() => onDragStart(entry.key), [ entry.key, onDragStart ]);
+    const dragOver = useCallback((ev: React.DragEvent) => {
+        ev.preventDefault();
+        onDragOverKey(index);
+    }, [ index, onDragOverKey ]);
+    const up = useCallback(() => onMove(index, index - 1), [ index, onMove ]);
+    const down = useCallback(() => onMove(index, index + 1), [ index, onMove ]);
+    const toggle = useCallback(() => onToggleHidden(entry.key), [ entry.key, onToggleHidden ]);
+    return (
+        <Box
+            component='li'
+            draggable
+            onDragStart={dragStart}
+            onDragEnd={onDragEnd}
+            onDragOver={dragOver}
+            sx={{
+                display: 'flex', alignItems: 'center', gap: 1, px: 1, py: 0.5, borderRadius: '12px',
+                background: dragging ? 'rgba(0,164,220,0.18)' : 'rgba(255,255,255,0.04)',
+                border: '1px solid rgba(255,255,255,0.08)', opacity: hidden ? 0.45 : 1, cursor: 'grab'
+            }}
+        >
+            <DragIndicatorIcon sx={{ color: TEXT_TERTIARY }} />
+            <Box sx={{ display: 'flex', '& svg': { fontSize: '1.3rem' } }}>{entry.icon}</Box>
+            <Typography sx={{ flex: 1, fontWeight: 600, minWidth: 0 }} noWrap>{entry.name}</Typography>
+            <IconButton size='small' aria-label={globalize.translate('NavMoveUp')} disabled={index === 0} onClick={up}><ArrowUpwardIcon fontSize='small' /></IconButton>
+            <IconButton size='small' aria-label={globalize.translate('NavMoveDown')} disabled={index === count - 1} onClick={down}><ArrowDownwardIcon fontSize='small' /></IconButton>
+            <IconButton size='small' aria-label={globalize.translate(hidden ? 'NavShow' : 'NavHide')} onClick={toggle}>
+                {hidden ? <VisibilityOffIcon fontSize='small' /> : <VisibilityIcon fontSize='small' />}
+            </IconButton>
+        </Box>
+    );
+};
 
 const NavCustomizeDialog: FC<Props> = ({ open, settings, entries, onChange, onSave, onCancel }) => {
     const [ dragKey, setDragKey ] = useState<string | null>(null);
     const keys = entries.map(e => e.key);
-    const set = (patch: Partial<NavSettings>) => onChange({ ...settings, ...patch });
+    const set = useCallback((patch: Partial<NavSettings>) => onChange({ ...settings, ...patch }), [ onChange, settings ]);
 
-    const move = (from: number, to: number) => {
+    const move = useCallback((from: number, to: number) => {
         if (to < 0 || to >= keys.length || from === to) return;
         const next = [ ...keys ];
         const [ k ] = next.splice(from, 1);
         next.splice(to, 0, k);
         set({ order: next });
-    };
+    }, [ keys, set ]);
 
-    const toggleHidden = (key: string) => {
+    const toggleHidden = useCallback((key: string) => {
         const hidden = settings.hidden.includes(key) ?
             settings.hidden.filter(h => h !== key) :
             [ ...settings.hidden, key ];
         // Keep at least one item visible
         if (hidden.length >= keys.length) return;
         set({ hidden });
-    };
+    }, [ keys.length, set, settings.hidden ]);
+
+    const endDrag = useCallback(() => setDragKey(null), []);
+    const dragOverIndex = useCallback((index: number) => {
+        if (dragKey && dragKey !== keys[index]) move(keys.indexOf(dragKey), index);
+    }, [ dragKey, keys, move ]);
+    const pickBackground = useCallback((background: string) => set({ background }), [ set ]);
+    const pickAccent = useCallback((accent: string) => set({ accent }), [ set ]);
+    const onCustomBackground = useCallback((ev: React.ChangeEvent<HTMLInputElement>) => set({ background: 'custom', customColor: ev.target.value }), [ set ]);
+    const onCustomAccent = useCallback((ev: React.ChangeEvent<HTMLInputElement>) => set({ accent: ev.target.value }), [ set ]);
+    const onOpacity = useCallback((_e: Event, v: number | number[]) => set({ opacity: v as number }), [ set ]);
+    const onLabels = useCallback((_e: React.MouseEvent, v: LabelMode | null) => {
+        if (v) set({ labels: v });
+    }, [ set ]);
+    const onGlow = useCallback((_e: React.ChangeEvent, v: boolean) => set({ glow: v }), [ set ]);
+    const onSticky = useCallback((_e: React.ChangeEvent, v: boolean) => set({ sticky: v }), [ set ]);
+    const reset = useCallback(() => onChange({ ...DEFAULT_SETTINGS }), [ onChange ]);
 
     return (
         <Dialog
@@ -114,36 +182,11 @@ const NavCustomizeDialog: FC<Props> = ({ open, settings, entries, onChange, onSa
                 <Typography sx={sectionTitle}>{globalize.translate('NavItems')}</Typography>
                 <Typography sx={{ fontSize: '0.8rem', color: 'rgba(255,255,255,0.5)', mb: 1 }}>{globalize.translate('NavItemsHelp')}</Typography>
                 <Box component='ul' sx={{ listStyle: 'none', m: 0, p: 0, display: 'grid', gap: 0.6 }}>
-                    {entries.map((e, i) => {
-                        const hidden = settings.hidden.includes(e.key);
-                        return (
-                            <Box
-                                component='li'
-                                key={e.key}
-                                draggable
-                                onDragStart={() => setDragKey(e.key)}
-                                onDragEnd={() => setDragKey(null)}
-                                onDragOver={(ev: React.DragEvent) => {
-                                    ev.preventDefault();
-                                    if (dragKey && dragKey !== e.key) move(keys.indexOf(dragKey), i);
-                                }}
-                                sx={{
-                                    display: 'flex', alignItems: 'center', gap: 1, px: 1, py: 0.5, borderRadius: '12px',
-                                    background: dragKey === e.key ? 'rgba(0,164,220,0.18)' : 'rgba(255,255,255,0.04)',
-                                    border: '1px solid rgba(255,255,255,0.08)', opacity: hidden ? 0.45 : 1, cursor: 'grab'
-                                }}
-                            >
-                                <DragIndicatorIcon sx={{ color: TEXT_TERTIARY }} />
-                                <Box sx={{ display: 'flex', '& svg': { fontSize: '1.3rem' } }}>{e.icon}</Box>
-                                <Typography sx={{ flex: 1, fontWeight: 600, minWidth: 0 }} noWrap>{e.name}</Typography>
-                                <IconButton size='small' aria-label={globalize.translate('NavMoveUp')} disabled={i === 0} onClick={() => move(i, i - 1)}><ArrowUpwardIcon fontSize='small' /></IconButton>
-                                <IconButton size='small' aria-label={globalize.translate('NavMoveDown')} disabled={i === entries.length - 1} onClick={() => move(i, i + 1)}><ArrowDownwardIcon fontSize='small' /></IconButton>
-                                <IconButton size='small' aria-label={globalize.translate(hidden ? 'NavShow' : 'NavHide')} onClick={() => toggleHidden(e.key)}>
-                                    {hidden ? <VisibilityOffIcon fontSize='small' /> : <VisibilityIcon fontSize='small' />}
-                                </IconButton>
-                            </Box>
-                        );
-                    })}
+                    {entries.map((e, i) => (
+                        <NavEntryRow key={e.key} entry={e} index={i} count={entries.length} hidden={settings.hidden.includes(e.key)}
+                            dragging={dragKey === e.key} onDragStart={setDragKey} onDragEnd={endDrag} onDragOverKey={dragOverIndex}
+                            onMove={move} onToggleHidden={toggleHidden} />
+                    ))}
                 </Box>
 
                 <Typography sx={sectionTitle}>{globalize.translate('NavBackground')}</Typography>
@@ -154,7 +197,8 @@ const NavCustomizeDialog: FC<Props> = ({ open, settings, entries, onChange, onSa
                             label={globalize.translate(`NavBg_${b.id}`)}
                             background={`linear-gradient(135deg, ${b.colors[0]}, ${b.colors[1]})`}
                             selected={settings.background === b.id}
-                            onClick={() => set({ background: b.id })}
+                            value={b.id}
+                            onPick={pickBackground}
                         />
                     ))}
                     <Box component='label' title={globalize.translate('NavCustomColor')} sx={{ position: 'relative', display: 'flex' }}>
@@ -162,40 +206,40 @@ const NavCustomizeDialog: FC<Props> = ({ open, settings, entries, onChange, onSa
                             label={globalize.translate('NavCustomColor')}
                             background={settings.background === 'custom' ? settings.customColor : 'conic-gradient(red, yellow, lime, cyan, blue, magenta, red)'}
                             selected={settings.background === 'custom'}
-                            onClick={() => set({ background: 'custom' })}
+                            value='custom'
+                            onPick={pickBackground}
                         />
                         <Box component='input' type='color' value={settings.customColor}
-                            onChange={(ev: React.ChangeEvent<HTMLInputElement>) => set({ background: 'custom', customColor: ev.target.value })}
+                            onChange={onCustomBackground}
                             sx={{ position: 'absolute', inset: 0, opacity: 0, cursor: 'pointer', width: '100%', height: '100%' }} />
                     </Box>
                 </Box>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mt: 1.5 }}>
                     <Typography sx={{ fontSize: '0.9rem', minWidth: 110 }}>{globalize.translate('NavOpacity')}</Typography>
                     <Slider size='small' min={20} max={100} value={settings.opacity} valueLabelDisplay='auto'
-                        onChange={(_, v) => set({ opacity: v as number })} sx={{ color: settings.accent }} />
+                        onChange={onOpacity} sx={{ color: settings.accent }} />
                 </Box>
 
                 <Typography sx={sectionTitle}>{globalize.translate('NavAccent')}</Typography>
                 <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.2 }}>
                     {ACCENTS.map(c => (
-                        <Swatch key={c} label={c} background={c} selected={settings.accent.toLowerCase() === c} onClick={() => set({ accent: c })} />
+                        <Swatch key={c} label={c} background={c} selected={settings.accent.toLowerCase() === c} value={c} onPick={pickAccent} />
                     ))}
                     <Box component='label' sx={{ position: 'relative', display: 'flex' }}>
                         <Swatch
                             label={globalize.translate('NavCustomColor')}
                             background={ACCENTS.includes(settings.accent.toLowerCase()) ? 'conic-gradient(red, yellow, lime, cyan, blue, magenta, red)' : settings.accent}
                             selected={!ACCENTS.includes(settings.accent.toLowerCase())}
-                            onClick={() => undefined}
                         />
                         <Box component='input' type='color' value={settings.accent}
-                            onChange={(ev: React.ChangeEvent<HTMLInputElement>) => set({ accent: ev.target.value })}
+                            onChange={onCustomAccent}
                             sx={{ position: 'absolute', inset: 0, opacity: 0, cursor: 'pointer', width: '100%', height: '100%' }} />
                     </Box>
                 </Box>
 
                 <Typography sx={sectionTitle}>{globalize.translate('NavLabels')}</Typography>
                 <ToggleButtonGroup exclusive size='small' value={settings.labels}
-                    onChange={(_, v: LabelMode | null) => v && set({ labels: v })}
+                    onChange={onLabels}
                     sx={{ '& .MuiToggleButton-root': { color: 'rgba(255,255,255,0.7)', textTransform: 'none', px: 2 }, '& .Mui-selected': { color: '#fff !important', background: `${settings.accent}40 !important` } }}
                 >
                     <ToggleButton value='auto'>{globalize.translate('NavLabelsAuto')}</ToggleButton>
@@ -206,16 +250,16 @@ const NavCustomizeDialog: FC<Props> = ({ open, settings, entries, onChange, onSa
                 <Box sx={{ display: 'grid', gap: 0.5, mt: 2 }}>
                     <Box component='label' sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer' }}>
                         <Typography>{globalize.translate('NavGlow')}</Typography>
-                        <Switch checked={settings.glow} onChange={(_, v) => set({ glow: v })} />
+                        <Switch checked={settings.glow} onChange={onGlow} />
                     </Box>
                     <Box component='label' sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer' }}>
                         <Typography>{globalize.translate('NavSticky')}</Typography>
-                        <Switch checked={settings.sticky} onChange={(_, v) => set({ sticky: v })} />
+                        <Switch checked={settings.sticky} onChange={onSticky} />
                     </Box>
                 </Box>
             </DialogContent>
             <DialogActions sx={{ px: 3, pb: 2.5, gap: 1 }}>
-                <Button onClick={() => onChange({ ...DEFAULT_SETTINGS })} sx={{ mr: 'auto', color: 'rgba(255,255,255,0.7)' }}>{globalize.translate('NavReset')}</Button>
+                <Button onClick={reset} sx={{ mr: 'auto', color: 'rgba(255,255,255,0.7)' }}>{globalize.translate('NavReset')}</Button>
                 <Button onClick={onCancel} sx={{ color: 'rgba(255,255,255,0.8)' }}>{globalize.translate('ButtonCancel')}</Button>
                 <Button variant='contained' onClick={onSave} sx={{ borderRadius: '50px', px: 3, background: settings.accent, color: '#000', fontWeight: 800, '&:hover': { background: settings.accent, filter: 'brightness(1.1)' } }}>
                     {globalize.translate('Save')}

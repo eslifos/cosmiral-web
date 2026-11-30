@@ -51,6 +51,11 @@ const niceMax = (max: number) => {
 
 const BarChart: FC<BarChartProps> = ({ data, height = 200, formatValue, legend, ariaLabel }) => {
     const [ hover, setHover ] = useState<{ index: number; x: number; y: number } | null>(null);
+    /** The bar under the pointer: its day and where its label goes. */
+    const onBarEnter = useCallback((e: React.MouseEvent<HTMLElement>) => {
+        const r = e.currentTarget.getBoundingClientRect();
+        setHover({ index: Number(e.currentTarget.dataset.index), x: r.left + r.width / 2, y: r.top });
+    }, []);
     const totals = useMemo(() => data.map(d => d.segments.reduce((s, x) => s + x.value, 0)), [ data ]);
     const max = niceMax(Math.max(0, ...totals));
     const ticks = [ max, max * 0.75, max * 0.5, max * 0.25, 0 ];
@@ -83,10 +88,8 @@ const BarChart: FC<BarChartProps> = ({ data, height = 200, formatValue, legend, 
                             return (
                                 <Box
                                     key={d.id}
-                                    onMouseEnter={e => {
-                                        const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-                                        setHover({ index: i, x: r.left + r.width / 2, y: r.top });
-                                    }}
+                                    data-index={i}
+                                    onMouseEnter={onBarEnter}
                                     sx={{ flex: 1, minWidth: 0, height: '100%', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', cursor: 'default', background: active ? 'rgba(255,255,255,0.04)' : 'transparent', borderRadius: '4px' }}
                                 >
                                     {/* Narrower on a phone: 30 days do not fit at their width */}

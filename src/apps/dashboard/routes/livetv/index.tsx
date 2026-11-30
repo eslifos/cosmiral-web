@@ -90,6 +90,8 @@ export const Component = () => {
     const providers = config?.ListingProviders || [];
     const streams = tuners.reduce((sum, t) => sum + (t.TunerCount || 0), 0);
     const unlimited = tuners.some(t => !t.TunerCount);
+    const streamsText = unlimited ? globalize.translate('LtvStreamsUnlimited') : globalize.translate('LtvStreams', streams);
+    const streamsLine = tuners.length ? streamsText : undefined;
     const mappedChannels = providers.reduce((sum, p) => sum + (p.ChannelMappings?.length || 0), 0);
     const services = (overview?.info?.Services || []).filter(s => s.Status && s.Status !== 'Ok');
     const isSetUp = tuners.length > 0 && providers.length > 0;
@@ -132,7 +134,7 @@ export const Component = () => {
                     <>
                         <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 2, mb: 2.5 }}>
                             <InfoTile icon={<SettingsInputAntennaIcon />} label={globalize.translate('LtvTuners')} value={tuners.length} color='#00a4dc'
-                                secondary={tuners.length ? (unlimited ? globalize.translate('LtvStreamsUnlimited') : globalize.translate('LtvStreams', streams)) : undefined} />
+                                secondary={streamsLine} />
                             <InfoTile icon={<LiveTvIcon />} label={globalize.translate('LtvChannels')} value={overview?.channelCount ?? '—'} color='#26c6da'
                                 secondary={mappedChannels ? globalize.translate('LtvMapped', mappedChannels) : undefined} />
                             <InfoTile icon={<ListAltIcon />} label={globalize.translate('LtvGuides')} value={providers.length} color='#aa5cc3' />

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { type ChangeEvent, useCallback, useMemo, useState } from 'react';
 import type { TaskInfo } from '@jellyfin/sdk/lib/generated-client/models/task-info';
 import Box from '@mui/material/Box';
 import InputAdornment from '@mui/material/InputAdornment';
@@ -28,12 +28,15 @@ import { PageHeader, SectionCard, StatTile } from '../../components/cosmic';
 
 type Filter = 'all' | 'running' | 'failed' | 'manual';
 const SOON_MS = 24 * 3600 * 1000;
+/** A tile turns its filter on, or off when it was on. */
+const toggled = (f: Filter) => (cur: Filter): Filter => (cur === f ? 'all' : f);
 
 const RunningRow = ({ task }: { task: TaskInfo }) => {
     const navigate = useNavigate();
     const { color, icon } = categoryStyle(task.Category);
+    const open = useCallback(() => navigate(`/dashboard/tasks/${task.Id}`), [ navigate, task.Id ]);
     return (
-        <Box onClick={() => navigate(`/dashboard/tasks/${task.Id}`)} sx={{
+        <Box onClick={open} sx={{
             display: 'flex', alignItems: 'center', gap: 1.5, p: 1.25, borderRadius: '12px', cursor: 'pointer',
             background: 'rgba(0,164,220,0.06)', border: '1px solid rgba(0,164,220,0.25)'
         }}>
@@ -88,9 +91,15 @@ export const Component = () => {
         return true;
     };
 
+    const showAll = useCallback(() => setFilter('all'), []);
+    const toggleRunning = useCallback(() => setFilter(toggled('running')), []);
+    const toggleFailed = useCallback(() => setFilter(toggled('failed')), []);
+    const toggleManual = useCallback(() => setFilter(toggled('manual')), []);
+    const onQuery = useCallback((e: ChangeEvent<HTMLInputElement>) => setQuery(e.target.value), []);
+    const onCategory = useCallback((e: ChangeEvent<HTMLInputElement>) => setCategory(e.target.value), []);
+
     if (isPending) return <Loading />;
 
-    const toggle = (f: Filter) => setFilter(cur => (cur === f ? 'all' : f));
     const shownCategories = (category ? [ category ] : categories)
         .map(c => ({ name: c, items: getTasksByCategory(all, c).filter(matches) }))
         .filter(g => g.items.length);
@@ -101,11 +110,11 @@ export const Component = () => {
                 <PageHeader title={globalize.translate('TabScheduledTasks')} subtitle={globalize.translate('TskSubtitle')} />
 
                 <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))', gap: 1.5, mb: 2.5 }}>
-                    <StatTile icon={<ScheduleIcon />} label={globalize.translate('TskTotal')} value={stats.total} color='#00a4dc' active={filter === 'all'} onClick={() => setFilter('all')} />
-                    <StatTile icon={<PlayCircleIcon />} label={globalize.translate('TskRunning')} value={stats.running} color='#26c6da' active={filter === 'running'} onClick={() => toggle('running')} />
-                    <StatTile icon={<ErrorIcon />} label={globalize.translate('TskFailedLast')} value={stats.failed} color='#ef5350' active={filter === 'failed'} onClick={() => toggle('failed')} />
+                    <StatTile icon={<ScheduleIcon />} label={globalize.translate('TskTotal')} value={stats.total} color='#00a4dc' active={filter === 'all'} onClick={showAll} />
+                    <StatTile icon={<PlayCircleIcon />} label={globalize.translate('TskRunning')} value={stats.running} color='#26c6da' active={filter === 'running'} onClick={toggleRunning} />
+                    <StatTile icon={<ErrorIcon />} label={globalize.translate('TskFailedLast')} value={stats.failed} color='#ef5350' active={filter === 'failed'} onClick={toggleFailed} />
                     <StatTile icon={<UpcomingIcon />} label={globalize.translate('TskNext24h')} value={stats.soon} color='#4caf50' />
-                    <StatTile icon={<EventBusyIcon />} label={globalize.translate('TskManualOnly')} value={stats.manual} color='#90a4ae' active={filter === 'manual'} onClick={() => toggle('manual')} />
+                    <StatTile icon={<EventBusyIcon />} label={globalize.translate('TskManualOnly')} value={stats.manual} color='#90a4ae' active={filter === 'manual'} onClick={toggleManual} />
                 </Box>
 
                 {(running.length > 0 || upcoming.length > 0) && (
@@ -137,9 +146,9 @@ export const Component = () => {
                 )}
 
                 <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', mb: 2.5 }}>
-                    <TextField size='small' placeholder={globalize.translate('TskSearch')} value={query} onChange={e => setQuery(e.target.value)} sx={{ flex: '1 1 240px' }}
+                    <TextField size='small' placeholder={globalize.translate('TskSearch')} value={query} onChange={onQuery} sx={{ flex: '1 1 240px' }}
                         slotProps={{ input: { startAdornment: <InputAdornment position='start'><SearchIcon fontSize='small' /></InputAdornment> } }} />
-                    <TextField select size='small' label={globalize.translate('PlgCategory')} value={category} onChange={e => setCategory(e.target.value)} sx={{ minWidth: 200 }}
+                    <TextField select size='small' label={globalize.translate('PlgCategory')} value={category} onChange={onCategory} sx={{ minWidth: 200 }}
                         slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}>
                         <MenuItem value=''>{globalize.translate('All')}</MenuItem>
                         {categories.map(c => <MenuItem key={c} value={c}>{c}</MenuItem>)}

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { type FormEvent, useCallback, useState } from 'react';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import CircularProgress from '@mui/material/CircularProgress';
@@ -10,6 +10,8 @@ import { useNavigate } from 'react-router-dom';
 
 import globalize from 'lib/globalize';
 import { useUpdateStartupUser } from '../api/useStartupConfig';
+import { useGoTo, useTargetValue } from 'hooks/useHandlers';
+
 import WizardLayout from '../components/WizardLayout';
 import { TEXT_TERTIARY } from 'themes/cosmic/textColors';
 
@@ -22,7 +24,7 @@ const WizardUserPage = () => {
     const [ passwordConfirm, setPasswordConfirm ] = useState('');
     const [ error, setError ] = useState('');
 
-    const handleSubmit = async (e: React.FormEvent) => {
+    const handleSubmit = useCallback(async (e: FormEvent) => {
         e.preventDefault();
         setError('');
         if (password !== passwordConfirm) {
@@ -31,7 +33,11 @@ const WizardUserPage = () => {
         }
         await updateUser({ Name: username, Password: password });
         navigate('/wizard/library');
-    };
+    }, [ navigate, password, passwordConfirm, updateUser, username ]);
+    const onUsername = useTargetValue(setUsername);
+    const onPassword = useTargetValue(setPassword);
+    const onPasswordConfirm = useTargetValue(setPasswordConfirm);
+    const goBack = useGoTo('/wizard/start');
 
     const btnSx = { borderRadius: 2, px: 3, fontWeight: 600 };
 
@@ -45,11 +51,11 @@ const WizardUserPage = () => {
                     {globalize.translate('UserProfilesIntro')}
                 </Typography>
 
-                <TextField label={globalize.translate('LabelUsername')} value={username} onChange={e => setUsername(e.target.value)}
+                <TextField label={globalize.translate('LabelUsername')} value={username} onChange={onUsername}
                     required fullWidth variant='filled' helperText={globalize.translate('SelectAdminUsername')} sx={{ mb: 2 }} />
-                <TextField label={globalize.translate('LabelPassword')} type='password' value={password} onChange={e => setPassword(e.target.value)}
+                <TextField label={globalize.translate('LabelPassword')} type='password' value={password} onChange={onPassword}
                     required fullWidth variant='filled' helperText={globalize.translate('PasswordRequiredForAdmin')} sx={{ mb: 2 }} />
-                <TextField label={globalize.translate('LabelPasswordConfirm')} type='password' value={passwordConfirm} onChange={e => setPasswordConfirm(e.target.value)}
+                <TextField label={globalize.translate('LabelPasswordConfirm')} type='password' value={passwordConfirm} onChange={onPasswordConfirm}
                     required fullWidth variant='filled' error={!!error} helperText={error || ' '} sx={{ mb: 1 }} />
 
                 <Typography sx={{ color: TEXT_TERTIARY, fontSize: '0.8rem', mb: 2 }}>
@@ -57,7 +63,7 @@ const WizardUserPage = () => {
                 </Typography>
 
                 <Box className='wizardNav' sx={{ display: 'flex', justifyContent: 'space-between', mt: 2 }}>
-                    <Button variant='text' onClick={() => navigate('/wizard/start')} startIcon={<ArrowBackIcon />}
+                    <Button variant='text' onClick={goBack} startIcon={<ArrowBackIcon />}
                         sx={{ ...btnSx, color: 'rgba(255,255,255,0.6)', border: '1px solid rgba(255,255,255,0.14)', '&:hover': { borderColor: 'rgba(0,164,220,0.35)', color: '#00a4dc', bgcolor: 'rgba(0,164,220,0.08)' } }}>
                         {globalize.translate('Previous')}
                     </Button>

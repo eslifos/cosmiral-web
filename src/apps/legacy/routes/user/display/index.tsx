@@ -22,6 +22,7 @@ import { useSearchParams } from 'react-router-dom';
 
 import Page from 'components/Page';
 import globalize from 'lib/globalize';
+import { useTargetValue } from 'hooks/useHandlers';
 import * as userSettings from 'scripts/settings/userSettings';
 import { getThemes } from 'scripts/settings/webSettings';
 import { SETTING_KEY as LAYOUT_SETTING_KEY } from 'components/layoutManager';
@@ -44,6 +45,7 @@ const DisplayPreferencesPage: FC = () => {
     const { screensavers } = useScreensavers();
     const [ saving, setSaving ] = useState(false);
     const [ saved, setSaved ] = useState(false);
+    const closeSaved = useCallback(() => setSaved(false), []);
 
     const [ lang, setLang ] = useState('');
     const [ dateLocale, setDateLocale ] = useState('');
@@ -55,6 +57,7 @@ const DisplayPreferencesPage: FC = () => {
     const [ backdropInterval, setBackdropInterval ] = useState('5');
     const [ slideshowInterval, setSlideshowInterval ] = useState('5');
     const [ customCss, setCustomCss ] = useState('');
+    const onCustomCss = useTargetValue(setCustomCss);
     const [ disableCss, setDisableCss ] = useState(false);
     const [ pageSize, setPageSize ] = useState('100');
     const [ backdrops, setBackdrops ] = useState(true);
@@ -70,7 +73,7 @@ const DisplayPreferencesPage: FC = () => {
     const [ detailsBanner, setDetailsBanner ] = useState(true);
 
     useEffect(() => {
-        getThemes().then(t => setThemes(t ?? [])).catch(() => {});
+        getThemes().then(t => setThemes(t ?? [])).catch(err => console.warn('[DisplayPreferences] themes not loaded', err));
         setLang(userSettings.language() ?? '');
         setDateLocale(userSettings.dateTimeLocale() ?? '');
         setLayout(localStorage.getItem(LAYOUT_SETTING_KEY) ?? '');
@@ -175,7 +178,7 @@ const DisplayPreferencesPage: FC = () => {
 
                         <Card id='css' title={globalize.translate('LabelCustomCss')} icon={<CodeIcon />} accentColor='#607d8b' open={expanded.css} onToggle={toggle}>
                             <Check label={globalize.translate('DisableCustomCss')} desc={globalize.translate('LabelDisableCustomCss')} checked={disableCss} onChange={setDisableCss} color='#607d8b' />
-                            <TextField label={globalize.translate('LabelLocalCustomCss')} value={customCss} onChange={e => setCustomCss(e.target.value)} fullWidth multiline rows={5} variant='filled'
+                            <TextField label={globalize.translate('LabelLocalCustomCss')} value={customCss} onChange={onCustomCss} fullWidth multiline rows={5} variant='filled'
                                 inputProps={{ style: { fontFamily: 'monospace', fontSize: '0.82rem' } }} sx={fieldSx} />
                         </Card>
                     </Box>
@@ -211,7 +214,7 @@ const DisplayPreferencesPage: FC = () => {
                 </Button>
             </Box>
 
-            <SavedSnackbar open={saved} onClose={() => setSaved(false)} />
+            <SavedSnackbar open={saved} onClose={closeSaved} />
         </Page>
     );
 };

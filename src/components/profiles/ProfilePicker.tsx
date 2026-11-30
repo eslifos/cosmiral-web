@@ -50,6 +50,82 @@ const manageButtonSx = {
     '&:hover': { borderColor: '#ffca28', background: 'rgba(255,202,40,0.18)' }
 };
 
+/** The field of a new profile gets the focus when it shows (TV: the remote types there at once). */
+const focusOnMount = (el: HTMLInputElement | null) => el?.focus();
+
+interface ProfileTileProps {
+    profile: Profile;
+    size: number;
+    tv: boolean;
+    managing: boolean;
+    supportsKids: boolean;
+    busyId?: string | null;
+    onSelect: (profile: Profile) => void;
+    onKids: (profile: Profile) => void;
+    onDelete: (profile: Profile) => void;
+}
+
+/** A profile: a button that opens it, or (managing) its kids and delete buttons. */
+const ProfileTile: FC<ProfileTileProps> = ({ profile, size, tv, managing, supportsKids, busyId, onSelect, onKids, onDelete }) => {
+    const select = useCallback(() => {
+        if (!managing) onSelect(profile);
+    }, [ managing, onSelect, profile ]);
+    const kids = useCallback((e: React.MouseEvent) => {
+        e.stopPropagation();
+        onKids(profile);
+    }, [ onKids, profile ]);
+    const remove = useCallback((e: React.MouseEvent) => {
+        e.stopPropagation();
+        onDelete(profile);
+    }, [ onDelete, profile ]);
+
+    return (
+        <Box
+            component={managing ? 'div' : 'button'}
+            {...(managing ? {} : { type: 'button', 'data-profile-id': profile.Id })}
+            onClick={select}
+            disabled={profile.IsDisabled || Boolean(busyId)}
+            sx={{ ...tileSx, cursor: managing ? 'default' : 'pointer', opacity: busyId && busyId !== profile.Id ? 0.4 : 1 }}
+        >
+            <Box className='profile-avatar' sx={{ position: 'relative' }}>
+                <ProfileAvatar profile={profile} size={size} highlighted={profile.IsCurrent} />
+                {profile.IsKids && <KidsBadge size={size} />}
+                {busyId === profile.Id && (
+                    <Box sx={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.45)', borderRadius: '22%' }}>
+                        <CircularProgress sx={{ color: '#00a4dc' }} />
+                    </Box>
+                )}
+            </Box>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, maxWidth: size + (tv ? 60 : 20) }}>
+                {profile.IsMaster && <StarIcon sx={{ fontSize: '0.95rem', color: '#ffca28' }} />}
+                <Typography className='profile-name' noWrap sx={{ fontSize: tv ? '28px' : '1rem', fontWeight: 600, color: profile.IsCurrent ? '#00a4dc' : 'rgba(255,255,255,0.65)', transition: 'color 0.2s' }}>
+                    {profile.Name}
+                </Typography>
+            </Box>
+            {managing && supportsKids && !profile.IsMaster && (
+                <Button size='small' variant='outlined' startIcon={<ChildCareIcon />} onClick={kids} sx={manageButtonSx}>
+                    {globalize.translate(profile.IsKids ? 'ProfileKidsEdit' : 'ProfileKidsMake')}
+                </Button>
+            )}
+            {managing && !profile.IsMaster && (
+                <Button
+                    size='small'
+                    variant='outlined'
+                    startIcon={<DeleteIcon />}
+                    onClick={remove}
+                    sx={{
+                        borderRadius: '10px', px: 1.75, fontWeight: 600, color: '#ef5350',
+                        borderColor: 'rgba(239,83,80,0.45)', background: 'rgba(239,83,80,0.08)',
+                        '&:hover': { borderColor: '#ef5350', background: 'rgba(239,83,80,0.18)' }
+                    }}
+                >
+                    {globalize.translate('Delete')}
+                </Button>
+            )}
+        </Box>
+    );
+};
+
 const ProfileAvatar: FC<{ profile: Profile; size: number; highlighted?: boolean }> = ({ profile, size, highlighted }) => {
     return (
         <Avatar
@@ -209,6 +285,33 @@ const ProfilePicker: FC<ProfilePickerProps> = ({ list, size: givenSize, onSelect
         refocus(manageButton);
     }, [ toDelete, onChanged ]);
 
+    const create = useCallback(() => {
+        onCreate().catch(err => console.error('[ProfilePicker] create failed', err));
+    }, [ onCreate ]);
+    const cancelDelete = useCallback(() => setToDelete(null), []);
+    const confirmPinRemoval = useCallback(() => {
+        setConfirmRemovePin(false);
+        onChangePin(true).catch(err => console.error('[ProfilePicker] PIN change failed', err));
+    }, [ onChangePin ]);
+    const cancelPinRemoval = useCallback(() => setConfirmRemovePin(false), []);
+    const askPinRemoval = useCallback(() => setConfirmRemovePin(true), []);
+    const changePin = useCallback(() => {
+        onChangePin(false).catch(err => console.error('[ProfilePicker] PIN change failed', err));
+    }, [ onChangePin ]);
+    const closeKids = useCallback(() => setKidsProfile(null), []);
+    const onName = useCallback((e: React.ChangeEvent<HTMLInputElement>) => setName(e.target.value), []);
+    const onNameKey = useCallback((e: React.KeyboardEvent) => {
+        if (e.key === 'Enter') create();
+        // TV: Escape is Back, which the back handler above takes (with the focus back)
+        if (e.key === 'Escape' && !tv) setAdding(false);
+    }, [ create, tv ]);
+    const cancelAdd = useCallback(() => {
+        setAdding(false);
+        setName('');
+    }, []);
+    const startAdd = useCallback(() => setAdding(true), []);
+    const toggleManaging = useCallback(() => setManaging(value => !value), []);
+
     return (
         <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, width: '100%' }}>
             <ConfirmDialog
@@ -218,7 +321,7 @@ const ProfilePicker: FC<ProfilePickerProps> = ({ list, size: givenSize, onSelect
                 confirmButtonText={globalize.translate('Delete')}
                 confirmButtonColor='error'
                 onConfirm={onConfirmDelete}
-                onCancel={() => setToDelete(null)}
+                onCancel={cancelDelete}
             />
             <ConfirmDialog
                 open={confirmRemovePin}
@@ -226,69 +329,15 @@ const ProfilePicker: FC<ProfilePickerProps> = ({ list, size: givenSize, onSelect
                 text={globalize.translate('ProfilePinRemoveConfirm')}
                 confirmButtonText={globalize.translate('ProfilePinRemove')}
                 confirmButtonColor='error'
-                onConfirm={() => {
-                    setConfirmRemovePin(false);
-                    void onChangePin(true);
-                }}
-                onCancel={() => setConfirmRemovePin(false)}
+                onConfirm={confirmPinRemoval}
+                onCancel={cancelPinRemoval}
             />
-            <KidsProfileDialog profile={kidsProfile} onClose={() => setKidsProfile(null)} onSaved={onChanged} />
+            <KidsProfileDialog profile={kidsProfile} onClose={closeKids} onSaved={onChanged} />
 
             <Box ref={tiles} sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: tv ? 6 : { xs: 3, sm: 4 } }}>
                 {list.Profiles.map(profile => (
-                    <Box
-                        key={profile.Id}
-                        component={managing ? 'div' : 'button'}
-                        {...(managing ? {} : { type: 'button', 'data-profile-id': profile.Id })}
-                        onClick={() => (managing ? undefined : onSelect(profile))}
-                        disabled={profile.IsDisabled || Boolean(busyId)}
-                        sx={{ ...tileSx, cursor: managing ? 'default' : 'pointer', opacity: busyId && busyId !== profile.Id ? 0.4 : 1 }}
-                    >
-                        <Box className='profile-avatar' sx={{ position: 'relative' }}>
-                            <ProfileAvatar profile={profile} size={size} highlighted={profile.IsCurrent} />
-                            {profile.IsKids && <KidsBadge size={size} />}
-                            {busyId === profile.Id && (
-                                <Box sx={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.45)', borderRadius: '22%' }}>
-                                    <CircularProgress sx={{ color: '#00a4dc' }} />
-                                </Box>
-                            )}
-                        </Box>
-                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, maxWidth: size + (tv ? 60 : 20) }}>
-                            {profile.IsMaster && <StarIcon sx={{ fontSize: '0.95rem', color: '#ffca28' }} />}
-                            <Typography className='profile-name' noWrap sx={{ fontSize: tv ? '28px' : '1rem', fontWeight: 600, color: profile.IsCurrent ? '#00a4dc' : 'rgba(255,255,255,0.65)', transition: 'color 0.2s' }}>
-                                {profile.Name}
-                            </Typography>
-                        </Box>
-                        {managing && supportsKids && !profile.IsMaster && (
-                            <Button
-                                size='small'
-                                variant='outlined'
-                                startIcon={<ChildCareIcon />}
-                                onClick={e => {
-                                    e.stopPropagation();
-                                    setKidsProfile(profile);
-                                }}
-                                sx={manageButtonSx}
-                            >
-                                {globalize.translate(profile.IsKids ? 'ProfileKidsEdit' : 'ProfileKidsMake')}
-                            </Button>
-                        )}
-                        {managing && !profile.IsMaster && (
-                            <Button
-                                size='small'
-                                variant='outlined'
-                                startIcon={<DeleteIcon />}
-                                onClick={e => { e.stopPropagation(); setToDelete(profile); }}
-                                sx={{
-                                    borderRadius: '10px', px: 1.75, fontWeight: 600, color: '#ef5350',
-                                    borderColor: 'rgba(239,83,80,0.45)', background: 'rgba(239,83,80,0.08)',
-                                    '&:hover': { borderColor: '#ef5350', background: 'rgba(239,83,80,0.18)' }
-                                }}
-                            >
-                                {globalize.translate('Delete')}
-                            </Button>
-                        )}
-                    </Box>
+                    <ProfileTile key={profile.Id} profile={profile} size={size} tv={tv} managing={managing} supportsKids={supportsKids}
+                        busyId={busyId} onSelect={onSelect} onKids={setKidsProfile} onDelete={setToDelete} />
                 ))}
 
                 {/* Add profile */}
@@ -302,15 +351,11 @@ const ProfilePicker: FC<ProfilePickerProps> = ({ list, size: givenSize, onSelect
                                 <AddIcon sx={{ fontSize: size * 0.35, color: '#00a4dc' }} />
                             </Box>
                             <TextField
-                                autoFocus
+                                inputRef={focusOnMount}
                                 size='small'
                                 value={name}
-                                onChange={e => setName(e.target.value)}
-                                onKeyDown={e => {
-                                    if (e.key === 'Enter') void onCreate();
-                                    // TV: Escape is Back, which the back handler above takes (with the focus back)
-                                    if (e.key === 'Escape' && !tv) setAdding(false);
-                                }}
+                                onChange={onName}
+                                onKeyDown={onNameKey}
                                 placeholder={globalize.translate('ProfilesNamePlaceholder')}
                                 slotProps={{ htmlInput: { maxLength: 32 } }}
                                 sx={{
@@ -320,16 +365,16 @@ const ProfilePicker: FC<ProfilePickerProps> = ({ list, size: givenSize, onSelect
                                 }}
                             />
                             <Box sx={{ display: 'flex', gap: 1 }}>
-                                <IconButton onClick={() => void onCreate()} disabled={saving || !name.trim()} sx={{ color: '#4caf50', background: 'rgba(76,175,80,0.12)' }}>
+                                <IconButton onClick={create} disabled={saving || !name.trim()} sx={{ color: '#4caf50', background: 'rgba(76,175,80,0.12)' }}>
                                     {saving ? <CircularProgress size={20} /> : <CheckIcon />}
                                 </IconButton>
-                                <IconButton onClick={() => { setAdding(false); setName(''); }} sx={{ color: 'rgba(255,255,255,0.6)', background: 'rgba(255,255,255,0.06)' }}>
+                                <IconButton onClick={cancelAdd} sx={{ color: 'rgba(255,255,255,0.6)', background: 'rgba(255,255,255,0.06)' }}>
                                     <CloseIcon />
                                 </IconButton>
                             </Box>
                         </Box>
                     ) : (
-                        <Box component='button' type='button' ref={addButton} onClick={() => setAdding(true)} sx={tileSx}>
+                        <Box component='button' type='button' ref={addButton} onClick={startAdd} sx={tileSx}>
                             <Box className='profile-avatar'>
                                 <Box sx={{
                                     width: size, height: size, borderRadius: '22%', display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -352,11 +397,11 @@ const ProfilePicker: FC<ProfilePickerProps> = ({ list, size: givenSize, onSelect
             {/* The PIN of the account: it leaves the secondary profiles (a kids profile) with the remote */}
             {managing && supportsKids && list.CanManage && (
                 <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 1 }}>
-                    <Button variant='outlined' ref={pinButton} startIcon={<PinIcon />} onClick={() => void onChangePin(false)} sx={manageButtonSx}>
+                    <Button variant='outlined' ref={pinButton} startIcon={<PinIcon />} onClick={changePin} sx={manageButtonSx}>
                         {globalize.translate(list.HasPin ? 'ProfilePinChange' : 'ProfilePinCreate')}
                     </Button>
                     {list.HasPin && (
-                        <Button variant='outlined' onClick={() => setConfirmRemovePin(true)} sx={{ ...manageButtonSx, color: 'rgba(255,255,255,0.7)', borderColor: 'rgba(255,255,255,0.25)', background: 'transparent' }}>
+                        <Button variant='outlined' onClick={askPinRemoval} sx={{ ...manageButtonSx, color: 'rgba(255,255,255,0.7)', borderColor: 'rgba(255,255,255,0.25)', background: 'transparent' }}>
                             {globalize.translate('ProfilePinRemove')}
                         </Button>
                     )}
@@ -369,7 +414,7 @@ const ProfilePicker: FC<ProfilePickerProps> = ({ list, size: givenSize, onSelect
                         variant='outlined'
                         startIcon={managing ? <CheckIcon /> : <EditIcon />}
                         ref={manageButton}
-                        onClick={() => setManaging(value => !value)}
+                        onClick={toggleManaging}
                         sx={{
                             borderRadius: '12px', px: 3, color: managing ? '#00a4dc' : 'rgba(255,255,255,0.7)',
                             borderColor: managing ? '#00a4dc' : 'rgba(255,255,255,0.25)',

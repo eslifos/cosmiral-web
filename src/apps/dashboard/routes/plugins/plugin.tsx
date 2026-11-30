@@ -65,8 +65,160 @@ const InfoRow: FC<{ label: string; children: React.ReactNode }> = ({ label, chil
     </Box>
 );
 
-const RevisionItem: FC<{ version: VersionInfo; installed: boolean; compatible: boolean; latest: boolean; defaultOpen: boolean; onInstall: () => void; disabled: boolean }> = ({ version, installed, compatible, latest, defaultOpen, onInstall, disabled }) => {
+interface RevisionsProps {
+    loading: boolean;
+    versions?: VersionInfo[];
+    installedVersion?: string | null;
+    latestVersion?: string | null;
+    serverVersion?: string | null;
+    bundled: boolean;
+    disabled: boolean;
+    onInstall: (version: VersionInfo) => void;
+}
+
+/** The versions, newest first, each with its changes and an install button. */
+const Revisions: FC<RevisionsProps> = ({ loading, versions, installedVersion, latestVersion, serverVersion, bundled, disabled, onInstall }) => {
+    if (loading) {
+        return <Stack spacing={1}>{[ 1, 2, 3 ].map(i => <Skeleton key={i} variant='rounded' height={48} />)}</Stack>;
+    }
+    if (!versions?.length) {
+        return <Typography sx={{ fontSize: '0.82rem', color: 'rgba(255,255,255,0.5)' }}>{globalize.translate(bundled ? 'PlgBundledNoHistory' : 'PlgNoHistory')}</Typography>;
+    }
+    return (
+        <Box>
+            {versions.map((v, i) => (
+                <RevisionItem
+                    key={v.checksum || v.version}
+                    version={v}
+                    installed={!!installedVersion && v.version === installedVersion}
+                    compatible={!serverVersion || !v.targetAbi || compareVersions(v.targetAbi, serverVersion) <= 0}
+                    latest={v.version === latestVersion}
+                    defaultOpen={i === 0}
+                    disabled={disabled}
+                    onInstall={onInstall}
+                />
+            ))}
+        </Box>
+    );
+};
+
+interface DetailsSources {
+    api: ReturnType<typeof useApi>['api'];
+    configurationPages: ReturnType<typeof useConfigurationPages>['data'];
+    isEnabledOverride?: boolean;
+    packageInfo: ReturnType<typeof usePackageInfo>['data'];
+    pluginId: string;
+    pluginName?: string;
+    plugins: ReturnType<typeof usePlugins>['data'];
+}
+
+/** What the page shows of the plugin: from the installed plugin and from its repository. */
+const detailsOf = ({ api, configurationPages, isEnabledOverride, packageInfo, pluginId, pluginName, plugins }: DetailsSources): PluginDetails => {
+    const pluginInfo = findBestPluginInfo(pluginId, plugins);
+
+    let version;
+    if (pluginInfo) {
+        const repoVersion = packageInfo?.versions?.find(v => v.version === pluginInfo.Version);
+        version = repoVersion || { version: pluginInfo.Version, VersionNumber: pluginInfo.Version };
+    } else {
+        version = packageInfo?.versions?.[0];
+    }
+
+    let imageUrl;
+    if (pluginInfo?.HasImage) {
+        imageUrl = api?.getUri(`/Plugins/${pluginInfo.Id}/${pluginInfo.Version}/Image`);
+    }
+
+    return {
+        canUninstall: !!pluginInfo?.CanUninstall,
+        category: packageInfo?.category,
+        description: pluginInfo?.Description || packageInfo?.description || packageInfo?.overview,
+        id: pluginId,
+        imageUrl: imageUrl || packageInfo?.imageUrl || undefined,
+        isEnabled: (isEnabledOverride && pluginInfo?.Status === PluginStatus.Restart)
+            ?? pluginInfo?.Status !== PluginStatus.Disabled,
+        name: pluginName || pluginInfo?.Name || packageInfo?.name,
+        owner: pluginInfo?.CanUninstall === false ? 'jellyfin' : packageInfo?.owner,
+        status: pluginInfo?.Status,
+        configurationPage: findBestConfigurationPage(configurationPages || [], pluginId),
+        version,
+        versions: packageInfo?.versions || []
+    };
+};
+
+interface PluginActionsProps {
+    details?: PluginDetails;
+    latest?: VersionInfo;
+    update?: VersionInfo;
+    /** Installed in this visit (the update button goes) */
+    installed: boolean;
+    installing: boolean;
+    toggleBusy: boolean;
+    uninstalling: boolean;
+    settingsUrl?: string;
+    onInstall: () => void;
+    onToggle: (e: React.ChangeEvent<HTMLInputElement>, checked: boolean) => void;
+    onUninstall: () => void;
+}
+
+/** Install or update, settings, enable and uninstall. */
+const PluginActions: FC<PluginActionsProps> = ({ details, latest, update, installed, installing, toggleBusy, uninstalling, settingsUrl, onInstall, onToggle, onUninstall }) => {
+    const status = details?.status;
+    const progress = <CircularProgress size={16} color='inherit' />;
+    const manageable = !!status && !!details?.canUninstall;
+    return (
+        <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center', mt: 'auto', pt: 1 }}>
+            {!status && (
+                <Button variant='contained' startIcon={installing ? progress : <Download />} onClick={onInstall} disabled={installing || !latest}>
+                    {latest ? globalize.translate('PlgInstallVersion', latest.version || '') : globalize.translate('HeaderInstall')}
+                </Button>
+            )}
+            {update && !installed && (
+                <Button variant='contained' color='warning' startIcon={installing ? progress : <SystemUpdateAltIcon />} onClick={onInstall} disabled={installing}>
+                    {globalize.translate('PlgUpdateTo', update.version || '')}
+                </Button>
+            )}
+            {settingsUrl && (
+                <Button variant='outlined' component={RouterLink} to={settingsUrl} startIcon={<Settings />}>{globalize.translate('Settings')}</Button>
+            )}
+            {manageable && (
+                <Box component='label' sx={{ display: 'flex', alignItems: 'center', gap: 0.5, pl: 1.25, pr: 0.5, borderRadius: '10px', border: '1px solid rgba(255,255,255,0.1)', cursor: 'pointer' }}>
+                    <Typography sx={{ fontSize: '0.84rem' }}>{globalize.translate('LabelEnablePlugin')}</Typography>
+                    <Switch checked={details.isEnabled} onChange={onToggle} disabled={toggleBusy || status === PluginStatus.Restart} />
+                </Box>
+            )}
+            {manageable && (
+                <Button color='error' variant='outlined' startIcon={<Delete />} onClick={onUninstall} disabled={uninstalling}>
+                    {globalize.translate('ButtonUninstall')}
+                </Button>
+            )}
+        </Box>
+    );
+};
+
+/** The settings page of the plugin, when it has one. */
+const settingsUrlOf = (details?: PluginDetails) => {
+    const page = details?.configurationPage?.Name;
+    return page ? `/${getPluginUrl(page)}` : undefined;
+};
+
+/** The repository and the download of the installed version, or of the latest one. */
+const sourceOf = (details: PluginDetails | undefined, latest: VersionInfo | undefined) => ({
+    repoUrl: details?.version?.repositoryUrl || latest?.repositoryUrl,
+    repoName: details?.version?.repositoryName || latest?.repositoryName,
+    sourceUrl: details?.version?.sourceUrl || latest?.sourceUrl
+});
+
+/** Where the plugin comes from: bundled with the server, its repository, or unknown. */
+const RepositoryText: FC<{ bundled: boolean; url?: string | null; name?: string | null }> = ({ bundled, url, name }) => {
+    if (bundled) return globalize.translate('LabelBundled');
+    if (!url) return globalize.translate('Unknown');
+    return <Link href={url} target='_blank' rel='noopener noreferrer'>{name || url}</Link>;
+};
+
+const RevisionItem: FC<{ version: VersionInfo; installed: boolean; compatible: boolean; latest: boolean; defaultOpen: boolean; onInstall: (version: VersionInfo) => void; disabled: boolean }> = ({ version, installed, compatible, latest, defaultOpen, onInstall, disabled }) => {
     const [ open, setOpen ] = useState(defaultOpen);
+    const installThis = useCallback(() => onInstall(version), [ onInstall, version ]);
     const toggle = useCallback(() => setOpen(o => !o), []);
     const color = installed ? '#4caf50' : '#00a4dc';
 
@@ -94,7 +246,7 @@ const RevisionItem: FC<{ version: VersionInfo; installed: boolean; compatible: b
                             {installed ? (
                                 <Button size='small' disabled startIcon={<DownloadDone />} variant='outlined'>{globalize.translate('LabelInstalled')}</Button>
                             ) : (
-                                <Button size='small' startIcon={<Download />} variant='outlined' onClick={onInstall} disabled={disabled || !compatible}>
+                                <Button size='small' startIcon={<Download />} variant='outlined' onClick={installThis} disabled={disabled || !compatible}>
                                     {globalize.translate('PlgInstallVersion', version.version || '')}
                                 </Button>
                             )}
@@ -132,40 +284,11 @@ const PluginPage: FC = () => {
 
     const isLoading = isConfigurationPagesLoading || isPackageInfoLoading || isPluginsLoading;
 
-    const pluginDetails = useMemo<PluginDetails | undefined>(() => {
-        if (pluginId && !isPluginsLoading) {
-            const pluginInfo = findBestPluginInfo(pluginId, plugins);
-
-            let version;
-            if (pluginInfo) {
-                const repoVersion = packageInfo?.versions?.find(v => v.version === pluginInfo.Version);
-                version = repoVersion || { version: pluginInfo.Version, VersionNumber: pluginInfo.Version };
-            } else {
-                version = packageInfo?.versions?.[0];
-            }
-
-            let imageUrl;
-            if (pluginInfo?.HasImage) {
-                imageUrl = api?.getUri(`/Plugins/${pluginInfo.Id}/${pluginInfo.Version}/Image`);
-            }
-
-            return {
-                canUninstall: !!pluginInfo?.CanUninstall,
-                category: packageInfo?.category,
-                description: pluginInfo?.Description || packageInfo?.description || packageInfo?.overview,
-                id: pluginId,
-                imageUrl: imageUrl || packageInfo?.imageUrl || undefined,
-                isEnabled: (isEnabledOverride && pluginInfo?.Status === PluginStatus.Restart)
-                    ?? pluginInfo?.Status !== PluginStatus.Disabled,
-                name: pluginName || pluginInfo?.Name || packageInfo?.name,
-                owner: pluginInfo?.CanUninstall === false ? 'jellyfin' : packageInfo?.owner,
-                status: pluginInfo?.Status,
-                configurationPage: findBestConfigurationPage(configurationPages || [], pluginId),
-                version,
-                versions: packageInfo?.versions || []
-            };
-        }
-    }, [ api, configurationPages, isEnabledOverride, isPluginsLoading, packageInfo, pluginId, pluginName, plugins ]);
+    const pluginDetails = useMemo<PluginDetails | undefined>(() => (
+        pluginId && !isPluginsLoading ?
+            detailsOf({ api, configurationPages, isEnabledOverride, packageInfo, pluginId, pluginName, plugins }) :
+            undefined
+    ), [ api, configurationPages, isEnabledOverride, isPluginsLoading, packageInfo, pluginId, pluginName, plugins ]);
 
     const update = pluginDetails ? getUpdate(pluginDetails, serverVersion) : undefined;
     const latest = pluginDetails ? latestCompatible(pluginDetails.versions, serverVersion) : undefined;
@@ -233,6 +356,7 @@ const PluginPage: FC = () => {
     }, [ installPlugin, latest, pluginDetails, resetAll ]);
 
     const onInstallLatest = useCallback(() => install(update || latest), [ install, latest, update ]);
+    const installVersion = useCallback((v: VersionInfo) => install(v), [ install ]);
     const onConfirmInstall = useCallback(() => {
         setIsInstallConfirmOpen(false);
         install(pendingInstallVersion, true);
@@ -261,10 +385,8 @@ const PluginPage: FC = () => {
 
     const name = pluginDetails?.name || pluginName;
     const status = pluginDetails?.status;
-    const settingsUrl = pluginDetails?.configurationPage?.Name ? `/${getPluginUrl(pluginDetails.configurationPage.Name)}` : undefined;
-    const repoUrl = pluginDetails?.version?.repositoryUrl || latest?.repositoryUrl;
-    const repoName = pluginDetails?.version?.repositoryName || latest?.repositoryName;
-    const sourceUrl = pluginDetails?.version?.sourceUrl || latest?.sourceUrl;
+    const settingsUrl = settingsUrlOf(pluginDetails);
+    const { repoUrl, repoName, sourceUrl } = sourceOf(pluginDetails, latest);
     const bundled = !!status && pluginDetails?.canUninstall === false;
     const toggleBusy = enablePlugin.isPending || disablePlugin.isPending;
 
@@ -307,32 +429,9 @@ const PluginPage: FC = () => {
                         </Typography>
 
                         {!isLoading && (
-                            <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center', mt: 'auto', pt: 1 }}>
-                                {!status && (
-                                    <Button variant='contained' startIcon={isInstalling ? <CircularProgress size={16} color='inherit' /> : <Download />} onClick={onInstallLatest} disabled={isInstalling || !latest}>
-                                        {latest ? globalize.translate('PlgInstallVersion', latest.version || '') : globalize.translate('HeaderInstall')}
-                                    </Button>
-                                )}
-                                {update && !installPlugin.isSuccess && (
-                                    <Button variant='contained' color='warning' startIcon={isInstalling ? <CircularProgress size={16} color='inherit' /> : <SystemUpdateAltIcon />} onClick={onInstallLatest} disabled={isInstalling}>
-                                        {globalize.translate('PlgUpdateTo', update.version || '')}
-                                    </Button>
-                                )}
-                                {settingsUrl && (
-                                    <Button variant='outlined' component={RouterLink} to={settingsUrl} startIcon={<Settings />}>{globalize.translate('Settings')}</Button>
-                                )}
-                                {status && pluginDetails?.canUninstall && (
-                                    <Box component='label' sx={{ display: 'flex', alignItems: 'center', gap: 0.5, pl: 1.25, pr: 0.5, borderRadius: '10px', border: '1px solid rgba(255,255,255,0.1)', cursor: 'pointer' }}>
-                                        <Typography sx={{ fontSize: '0.84rem' }}>{globalize.translate('LabelEnablePlugin')}</Typography>
-                                        <Switch checked={pluginDetails.isEnabled} onChange={toggleEnabled} disabled={toggleBusy || status === PluginStatus.Restart} />
-                                    </Box>
-                                )}
-                                {status && pluginDetails?.canUninstall && (
-                                    <Button color='error' variant='outlined' startIcon={<Delete />} onClick={onConfirmUninstall} disabled={uninstallPlugin.isPending || uninstallPlugin.isSuccess}>
-                                        {globalize.translate('ButtonUninstall')}
-                                    </Button>
-                                )}
-                            </Box>
+                            <PluginActions details={pluginDetails} latest={latest} update={update} installed={installPlugin.isSuccess}
+                                installing={isInstalling} toggleBusy={toggleBusy} uninstalling={uninstallPlugin.isPending || uninstallPlugin.isSuccess}
+                                settingsUrl={settingsUrl} onInstall={onInstallLatest} onToggle={toggleEnabled} onUninstall={onConfirmUninstall} />
                         )}
                     </Box>
                 </Paper>
@@ -348,26 +447,9 @@ const PluginPage: FC = () => {
                     <Column>
                         <SectionCard title={globalize.translate('HeaderRevisionHistory')} icon={<HistoryIcon />} accentColor='#00a4dc'
                             description={pluginDetails?.versions.length ? globalize.translate('PlgVersionsCount', pluginDetails.versions.length) : undefined}>
-                            {isPackageInfoLoading && pluginName ? (
-                                <Stack spacing={1}>{[ 1, 2, 3 ].map(i => <Skeleton key={i} variant='rounded' height={48} />)}</Stack>
-                            ) : pluginDetails?.versions.length ? (
-                                <Box>
-                                    {pluginDetails.versions.map((v, i) => (
-                                        <RevisionItem
-                                            key={v.checksum || v.version}
-                                            version={v}
-                                            installed={!!status && v.version === pluginDetails.version?.version}
-                                            compatible={!serverVersion || !v.targetAbi || compareVersions(v.targetAbi, serverVersion) <= 0}
-                                            latest={v.version === latest?.version}
-                                            defaultOpen={i === 0}
-                                            disabled={isInstalling}
-                                            onInstall={() => install(v)}
-                                        />
-                                    ))}
-                                </Box>
-                            ) : (
-                                <Typography sx={{ fontSize: '0.82rem', color: 'rgba(255,255,255,0.5)' }}>{globalize.translate(bundled ? 'PlgBundledNoHistory' : 'PlgNoHistory')}</Typography>
-                            )}
+                            <Revisions loading={!!(isPackageInfoLoading && pluginName)} versions={pluginDetails?.versions}
+                                installedVersion={status ? pluginDetails?.version?.version : undefined} latestVersion={latest?.version}
+                                serverVersion={serverVersion} bundled={bundled} disabled={isInstalling} onInstall={installVersion} />
                         </SectionCard>
                     </Column>
 
@@ -386,9 +468,7 @@ const PluginPage: FC = () => {
                                 <InfoRow label={globalize.translate('LabelDeveloper')}>{pluginDetails?.owner || globalize.translate('Unknown')}</InfoRow>
                                 <InfoRow label={globalize.translate('PlgCategory')}>{categoryLabel(pluginDetails?.category)}</InfoRow>
                                 <InfoRow label={globalize.translate('LabelRepository')}>
-                                    {bundled ? globalize.translate('LabelBundled') : (repoUrl ? (
-                                        <Link href={repoUrl} target='_blank' rel='noopener noreferrer'>{repoName || repoUrl}</Link>
-                                    ) : globalize.translate('Unknown'))}
+                                    <RepositoryText bundled={bundled} url={repoUrl} name={repoName} />
                                 </InfoRow>
                                 {sourceUrl && (
                                     <InfoRow label={globalize.translate('PlgDownload')}>

@@ -39,22 +39,41 @@ import Loading from 'components/loading/LoadingComponent';
 import Page from 'components/Page';
 import { useApi } from 'hooks/useApi';
 import globalize from 'lib/globalize';
+import { useTargetValue } from 'hooks/useHandlers';
 import { queryClient } from 'utils/query/queryClient';
 
 import { PageHeader, SectionCard, StatTile } from '../../components/cosmic';
 import { TEXT_TERTIARY } from 'themes/cosmic/textColors';
 
 /** Friendly names for display order values (both TVDB season types and TMDb episode groups). */
-const ORDER_KEYS: Record<string, string> = {
-    '': 'EpoAired', dvd: 'EpoDvd', absolute: 'EpoAbsolute', alternate: 'EpoAlternate', altdvd: 'EpoAltDvd',
-    regional: 'EpoRegional', digital: 'EpoDigital', production: 'EpoProduction', storyArc: 'EpoStoryArc',
-    tv: 'EpoTv', originalAirDate: 'EpoOriginalAirDate'
+const ORDER_KEYS = new Map([
+    [ '', 'EpoAired' ], [ 'dvd', 'EpoDvd' ], [ 'absolute', 'EpoAbsolute' ], [ 'alternate', 'EpoAlternate' ], [ 'altdvd', 'EpoAltDvd' ],
+    [ 'regional', 'EpoRegional' ], [ 'digital', 'EpoDigital' ], [ 'production', 'EpoProduction' ], [ 'storyArc', 'EpoStoryArc' ],
+    [ 'tv', 'EpoTv' ], [ 'originalAirDate', 'EpoOriginalAirDate' ]
+]);
+const orderLabel = (v?: string | null) => {
+    const key = ORDER_KEYS.get(v || '');
+    return key ? globalize.translate(key) : (v || '');
 };
-const orderLabel = (v?: string | null) => (ORDER_KEYS[v || ''] ? globalize.translate(ORDER_KEYS[v || '']) : (v || ''));
 
 const pad = (n?: number | null) => (n == null ? '??' : String(n).padStart(2, '0'));
-const code = (season?: number | null, number?: number | null, end?: number | null) =>
-    `S${pad(season)}E${pad(number)}${end && end !== number ? `-E${pad(end)}` : ''}`;
+const code = (season?: number | null, number?: number | null, end?: number | null) => {
+    const until = end && end !== number ? '-E' + pad(end) : '';
+    return `S${pad(season)}E${pad(number)}${until}`;
+};
+
+/** How well an order matches the episodes of the library: green, yellow or red. */
+const matchColor = (pct: number) => {
+    if (pct >= 95) return '#4caf50';
+    if (pct >= 60) return '#ffca28';
+    return '#ef5350';
+};
+
+/** The color of a series card: not identified, with episodes that do not fit, or fine. */
+const seriesAccent = (identified: boolean, unmatched: number) => {
+    if (!identified) return '#ef5350';
+    return unmatched ? '#ff9800' : '#4caf50';
+};
 
 const isIdentified = (s: BaseItemDto) => Object.values(s.ProviderIds || {}).some(v => !!v);
 
@@ -182,6 +201,144 @@ const IssueGroup: FC<{ title: string; color: string; help?: string; action?: Rea
 );
 
 /** Orders found in TVDB / TMDb, main source, and the episodes that do not fit. */
+/** The main source when an order is chosen: the provider of that order, if the server has it, or the one set before. */
+const sourceValueOf = (chosen: OrderOption | undefined, data?: Analysis) => {
+    if (!chosen) return data?.PrimarySource ?? '';
+    return sourceFor(chosen.Provider, data?.Sources || []) ?? data?.PrimarySource ?? '';
+};
+
+interface OrderTileProps {
+    option: OrderOption;
+    selected: boolean;
+    recommended: boolean;
+    libraryCount: number;
+    onPick: (key: string) => void;
+}
+
+/** An order of a provider: how many episodes of the library it has. */
+const OrderTile: FC<OrderTileProps> = ({ option: o, selected, recommended, libraryCount, onPick }) => {
+    const pick = useCallback(() => onPick(optionKey(o)), [ o, onPick ]);
+    const pct = libraryCount ? Math.round((o.Matched / libraryCount) * 100) : 0;
+    const color = matchColor(pct);
+    return (
+        <Box component='button' type='button' onClick={pick} aria-pressed={selected}
+            sx={{
+                textAlign: 'left', cursor: 'pointer', p: 1, borderRadius: '10px', color: '#fff', font: 'inherit',
+                background: selected ? 'rgba(0,164,220,0.16)' : 'rgba(255,255,255,0.03)',
+                border: `1px solid ${selected ? '#00a4dc' : 'rgba(255,255,255,0.1)'}`
+            }}>
+            <Box sx={{ display: 'flex', gap: 0.5, alignItems: 'center', flexWrap: 'wrap' }}>
+                <Typography sx={{ fontSize: '0.8rem', fontWeight: 700, flex: 1, minWidth: 0 }}>
+                    {o.Name}{o.AlternateName ? ` · ${o.AlternateName}` : ''}
+                </Typography>
+                {o.IsCurrent && <Badge label={globalize.translate('EpoInUse')} color='#00a4dc' />}
+                {recommended && <Badge label={globalize.translate('EpoRecommended')} color='#4caf50' />}
+            </Box>
+            <Typography sx={{ fontSize: '0.72rem', color, fontWeight: 700, mt: 0.3 }}>
+                {globalize.translate('EpoMatched', o.Matched, libraryCount)}
+            </Typography>
+            <Typography sx={{ fontSize: '0.68rem', color: 'rgba(255,255,255,0.5)' }}>
+                {orderLabel(o.Value)} · {globalize.translate('EpoProviderEpisodes', o.SeasonCount, o.EpisodeCount)}
+            </Typography>
+        </Box>
+    );
+};
+
+/** The refresh of the series on the server: waiting, running (with its progress), done or failed. */
+const RefreshStatus: FC<{ state?: Analysis['RefreshState']; progress?: number | null }> = ({ state, progress }) => {
+    if (state === 'Done') return <Alert severity='success' sx={{ py: 0 }}>{globalize.translate('EpoRefreshDone')}</Alert>;
+    if (state === 'Failed') return <Alert severity='error' sx={{ py: 0 }}>{globalize.translate('EpoRefreshFailed')}</Alert>;
+    if (state !== 'Running' && state !== 'Queued') return null;
+    return (
+        <Box sx={{ p: 1.25, borderRadius: '12px', border: '1px solid rgba(0,164,220,0.35)', background: 'rgba(0,164,220,0.08)' }}>
+            <Typography sx={{ fontSize: '0.8rem', fontWeight: 700, color: '#00a4dc', mb: 0.75 }}>
+                {globalize.translate(state === 'Queued' ? 'EpoRefreshQueued' : 'EpoRefreshing')}
+                {progress ? ` · ${Math.floor(progress)}%` : ''}
+            </Typography>
+            <LinearProgress variant={progress ? 'determinate' : 'indeterminate'} value={progress ?? 0}
+                sx={{ height: 5, borderRadius: 3, '& .MuiLinearProgress-bar': { background: 'linear-gradient(90deg, #00a4dc, #aa5cc3)' } }} />
+        </Box>
+    );
+};
+
+interface EpisodeIssuesProps {
+    data: Analysis;
+    current?: OrderOption;
+    fixing: boolean;
+    fixed?: { Fixed: number; Remaining: number };
+    onFix: () => void;
+}
+
+/** The episodes that do not fit the order in use, by kind of problem. */
+const EpisodeIssues: FC<EpisodeIssuesProps> = ({ data, current, fixing, fixed, onFix }) => {
+    const noNumber = data.Episodes.filter(e => e.Season == null || e.Number == null);
+    const notInOrder = data.Episodes.filter(e => e.Season != null && e.Number != null && e.InOrder === false);
+    // Files the order in use does not have: some still got data from another source (complemented), the rest have none
+    const complemented = notInOrder.filter(e => e.HasProviderData);
+    const missing = notInOrder.filter(e => !e.HasProviderData);
+    const providerName = current?.Provider === 'Tvdb' ? 'TVDB' : 'TMDb';
+    const missingDetail = (e: OrderEpisode) => {
+        const parts: string[] = [];
+        const inSeason = current?.SeasonEpisodeCounts?.[String(e.Season)];
+        parts.push(inSeason ?
+            globalize.translate('EpoSeasonHas', providerName, inSeason, e.Season) :
+            globalize.translate('EpoSeasonMissing', providerName, e.Season));
+        parts.push(e.AlsoIn.length ? globalize.translate('EpoAlsoIn', e.AlsoIn.join(', ')) : globalize.translate('EpoNowhere'));
+        return parts.join(' · ');
+    };
+    const noData = data.Episodes.filter(e => !e.HasProviderData && e.Season != null && e.Number != null && e.InOrder !== false);
+    const outdated = data.Episodes.filter(e => e.HasProviderData && e.Outdated);
+    const orderName = current ? current.Name : orderLabel(data.CurrentOrder);
+
+    if (noNumber.length + notInOrder.length + noData.length + outdated.length === 0) {
+        return <Alert severity='success' sx={{ py: 0 }}>{globalize.translate('EpoNoIssues')}</Alert>;
+    }
+    return (
+        <Stack spacing={1}>
+            {noNumber.length > 0 && (
+                <IssueGroup
+                    title={`${globalize.translate('EpoNoNumberTitle')} (${noNumber.length})`}
+                    color='#ef5350'
+                    help={globalize.translate('EpoNoNumberHelp')}
+                    action={(
+                        <Button size='small' variant='outlined' color='error' onClick={onFix} disabled={fixing}
+                            startIcon={fixing ? <CircularProgress size={12} color='inherit' /> : <FormatListNumberedIcon />}>
+                            {globalize.translate('EpoFixNumbers')}
+                        </Button>
+                    )}
+                >
+                    {fixed && <Alert severity='info' sx={{ py: 0, mb: 0.5 }}>{globalize.translate('EpoFixed', fixed.Fixed, fixed.Remaining)}</Alert>}
+                    {noNumber.map(e => <EpisodeLine key={e.Id} e={e} color='#ef5350' detail={e.FileName || undefined} />)}
+                </IssueGroup>
+            )}
+            {missing.length > 0 && (
+                <IssueGroup
+                    title={`${globalize.translate('EpoNotInOrderTitle', orderName)} (${missing.length})`}
+                    color='#ff9800'
+                    help={globalize.translate('EpoMissingHelp')}
+                >
+                    {missing.map(e => <EpisodeLine key={e.Id} e={e} color='#ff9800' detail={missingDetail(e)} />)}
+                </IssueGroup>
+            )}
+            {complemented.length > 0 && (
+                <IssueGroup title={`${globalize.translate('EpoComplementedTitle', providerName)} (${complemented.length})`} color='#4caf50' help={globalize.translate('EpoComplementedHelp', providerName)}>
+                    {complemented.map(e => <EpisodeLine key={e.Id} e={e} color='#4caf50' detail={globalize.translate('EpoDataFrom', e.DataFrom.join(', '))} />)}
+                </IssueGroup>
+            )}
+            {outdated.length > 0 && (
+                <IssueGroup title={`${globalize.translate('EpoOutdatedTitle')} (${outdated.length})`} color='#26c6da' help={globalize.translate('EpoOutdatedHelp')}>
+                    {outdated.map(e => <EpisodeLine key={e.Id} e={e} color='#26c6da' detail={e.ExpectedName ? globalize.translate('EpoShouldBe', e.ExpectedName) : undefined} />)}
+                </IssueGroup>
+            )}
+            {noData.length > 0 && (
+                <IssueGroup title={`${globalize.translate('EpoNoDataTitle')} (${noData.length})`} color='#ffca28'>
+                    {noData.map(e => <EpisodeLine key={e.Id} e={e} color='#ffca28' detail={e.ExpectedName ? globalize.translate('EpoExpected', e.ExpectedName) : undefined} />)}
+                </IssueGroup>
+            )}
+        </Stack>
+    );
+};
+
 const AnalysisPanel: FC<{ series: BaseItemDto }> = ({ series }) => {
     const { api } = useApi();
     const seriesId = series.Id || '';
@@ -191,13 +348,13 @@ const AnalysisPanel: FC<{ series: BaseItemDto }> = ({ series }) => {
 
     const best = useMemo(() => {
         if (!data?.Orders.length) return null;
-        return data.Orders.reduce((a, b) => (b.Matched > a.Matched || (b.Matched === a.Matched && b.IsCurrent) ? b : a));
+        return data.Orders.reduce((a, b) => (b.Matched > a.Matched || (b.Matched === a.Matched && b.IsCurrent) ? b : a), data.Orders[0]);
     }, [ data ]);
 
     const current = data?.Orders.find(o => o.IsCurrent);
     const selected = data?.Orders.find(o => optionKey(o) === picked) || current;
     // Choosing an order of a provider makes that provider the main source (it is the one that understands the order)
-    const sourceValue = source ?? (picked && selected ? (sourceFor(selected.Provider, data?.Sources || []) ?? data?.PrimarySource ?? '') : (data?.PrimarySource ?? ''));
+    const sourceValue = source ?? sourceValueOf(picked && selected ? selected : undefined, data);
     const changed = !!data && ((selected?.Value ?? data.CurrentOrder) !== data.CurrentOrder || sourceValue !== (data.PrimarySource ?? ''));
 
     // Saves order + source and refreshes the series right away on the server (it does not wait for library scans)
@@ -233,8 +390,12 @@ const AnalysisPanel: FC<{ series: BaseItemDto }> = ({ series }) => {
                 api!.getUri(`/EpisodeOrder/${seriesId}/FixNumbers`), null, { headers: { Authorization: api!.authorizationHeader } });
             return r;
         },
-        onSuccess: () => void queryClient.invalidateQueries({ queryKey: [ 'EpisodeOrderAnalysis', seriesId ] })
+        onSuccess: () => queryClient.invalidateQueries({ queryKey: [ 'EpisodeOrderAnalysis', seriesId ] })
     });
+
+    const applyNow = useCallback(() => apply.mutate(), [ apply ]);
+    const fixNow = useCallback(() => fixNumbers.mutate(), [ fixNumbers ]);
+    const onSource = useCallback((e: React.ChangeEvent<HTMLInputElement>) => setSource(e.target.value), []);
 
     const recheck = useCallback(async () => {
         await api!.axiosInstance.get(api!.getUri(`/EpisodeOrder/${seriesId}`, { refresh: true }), { headers: { Authorization: api!.authorizationHeader } });
@@ -252,23 +413,6 @@ const AnalysisPanel: FC<{ series: BaseItemDto }> = ({ series }) => {
         );
     }
 
-    const noNumber = data.Episodes.filter(e => e.Season == null || e.Number == null);
-    const notInOrder = data.Episodes.filter(e => e.Season != null && e.Number != null && e.InOrder === false);
-    // Files the order in use does not have: some still got data from another source (complemented), the rest have none
-    const complemented = notInOrder.filter(e => e.HasProviderData);
-    const missing = notInOrder.filter(e => !e.HasProviderData);
-    const providerName = current?.Provider === 'Tvdb' ? 'TVDB' : 'TMDb';
-    const missingDetail = (e: OrderEpisode) => {
-        const parts: string[] = [];
-        const inSeason = current?.SeasonEpisodeCounts?.[String(e.Season)];
-        parts.push(inSeason ?
-            globalize.translate('EpoSeasonHas', providerName, inSeason, e.Season) :
-            globalize.translate('EpoSeasonMissing', providerName, e.Season));
-        parts.push(e.AlsoIn.length ? globalize.translate('EpoAlsoIn', e.AlsoIn.join(', ')) : globalize.translate('EpoNowhere'));
-        return parts.join(' · ');
-    };
-    const noData = data.Episodes.filter(e => !e.HasProviderData && e.Season != null && e.Number != null && e.InOrder !== false);
-    const outdated = data.Episodes.filter(e => e.HasProviderData && e.Outdated);
     const libraryCount = data.Episodes.length;
     const groups = [ 'Tvdb', 'Tmdb' ].map(p => ({ provider: p, options: data.Orders.filter(o => o.Provider === p) })).filter(g => g.options.length);
 
@@ -293,33 +437,10 @@ const AnalysisPanel: FC<{ series: BaseItemDto }> = ({ series }) => {
                                 {g.provider === 'Tvdb' ? 'TVDB' : 'TMDb'}
                             </Typography>
                             <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 0.75 }}>
-                                {g.options.map(o => {
-                                    const isSel = selected && optionKey(selected) === optionKey(o);
-                                    const pct = libraryCount ? Math.round((o.Matched / libraryCount) * 100) : 0;
-                                    const color = pct >= 95 ? '#4caf50' : pct >= 60 ? '#ffca28' : '#ef5350';
-                                    return (
-                                        <Box key={optionKey(o)} component='button' type='button' onClick={() => setPicked(optionKey(o))}
-                                            sx={{
-                                                textAlign: 'left', cursor: 'pointer', p: 1, borderRadius: '10px', color: '#fff', font: 'inherit',
-                                                background: isSel ? 'rgba(0,164,220,0.16)' : 'rgba(255,255,255,0.03)',
-                                                border: `1px solid ${isSel ? '#00a4dc' : 'rgba(255,255,255,0.1)'}`
-                                            }}>
-                                            <Box sx={{ display: 'flex', gap: 0.5, alignItems: 'center', flexWrap: 'wrap' }}>
-                                                <Typography sx={{ fontSize: '0.8rem', fontWeight: 700, flex: 1, minWidth: 0 }}>
-                                                    {o.Name}{o.AlternateName ? ` · ${o.AlternateName}` : ''}
-                                                </Typography>
-                                                {o.IsCurrent && <Badge label={globalize.translate('EpoInUse')} color='#00a4dc' />}
-                                                {best && optionKey(best) === optionKey(o) && o.Matched > 0 && <Badge label={globalize.translate('EpoRecommended')} color='#4caf50' />}
-                                            </Box>
-                                            <Typography sx={{ fontSize: '0.72rem', color, fontWeight: 700, mt: 0.3 }}>
-                                                {globalize.translate('EpoMatched', o.Matched, libraryCount)}
-                                            </Typography>
-                                            <Typography sx={{ fontSize: '0.68rem', color: 'rgba(255,255,255,0.5)' }}>
-                                                {orderLabel(o.Value)} · {globalize.translate('EpoProviderEpisodes', o.SeasonCount, o.EpisodeCount)}
-                                            </Typography>
-                                        </Box>
-                                    );
-                                })}
+                                {g.options.map(o => (
+                                    <OrderTile key={optionKey(o)} option={o} selected={!!selected && optionKey(selected) === optionKey(o)}
+                                        recommended={!!best && optionKey(best) === optionKey(o) && o.Matched > 0} libraryCount={libraryCount} onPick={setPicked} />
+                                ))}
                             </Box>
                         </Box>
                     ))}
@@ -328,87 +449,30 @@ const AnalysisPanel: FC<{ series: BaseItemDto }> = ({ series }) => {
 
             {/* Main source */}
             <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap' }}>
-                <TextField select size='small' label={globalize.translate('EpoSource')} value={sourceValue} onChange={e => setSource(e.target.value)} sx={{ minWidth: 240 }}
+                <TextField select size='small' label={globalize.translate('EpoSource')} value={sourceValue} onChange={onSource} sx={{ minWidth: 240 }}
                     slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}>
                     <MenuItem value=''>{data.PrimarySource || !data.EffectiveSource ? globalize.translate('EpoSourceAutoPlain') : globalize.translate('EpoSourceAuto', data.EffectiveSource)}</MenuItem>
                     {data.Sources.map(s => <MenuItem key={s} value={s}>{s}</MenuItem>)}
                 </TextField>
-                <Button variant='contained' size='small' onClick={() => apply.mutate()} disabled={!changed || apply.isPending || refreshing}
+                <Button variant='contained' size='small' onClick={applyNow} disabled={!changed || apply.isPending || refreshing}
                     startIcon={apply.isPending ? <CircularProgress size={14} color='inherit' /> : <SortIcon />}>
                     {globalize.translate('EpoApply')}
                 </Button>
                 {!changed && !refreshing && (
-                    <Button size='small' onClick={() => apply.mutate()} disabled={apply.isPending} startIcon={<RefreshIcon />}>
+                    <Button size='small' onClick={applyNow} disabled={apply.isPending} startIcon={<RefreshIcon />}>
                         {globalize.translate('EpoRefreshNow')}
                     </Button>
                 )}
             </Box>
             <Typography sx={{ fontSize: '0.72rem', color: 'rgba(255,255,255,0.55)', mt: '4px !important' }}>{globalize.translate('EpoSourceHelp')}</Typography>
-            {refreshing && (
-                <Box sx={{ p: 1.25, borderRadius: '12px', border: '1px solid rgba(0,164,220,0.35)', background: 'rgba(0,164,220,0.08)' }}>
-                    <Typography sx={{ fontSize: '0.8rem', fontWeight: 700, color: '#00a4dc', mb: 0.75 }}>
-                        {globalize.translate(refreshState === 'Queued' ? 'EpoRefreshQueued' : 'EpoRefreshing')}
-                        {data.RefreshProgress ? ` · ${Math.floor(data.RefreshProgress)}%` : ''}
-                    </Typography>
-                    <LinearProgress variant={data.RefreshProgress ? 'determinate' : 'indeterminate'} value={data.RefreshProgress ?? 0}
-                        sx={{ height: 5, borderRadius: 3, '& .MuiLinearProgress-bar': { background: 'linear-gradient(90deg, #00a4dc, #aa5cc3)' } }} />
-                </Box>
-            )}
-            {refreshState === 'Done' && <Alert severity='success' sx={{ py: 0 }}>{globalize.translate('EpoRefreshDone')}</Alert>}
-            {refreshState === 'Failed' && <Alert severity='error' sx={{ py: 0 }}>{globalize.translate('EpoRefreshFailed')}</Alert>}
+            <RefreshStatus state={refreshState} progress={data.RefreshProgress} />
             {apply.isError && (
                 <Alert severity='error' sx={{ py: 0 }}>
                     {globalize.translate((apply.error as { response?: { status?: number } })?.response?.status === 409 ? 'EpoRefreshBusy' : 'EpoApplyError')}
                 </Alert>
             )}
 
-            {/* Episodes that do not fit */}
-            {noNumber.length + notInOrder.length + noData.length + outdated.length === 0 ? (
-                <Alert severity='success' sx={{ py: 0 }}>{globalize.translate('EpoNoIssues')}</Alert>
-            ) : (
-                <Stack spacing={1}>
-                    {noNumber.length > 0 && (
-                        <IssueGroup
-                            title={`${globalize.translate('EpoNoNumberTitle')} (${noNumber.length})`}
-                            color='#ef5350'
-                            help={globalize.translate('EpoNoNumberHelp')}
-                            action={(
-                                <Button size='small' variant='outlined' color='error' onClick={() => fixNumbers.mutate()} disabled={fixNumbers.isPending}
-                                    startIcon={fixNumbers.isPending ? <CircularProgress size={12} color='inherit' /> : <FormatListNumberedIcon />}>
-                                    {globalize.translate('EpoFixNumbers')}
-                                </Button>
-                            )}
-                        >
-                            {fixNumbers.data && <Alert severity='info' sx={{ py: 0, mb: 0.5 }}>{globalize.translate('EpoFixed', fixNumbers.data.Fixed, fixNumbers.data.Remaining)}</Alert>}
-                            {noNumber.map(e => <EpisodeLine key={e.Id} e={e} color='#ef5350' detail={e.FileName || undefined} />)}
-                        </IssueGroup>
-                    )}
-                    {missing.length > 0 && (
-                        <IssueGroup
-                            title={`${globalize.translate('EpoNotInOrderTitle', current ? `${current.Name}` : orderLabel(data.CurrentOrder))} (${missing.length})`}
-                            color='#ff9800'
-                            help={globalize.translate('EpoMissingHelp')}
-                        >
-                            {missing.map(e => <EpisodeLine key={e.Id} e={e} color='#ff9800' detail={missingDetail(e)} />)}
-                        </IssueGroup>
-                    )}
-                    {complemented.length > 0 && (
-                        <IssueGroup title={`${globalize.translate('EpoComplementedTitle', providerName)} (${complemented.length})`} color='#4caf50' help={globalize.translate('EpoComplementedHelp', providerName)}>
-                            {complemented.map(e => <EpisodeLine key={e.Id} e={e} color='#4caf50' detail={globalize.translate('EpoDataFrom', e.DataFrom.join(', '))} />)}
-                        </IssueGroup>
-                    )}
-                    {outdated.length > 0 && (
-                        <IssueGroup title={`${globalize.translate('EpoOutdatedTitle')} (${outdated.length})`} color='#26c6da' help={globalize.translate('EpoOutdatedHelp')}>
-                            {outdated.map(e => <EpisodeLine key={e.Id} e={e} color='#26c6da' detail={e.ExpectedName ? globalize.translate('EpoShouldBe', e.ExpectedName) : undefined} />)}
-                        </IssueGroup>
-                    )}
-                    {noData.length > 0 && (
-                        <IssueGroup title={`${globalize.translate('EpoNoDataTitle')} (${noData.length})`} color='#ffca28'>
-                            {noData.map(e => <EpisodeLine key={e.Id} e={e} color='#ffca28' detail={e.ExpectedName ? globalize.translate('EpoExpected', e.ExpectedName) : undefined} />)}
-                        </IssueGroup>
-                    )}
-                </Stack>
-            )}
+            <EpisodeIssues data={data} current={current} fixing={fixNumbers.isPending} fixed={fixNumbers.data} onFix={fixNow} />
         </Stack>
     );
 };
@@ -426,13 +490,14 @@ const SeriesCard: FC<{ row: SeriesRow }> = ({ row }) => {
     const [ open, setOpen ] = useState(false);
     const tvdbId = series.ProviderIds?.Tvdb;
     const tmdbId = series.ProviderIds?.Tmdb;
-    const accent = !identified ? '#ef5350' : unmatched ? '#ff9800' : '#4caf50';
+    const accent = seriesAccent(identified, unmatched);
+    const toggleOpen = useCallback(() => setOpen(v => !v), []);
     const imageUrl = series.ImageTags?.Primary && api ? getImageApi(api).getItemImageUrlById(series.Id || '', ImageType.Primary, { maxHeight: 160, tag: series.ImageTags.Primary }) : undefined;
 
     const identify = useCallback(() => {
         void import('components/itemidentifier/itemidentifier').then(({ default: identifier }) =>
             identifier.show(series.Id, series.ServerId)
-        ).then(() => void queryClient.invalidateQueries({ queryKey: [ 'EpisodeOrderData' ] }), () => undefined);
+        ).then(() => queryClient.invalidateQueries({ queryKey: [ 'EpisodeOrderData' ] }), () => undefined);
     }, [ series.Id, series.ServerId ]);
 
     return (
@@ -465,7 +530,7 @@ const SeriesCard: FC<{ row: SeriesRow }> = ({ row }) => {
                     {!identified && <Typography sx={{ fontSize: '0.74rem', color: 'rgba(255,255,255,0.6)' }}>{globalize.translate('EpoUnidentifiedHelp')}</Typography>}
                     <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center', mt: 0.5 }}>
                         {identified ? (
-                            <Button variant='contained' size='small' onClick={() => setOpen(v => !v)} startIcon={<TravelExploreIcon />}
+                            <Button variant='contained' size='small' onClick={toggleOpen} startIcon={<TravelExploreIcon />}
                                 endIcon={<ExpandMoreIcon sx={{ transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }} />}>
                                 {globalize.translate('EpoAnalyze')}
                             </Button>
@@ -541,7 +606,17 @@ export const Component = () => {
         })
         .filter(r => !q || (r.series.Name || '').toLowerCase().includes(q));
 
-    const onRefresh = useCallback(() => void refetch(), [ refetch ]);
+    const onRefresh = useCallback(() => {
+        refetch().catch(err => console.error('[EpisodeOrder] could not load the series', err));
+    }, [ refetch ]);
+    const onQuery = useTargetValue(setQuery);
+    const chooseFilter = useCallback((e: React.MouseEvent<HTMLElement>) => setFilter(e.currentTarget.dataset.filter as Filter), []);
+    const tileClicks = useMemo(() => ({
+        all: () => setFilter('all'),
+        problems: () => setFilter('problems'),
+        unidentified: () => setFilter('unidentified'),
+        custom: () => setFilter('custom')
+    }), []);
 
     if (isPending) return <Loading />;
 
@@ -570,19 +645,19 @@ export const Component = () => {
                 ) : (
                     <>
                         <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: 1.5, mb: 2.5 }}>
-                            <StatTile icon={<TvIcon />} label={globalize.translate('EpoSeries')} value={counts.all} color='#00a4dc' active={filter === 'all'} onClick={() => setFilter('all')} />
-                            <StatTile icon={<LinkOffIcon />} label={globalize.translate('EpoWithProblems')} value={counts.problems} color='#ff9800' active={filter === 'problems'} onClick={() => setFilter('problems')} />
-                            <StatTile icon={<HelpOutlineIcon />} label={globalize.translate('EpoFilterUnidentified')} value={counts.unidentified} color='#ef5350' active={filter === 'unidentified'} onClick={() => setFilter('unidentified')} />
-                            <StatTile icon={<FormatListNumberedIcon />} label={globalize.translate('EpoFilterCustom')} value={counts.custom} color='#aa5cc3' active={filter === 'custom'} onClick={() => setFilter('custom')} />
+                            <StatTile icon={<TvIcon />} label={globalize.translate('EpoSeries')} value={counts.all} color='#00a4dc' active={filter === 'all'} onClick={tileClicks.all} />
+                            <StatTile icon={<LinkOffIcon />} label={globalize.translate('EpoWithProblems')} value={counts.problems} color='#ff9800' active={filter === 'problems'} onClick={tileClicks.problems} />
+                            <StatTile icon={<HelpOutlineIcon />} label={globalize.translate('EpoFilterUnidentified')} value={counts.unidentified} color='#ef5350' active={filter === 'unidentified'} onClick={tileClicks.unidentified} />
+                            <StatTile icon={<FormatListNumberedIcon />} label={globalize.translate('EpoFilterCustom')} value={counts.custom} color='#aa5cc3' active={filter === 'custom'} onClick={tileClicks.custom} />
                             <StatTile icon={<LinkOffIcon />} label={globalize.translate('EpoUnmatchedEpisodes')} value={data?.unmatched.length ?? 0} color='#ffca28' />
                         </Box>
 
                         <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', alignItems: 'center', mb: 2 }}>
-                            <TextField size='small' placeholder={globalize.translate('EpoSearch')} value={query} onChange={e => setQuery(e.target.value)} sx={{ flex: '1 1 240px' }}
+                            <TextField size='small' placeholder={globalize.translate('EpoSearch')} value={query} onChange={onQuery} sx={{ flex: '1 1 240px' }}
                                 slotProps={{ input: { startAdornment: <InputAdornment position='start'><SearchIcon fontSize='small' /></InputAdornment> } }} />
                             <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap' }}>
                                 {filters.map(f => (
-                                    <Chip key={f.key} label={`${f.label} · ${counts[f.key]}`} onClick={() => setFilter(f.key)}
+                                    <Chip key={f.key} label={`${f.label} · ${counts[f.key]}`} data-filter={f.key} onClick={chooseFilter}
                                         variant={filter === f.key ? 'filled' : 'outlined'}
                                         sx={{ fontWeight: 700, borderColor: `${f.color}66`, color: filter === f.key ? '#000' : f.color, background: filter === f.key ? f.color : 'transparent', '&:hover': { background: filter === f.key ? f.color : `${f.color}22` } }} />
                                 ))}
@@ -605,7 +680,7 @@ export const Component = () => {
                                 {[ '', 'dvd', 'absolute', 'alternate', 'regional' ].map(v => (
                                     <Box key={v || 'aired'}>
                                         <Typography sx={{ fontSize: '0.84rem', fontWeight: 600 }}>{orderLabel(v)}</Typography>
-                                        <Typography sx={{ fontSize: '0.78rem', color: 'rgba(255,255,255,0.6)' }}>{globalize.translate(`${ORDER_KEYS[v]}Help`)}</Typography>
+                                        <Typography sx={{ fontSize: '0.78rem', color: 'rgba(255,255,255,0.6)' }}>{globalize.translate(`${ORDER_KEYS.get(v)}Help`)}</Typography>
                                     </Box>
                                 ))}
                                 <Alert severity='info' sx={{ fontSize: '0.8rem' }}>{globalize.translate('EpoTip2')}</Alert>

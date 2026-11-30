@@ -1,9 +1,11 @@
 /**
  * Shared pieces for the Live TV setup pages (tuner and guide providers).
  */
-import React, { type FC, useCallback } from 'react';
+import React, { type FC, type SyntheticEvent, useCallback } from 'react';
+
+import { useTargetValue } from 'hooks/useHandlers';
 import type { TunerHostInfo } from '@jellyfin/sdk/lib/generated-client/models/tuner-host-info';
-import Autocomplete from '@mui/material/Autocomplete';
+import Autocomplete, { type AutocompleteRenderGetTagProps, type AutocompleteRenderInputParams } from '@mui/material/Autocomplete';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Checkbox from '@mui/material/Checkbox';
@@ -90,12 +92,13 @@ export const BrowseField: FC<{ label: string; value: string; onChange: (v: strin
             }
         });
     }, [ includeFiles, onChange ]);
+    const onText = useTargetValue(onChange);
 
     return (
         <TextField
             label={label}
             value={value}
-            onChange={e => onChange(e.target.value)}
+            onChange={onText}
             helperText={helperText}
             placeholder={placeholder}
             required={required}
@@ -118,32 +121,40 @@ export const BrowseField: FC<{ label: string; value: string; onChange: (v: strin
 };
 
 /** Free text list of categories shown as chips (stored as string arrays). */
-export const CategoryInput: FC<{ label: string; helperText?: string; value: string[]; onChange: (v: string[]) => void; color: string }> = ({ label, helperText, value, onChange, color }) => (
-    <Autocomplete
-        multiple
-        freeSolo
-        options={[] as string[]}
-        value={value}
-        onChange={(_, v) => onChange((v as string[]).map(s => s.trim()).filter(Boolean))}
-        renderTags={(items, getTagProps) => items.map((item, index) => {
-            const { key, ...props } = getTagProps({ index });
-            return <Chip key={key} {...props} size='small' label={item} sx={{ background: `${color}22`, border: `1px solid ${color}55`, color: 'rgba(255,255,255,0.9)' }} />;
-        })}
-        renderInput={params => (
-            <TextField
-                {...params}
-                label={label}
-                helperText={helperText}
-                placeholder={value.length ? '' : globalize.translate('LtfTypeAndEnter')}
-                slotProps={{ inputLabel: { shrink: true } }}
-            />
-        )}
-    />
-);
+export const CategoryInput: FC<{ label: string; helperText?: string; value: string[]; onChange: (v: string[]) => void; color: string }> = ({ label, helperText, value, onChange, color }) => {
+    const onCategories = useCallback((_e: SyntheticEvent, v: string[]) => onChange(v.map(c => c.trim()).filter(Boolean)), [ onChange ]);
+    const renderTags = useCallback((items: string[], getTagProps: AutocompleteRenderGetTagProps) => items.map((item, index) => {
+        const { key, ...props } = getTagProps({ index });
+        return <Chip key={key} {...props} size='small' label={item} sx={{ background: `${color}22`, border: `1px solid ${color}55`, color: 'rgba(255,255,255,0.9)' }} />;
+    }), [ color ]);
+    const renderInput = useCallback((params: AutocompleteRenderInputParams) => (
+        <TextField
+            {...params}
+            label={label}
+            helperText={helperText}
+            placeholder={value.length ? '' : globalize.translate('LtfTypeAndEnter')}
+            slotProps={{ inputLabel: { shrink: true } }}
+        />
+    ), [ helperText, label, value.length ]);
+    return (
+        <Autocomplete
+            multiple
+            freeSolo
+            options={[] as string[]}
+            value={value}
+            onChange={onCategories}
+            renderTags={renderTags}
+            renderInput={renderInput}
+        />
+    );
+};
 
 /** "All tuners" switch plus one checkbox per tuner. */
 export const TunerSelector: FC<{ tuners: TunerHostInfo[]; all: boolean; selected: string[]; onAllChange: (v: boolean) => void; onSelectedChange: (v: string[]) => void }> = ({ tuners, all, selected, onAllChange, onSelectedChange }) => {
-    const toggle = (id: string) => onSelectedChange(selected.includes(id) ? selected.filter(s => s !== id) : [ ...selected, id ]);
+    const toggle = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+        const id = e.target.dataset.tuner ?? '';
+        onSelectedChange(selected.includes(id) ? selected.filter(s => s !== id) : [ ...selected, id ]);
+    }, [ onSelectedChange, selected ]);
 
     return (
         <Stack spacing={1.25}>
@@ -153,7 +164,7 @@ export const TunerSelector: FC<{ tuners: TunerHostInfo[]; all: boolean; selected
                 const id = t.Id || '';
                 return (
                     <Box key={id} component='label' sx={{ display: 'flex', alignItems: 'center', gap: 1.5, p: 1, pr: 1.5, borderRadius: '12px', cursor: 'pointer', background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)' }}>
-                        <Checkbox checked={selected.includes(id)} onChange={() => toggle(id)} />
+                        <Checkbox checked={selected.includes(id)} onChange={toggle} slotProps={{ input: { 'data-tuner': id } as React.InputHTMLAttributes<HTMLInputElement> }} />
                         <IconBox color={color} size={34}><TunerTypeIcon type={t.Type} /></IconBox>
                         <Box sx={{ minWidth: 0 }}>
                             <Typography sx={{ fontSize: '0.86rem', color: 'rgba(255,255,255,0.9)' }}>{t.FriendlyName || getTunerName(t.Type || '')}</Typography>

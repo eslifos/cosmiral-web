@@ -115,7 +115,7 @@ const LogoSlot: FC<LogoSlotProps> = ({ type, title, help, url, isCustom, aspect,
                         px: 1, py: 0.2, borderRadius: '8px', fontSize: '0.66rem', fontWeight: 700, whiteSpace: 'nowrap',
                         color: isCustom ? ACCENT : TEXT_TERTIARY,
                         background: isCustom ? `${ACCENT}1f` : 'rgba(255,255,255,0.05)',
-                        border: `1px solid ${isCustom ? `${ACCENT}55` : 'rgba(255,255,255,0.1)'}`
+                        border: `1px solid ${isCustom ? ACCENT + '55' : 'rgba(255,255,255,0.1)'}`
                     }}>
                         {globalize.translate(isCustom ? 'BrandingLogoCustom' : 'BrandingLogoDefault')}
                     </Box>

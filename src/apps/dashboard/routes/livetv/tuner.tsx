@@ -26,6 +26,7 @@ import Page from 'components/Page';
 import { useApi } from 'hooks/useApi';
 import { QUERY_KEY, useNamedConfiguration } from 'hooks/useNamedConfiguration';
 import globalize from 'lib/globalize';
+import { useFieldSetters } from 'hooks/useHandlers';
 import { queryClient } from 'utils/query/queryClient';
 
 import { PageHeader, SectionCard, ToggleRow } from '../../components/cosmic';
@@ -73,6 +74,19 @@ const capabilities = (type: string) => {
     };
 };
 
+/** An example of the address of a tuner on the home network (only the text of the empty field). */
+// eslint-disable-next-line sonarjs/no-hardcoded-ip -- an example shown in the empty field, not an address the app uses
+const IP_EXAMPLE = '192.168.1.50';
+
+/** The types when the server does not list them. */
+const DEFAULT_TYPES = [ { Id: 'm3u', Name: 'M3U' }, { Id: 'hdhomerun', Name: 'HDHomeRun' } ];
+
+/** The number of streams at once, from the field (empty: no limit). */
+const toCount = (raw: string) => parseInt(raw, 10) || 0;
+
+/** The bitrate typed in Mbps, as the server keeps it (bits per second). */
+const mbpsToBps = (raw: string) => Math.round((parseFloat(raw) || 0) * 1e6);
+
 export const Component = () => {
     const { api } = useApi();
     const navigate = useNavigate();
@@ -95,6 +109,12 @@ export const Component = () => {
     }, [ id, config, tuner ]);
 
     const update = useCallback((patch: Partial<TunerHostInfo>) => setTuner(t => ({ ...t, ...patch })), []);
+    const field = useFieldSetters(update);
+    /** A device found on the network fills the form (as a new tuner). */
+    const useDevice = useCallback((e: React.MouseEvent<HTMLElement>) => {
+        const device = (found || []).find(d => (d.DeviceId || d.Url) === e.currentTarget.dataset.device);
+        if (device) update({ ...device, Id: undefined });
+    }, [ found, update ]);
 
     const discover = useMutation({
         mutationFn: async () => (await getLiveTvApi(api!).discoverTuners({ newDevicesOnly: true })).data,
@@ -129,12 +149,16 @@ export const Component = () => {
     }, [ id, save, tuner ]);
 
     const runDiscover = useCallback(() => discover.mutate(), [ discover ]);
+    /** What each tile of the tuner types does: choose its type. */
+    const typeClicks = useMemo(() => Object.fromEntries((types?.length ? types : DEFAULT_TYPES).map(t => [
+        t.Id || '', () => update({ Type: t.Id })
+    ])), [ types, update ]);
 
     if (isPending || !tuner) return <Loading />;
 
     const isEdit = !!id;
     const color = tunerColor(type);
-    const typeList = types?.length ? types : [ { Id: 'm3u', Name: 'M3U' }, { Id: 'hdhomerun', Name: 'HDHomeRun' } ];
+    const typeList = types?.length ? types : DEFAULT_TYPES;
     const bitrateMbps = tuner.FallbackMaxStreamingBitrate ? String(tuner.FallbackMaxStreamingBitrate / 1e6) : '';
     const title = isEdit ? (tuner.FriendlyName || getTunerName(type)) : globalize.translate('HeaderLiveTvTunerSetup');
 
@@ -159,7 +183,7 @@ export const Component = () => {
                                         icon={<TunerTypeIcon type={tid} />}
                                         title={t.Name || tid}
                                         description={TYPE_HELP[tid] ? globalize.translate(TYPE_HELP[tid]) : undefined}
-                                        onClick={() => update({ Type: t.Id })}
+                                        onClick={typeClicks[t.Id || '']}
                                     />
                                 );
                             })}
@@ -185,7 +209,7 @@ export const Component = () => {
                                                     <Typography sx={{ fontSize: '0.88rem' }}>{d.FriendlyName || getTunerName(d.Type)}</Typography>
                                                     <Typography sx={{ fontSize: '0.72rem', color: TEXT_TERTIARY, fontFamily: 'monospace' }}>{d.Url}</Typography>
                                                 </Box>
-                                                <Button size='small' variant='contained' onClick={() => update({ ...d, Id: undefined })}>{globalize.translate('LtfUseDevice')}</Button>
+                                                <Button size='small' variant='contained' data-device={d.DeviceId || d.Url} onClick={useDevice}>{globalize.translate('LtfUseDevice')}</Button>
                                             </Box>
                                         ))}
                                     </Stack>
@@ -205,7 +229,7 @@ export const Component = () => {
                                             <TextField
                                                 label={globalize.translate('LabelFriendlyName')}
                                                 value={tuner.FriendlyName || ''}
-                                                onChange={e => update({ FriendlyName: e.target.value })}
+                                                onChange={field.input('FriendlyName')}
                                                 placeholder={getTunerName(type)}
                                                 helperText={globalize.translate('LtfFriendlyNameHelp')}
                                                 fullWidth
@@ -215,10 +239,10 @@ export const Component = () => {
                                                 <BrowseField
                                                     label={globalize.translate(caps.browse ? 'LabelFileOrUrl' : 'LabelTunerIpAddress')}
                                                     value={tuner.Url || ''}
-                                                    onChange={v => update({ Url: v })}
+                                                    onChange={field.value('Url')}
                                                     required={caps.browse}
                                                     browse={caps.browse}
-                                                    placeholder={caps.browse ? 'http://.../playlist.m3u' : '192.168.1.50'}
+                                                    placeholder={caps.browse ? 'https://…/playlist.m3u' : IP_EXAMPLE}
                                                 />
                                             )}
                                             {caps.userAgent && (
@@ -226,7 +250,7 @@ export const Component = () => {
                                                     label={globalize.translate('LabelUserAgent')}
                                                     helperText={globalize.translate('UserAgentHelp')}
                                                     value={tuner.UserAgent || ''}
-                                                    onChange={e => update({ UserAgent: e.target.value })}
+                                                    onChange={field.input('UserAgent')}
                                                     fullWidth
                                                     slotProps={{ input: { sx: { fontFamily: 'monospace', fontSize: '0.85rem' } }, inputLabel: { shrink: true } }}
                                                 />
@@ -239,7 +263,7 @@ export const Component = () => {
                                                             label={globalize.translate('LabelSimultaneousConnectionLimit')}
                                                             helperText={globalize.translate('LtfTunerCountHelp')}
                                                             value={String(tuner.TunerCount ?? 0)}
-                                                            onChange={e => update({ TunerCount: parseInt(e.target.value, 10) || 0 })}
+                                                            onChange={field.input('TunerCount', toCount)}
                                                             slotProps={{ htmlInput: { min: 0, step: 1 }, inputLabel: { shrink: true } }}
                                                         />
                                                     )}
@@ -249,7 +273,7 @@ export const Component = () => {
                                                             label={globalize.translate('LabelFallbackMaxStreamingBitrate')}
                                                             helperText={globalize.translate('FallbackMaxStreamingBitrateHelp')}
                                                             value={bitrateMbps}
-                                                            onChange={e => update({ FallbackMaxStreamingBitrate: Math.round((parseFloat(e.target.value) || 0) * 1e6) })}
+                                                            onChange={field.input('FallbackMaxStreamingBitrate', mbpsToBps)}
                                                             slotProps={{ htmlInput: { min: 1, step: 1 }, input: { endAdornment: <InputAdornment position='end'>Mbps</InputAdornment> }, inputLabel: { shrink: true } }}
                                                         />
                                                     )}
@@ -272,13 +296,13 @@ export const Component = () => {
                                 <Column>
                                     <SectionCard title={globalize.translate('LtfOptions')} icon={<TuneIcon />} accentColor='#aa5cc3'>
                                         <Stack spacing={1.25}>
-                                            {caps.favorites && <ToggleRow label={globalize.translate('LabelImportOnlyFavoriteChannels')} description={globalize.translate('ImportFavoriteChannelsHelp')} checked={!!tuner.ImportFavoritesOnly} onChange={v => update({ ImportFavoritesOnly: v })} color='#aa5cc3' />}
-                                            {caps.hwTranscode && <ToggleRow label={globalize.translate('LabelAllowHWTranscoding')} description={globalize.translate('AllowHWTranscodingHelp')} checked={!!tuner.AllowHWTranscoding} onChange={v => update({ AllowHWTranscoding: v })} color='#aa5cc3' />}
-                                            {caps.sharing && <ToggleRow label={globalize.translate('LabelAllowStreamSharing')} description={globalize.translate('AllowStreamSharingHelp')} checked={!!tuner.AllowStreamSharing} onChange={v => update({ AllowStreamSharing: v })} color='#aa5cc3' />}
-                                            {caps.fmp4 && <ToggleRow label={globalize.translate('LabelAllowFmp4TranscodingContainer')} description={globalize.translate('AllowFmp4TranscodingContainerHelp')} checked={!!tuner.AllowFmp4TranscodingContainer} onChange={v => update({ AllowFmp4TranscodingContainer: v })} color='#aa5cc3' />}
-                                            {caps.looping && <ToggleRow label={globalize.translate('EnableStreamLooping')} description={globalize.translate('EnableStreamLoopingHelp')} checked={!!tuner.EnableStreamLooping} onChange={v => update({ EnableStreamLooping: v })} color='#aa5cc3' />}
-                                            {caps.ignoreDts && <ToggleRow label={globalize.translate('IgnoreDts')} description={globalize.translate('IgnoreDtsHelp')} checked={!!tuner.IgnoreDts} onChange={v => update({ IgnoreDts: v })} color='#aa5cc3' />}
-                                            {caps.nativeFramerate && <ToggleRow label={globalize.translate('ReadInputAtNativeFramerate')} description={globalize.translate('ReadInputAtNativeFramerateHelp')} checked={!!tuner.ReadAtNativeFramerate} onChange={v => update({ ReadAtNativeFramerate: v })} color='#aa5cc3' />}
+                                            {caps.favorites && <ToggleRow label={globalize.translate('LabelImportOnlyFavoriteChannels')} description={globalize.translate('ImportFavoriteChannelsHelp')} checked={!!tuner.ImportFavoritesOnly} onChange={field.value('ImportFavoritesOnly')} color='#aa5cc3' />}
+                                            {caps.hwTranscode && <ToggleRow label={globalize.translate('LabelAllowHWTranscoding')} description={globalize.translate('AllowHWTranscodingHelp')} checked={!!tuner.AllowHWTranscoding} onChange={field.value('AllowHWTranscoding')} color='#aa5cc3' />}
+                                            {caps.sharing && <ToggleRow label={globalize.translate('LabelAllowStreamSharing')} description={globalize.translate('AllowStreamSharingHelp')} checked={!!tuner.AllowStreamSharing} onChange={field.value('AllowStreamSharing')} color='#aa5cc3' />}
+                                            {caps.fmp4 && <ToggleRow label={globalize.translate('LabelAllowFmp4TranscodingContainer')} description={globalize.translate('AllowFmp4TranscodingContainerHelp')} checked={!!tuner.AllowFmp4TranscodingContainer} onChange={field.value('AllowFmp4TranscodingContainer')} color='#aa5cc3' />}
+                                            {caps.looping && <ToggleRow label={globalize.translate('EnableStreamLooping')} description={globalize.translate('EnableStreamLoopingHelp')} checked={!!tuner.EnableStreamLooping} onChange={field.value('EnableStreamLooping')} color='#aa5cc3' />}
+                                            {caps.ignoreDts && <ToggleRow label={globalize.translate('IgnoreDts')} description={globalize.translate('IgnoreDtsHelp')} checked={!!tuner.IgnoreDts} onChange={field.value('IgnoreDts')} color='#aa5cc3' />}
+                                            {caps.nativeFramerate && <ToggleRow label={globalize.translate('ReadInputAtNativeFramerate')} description={globalize.translate('ReadInputAtNativeFramerateHelp')} checked={!!tuner.ReadAtNativeFramerate} onChange={field.value('ReadAtNativeFramerate')} color='#aa5cc3' />}
                                             {!Object.values(caps).some(Boolean) && (
                                                 <Typography sx={{ fontSize: '0.8rem', color: 'rgba(255,255,255,0.5)' }}>{globalize.translate('LtfNoOptions')}</Typography>
                                             )}

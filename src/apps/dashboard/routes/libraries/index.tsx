@@ -67,6 +67,46 @@ const useOnScansFinished = (callback: () => void) => {
     }, [ scanCount, callback ]);
 };
 
+interface LibraryTotals {
+    items: number;
+    size: number;
+    runtime: number;
+    movies: number;
+    series: number;
+    episodes: number;
+    songs: number;
+    albums: number;
+}
+
+/** What all the libraries hold together. */
+const totalsOf = (stats?: { ItemCount: number; TotalSize: number; TotalRunTimeTicks: number; MovieCount: number; SeriesCount: number; EpisodeCount: number; SongCount: number; AlbumCount: number }[]): LibraryTotals => {
+    const t = { items: 0, size: 0, runtime: 0, movies: 0, series: 0, episodes: 0, songs: 0, albums: 0 };
+    for (const s of stats || []) {
+        t.items += s.ItemCount;
+        t.size += s.TotalSize;
+        t.runtime += s.TotalRunTimeTicks;
+        t.movies += s.MovieCount;
+        t.series += s.SeriesCount;
+        t.episodes += s.EpisodeCount;
+        t.songs += s.SongCount;
+        t.albums += s.AlbumCount;
+    }
+    return t;
+};
+
+/** The tiles of the summary: libraries, items, size and run time, and how many of each kind there are. */
+const summaryTilesOf = (libraryCount: number, hasStats: boolean, totals: LibraryTotals) => (
+    [
+        { icon: <VideoLibraryIcon />, label: globalize.translate('HeaderLibraries'), value: formatNumber(libraryCount), color: '#00a4dc' },
+        { icon: <AutorenewIcon />, label: globalize.translate('LibTotalItems'), value: hasStats ? formatNumber(totals.items) : '—', color: '#aa5cc3' },
+        { icon: <StorageIcon />, label: globalize.translate('LibTotalSize'), value: hasStats ? formatSize(totals.size) : '—', color: '#26c6da' },
+        { icon: <ScheduleIcon />, label: globalize.translate('LibTotalRuntime'), value: hasStats ? formatRuntime(totals.runtime) : '—', color: '#ff9800' },
+        ...(totals.movies ? [ { icon: <MovieIcon />, label: globalize.translate('Movies'), value: formatNumber(totals.movies), color: '#00a4dc' } ] : []),
+        ...(totals.series ? [ { icon: <LiveTvIcon />, label: `${globalize.translate('Series')} · ${globalize.translate('Episodes')}`, value: `${formatNumber(totals.series)} · ${formatNumber(totals.episodes)}`, color: '#aa5cc3' } ] : []),
+        ...(totals.songs ? [ { icon: <AlbumIcon />, label: `${globalize.translate('Albums')} · ${globalize.translate('Songs')}`, value: `${formatNumber(totals.albums)} · ${formatNumber(totals.songs)}`, color: '#4caf50' } ] : [])
+    ]
+);
+
 export const Component = () => {
     const { api } = useApi();
     const startTask = useStartTask();
@@ -83,20 +123,7 @@ export const Component = () => {
 
     const statsById = useMemo(() => new Map((stats || []).map(s => [ s.ItemId.replace(/-/g, ''), s ])), [ stats ]);
 
-    const totals = useMemo(() => {
-        const t = { items: 0, size: 0, runtime: 0, movies: 0, series: 0, episodes: 0, songs: 0, albums: 0 };
-        for (const s of stats || []) {
-            t.items += s.ItemCount;
-            t.size += s.TotalSize;
-            t.runtime += s.TotalRunTimeTicks;
-            t.movies += s.MovieCount;
-            t.series += s.SeriesCount;
-            t.episodes += s.EpisodeCount;
-            t.songs += s.SongCount;
-            t.albums += s.AlbumCount;
-        }
-        return t;
-    }, [ stats ]);
+    const totals = useMemo(() => totalsOf(stats), [ stats ]);
 
     // Simplified add library dialog (type, name, folders). ?add=1 opens it (the empty home screen links here)
     const [ searchParams, setSearchParams ] = useSearchParams();
@@ -134,16 +161,10 @@ export const Component = () => {
     if (isVirtualFoldersPending || isLiveTasksPending) return <Loading />;
 
     const libraryCount = virtualFolders?.length || 0;
+    // The refresh icon turns while the statistics are recalculated
+    const spin = isRefreshingStats ? { className: BUSY_SPIN, sx: spinSx } : {};
 
-    const summaryTiles = [
-        { icon: <VideoLibraryIcon />, label: globalize.translate('HeaderLibraries'), value: formatNumber(libraryCount), color: '#00a4dc' },
-        { icon: <AutorenewIcon />, label: globalize.translate('LibTotalItems'), value: stats ? formatNumber(totals.items) : '—', color: '#aa5cc3' },
-        { icon: <StorageIcon />, label: globalize.translate('LibTotalSize'), value: stats ? formatSize(totals.size) : '—', color: '#26c6da' },
-        { icon: <ScheduleIcon />, label: globalize.translate('LibTotalRuntime'), value: stats ? formatRuntime(totals.runtime) : '—', color: '#ff9800' },
-        ...(totals.movies ? [ { icon: <MovieIcon />, label: globalize.translate('Movies'), value: formatNumber(totals.movies), color: '#00a4dc' } ] : []),
-        ...(totals.series ? [ { icon: <LiveTvIcon />, label: `${globalize.translate('Series')} · ${globalize.translate('Episodes')}`, value: `${formatNumber(totals.series)} · ${formatNumber(totals.episodes)}`, color: '#aa5cc3' } ] : []),
-        ...(totals.songs ? [ { icon: <AlbumIcon />, label: `${globalize.translate('Albums')} · ${globalize.translate('Songs')}`, value: `${formatNumber(totals.albums)} · ${formatNumber(totals.songs)}`, color: '#4caf50' } ] : [])
-    ];
+    const summaryTiles = summaryTilesOf(libraryCount, !!stats, totals);
 
     return (
         <Page
@@ -208,7 +229,7 @@ export const Component = () => {
                             <Tooltip title={globalize.translate('LibRefreshStats')}>
                                 <span>
                                     <IconButton aria-label={globalize.translate('LibRefreshStats')} size='small' onClick={onRefreshStats} disabled={isRefreshingStats} sx={{ color: 'rgba(255,255,255,0.5)' }}>
-                                        <RefreshIcon fontSize='small' className={isRefreshingStats ? BUSY_SPIN : undefined} sx={isRefreshingStats ? spinSx : undefined} />
+                                        <RefreshIcon fontSize='small' {...spin} />
                                     </IconButton>
                                 </span>
                             </Tooltip>

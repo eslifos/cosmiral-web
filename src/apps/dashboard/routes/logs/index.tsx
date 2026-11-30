@@ -37,6 +37,7 @@ import Page from 'components/Page';
 import { useApi } from 'hooks/useApi';
 import { QUERY_KEY as CONFIG_KEY, useConfiguration } from 'hooks/useConfiguration';
 import globalize from 'lib/globalize';
+import { useTargetValue } from 'hooks/useHandlers';
 import { queryClient } from 'utils/query/queryClient';
 
 import { PageHeader, SectionCard, StatTile, ToggleRow } from '../../components/cosmic';
@@ -183,12 +184,23 @@ export const Component = () => {
         return Array.from(map, ([ key, items ]) => ({ key, items }));
     }, [ all, kind, query, sort ]);
 
-    const onRefresh = useCallback(() => void refetch(), [ refetch ]);
+    const onRefresh = useCallback(() => {
+        refetch().catch(err => console.error('[LogsPage] could not load the logs', err));
+    }, [ refetch ]);
+    const showAllKinds = useCallback(() => setKind(''), []);
+    const toggleServer = useCallback(() => setKind(k => (k === 'server' ? '' : 'server')), []);
+    const toggleTranscode = useCallback(() => setKind(k => (k === 'transcode' ? '' : 'transcode')), []);
+    const onSlowMs = useTargetValue(setSlowMs);
+    const onQuery = useTargetValue(setQuery);
+    const onKind = useTargetValue<LogKind | ''>(setKind);
+    const onSort = useTargetValue<Sort>(setSort);
     const onSave = useCallback(() => save.mutate(), [ save ]);
     const closeSaved = useCallback(() => setSaved(false), []);
     const openCurrent = useCallback((live: boolean) => {
         if (currentServerLog?.Name) navigate(`/dashboard/logs/${currentServerLog.Name}${live ? '?live=1' : ''}`);
     }, [ currentServerLog, navigate ]);
+    const watchCurrent = useCallback(() => openCurrent(true), [ openCurrent ]);
+    const openCurrentFile = useCallback(() => openCurrent(false), [ openCurrent ]);
 
     if (logsPending || configPending) return <Loading />;
 
@@ -208,10 +220,10 @@ export const Component = () => {
                 />
 
                 <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))', gap: 1.5, mb: 2.5 }}>
-                    <StatTile icon={<ArticleIcon />} label={globalize.translate('LogFiles')} value={stats.total} color='#00a4dc' active={!kind} onClick={() => setKind('')} />
+                    <StatTile icon={<ArticleIcon />} label={globalize.translate('LogFiles')} value={stats.total} color='#00a4dc' active={!kind} onClick={showAllKinds} />
                     <StatTile icon={<SdStorageIcon />} label={globalize.translate('LogTotalSize')} value={formatSize(stats.size)} color='#aa5cc3' />
-                    <StatTile icon={<DnsIcon />} label={globalize.translate('LogKindServer')} value={stats.server} color='#26c6da' active={kind === 'server'} onClick={() => setKind(k => (k === 'server' ? '' : 'server'))} />
-                    <StatTile icon={<MovieFilterIcon />} label='FFmpeg' value={stats.ffmpeg} color='#ff9800' active={kind === 'transcode'} onClick={() => setKind(k => (k === 'transcode' ? '' : 'transcode'))} />
+                    <StatTile icon={<DnsIcon />} label={globalize.translate('LogKindServer')} value={stats.server} color='#26c6da' active={kind === 'server'} onClick={toggleServer} />
+                    <StatTile icon={<MovieFilterIcon />} label='FFmpeg' value={stats.ffmpeg} color='#ff9800' active={kind === 'transcode'} onClick={toggleTranscode} />
                     <StatTile icon={<UpdateIcon />} label={globalize.translate('LogLastWrite')} value={currentServerLog ? relativeTime(currentServerLog.DateModified) : '—'} color='#4caf50' />
                 </Box>
 
@@ -224,8 +236,8 @@ export const Component = () => {
                                     <Badge label={formatSize(currentServerLog.Size)} color='#4caf50' />
                                 </Box>
                                 <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-                                    <Button variant='contained' size='small' startIcon={<SensorsIcon />} onClick={() => openCurrent(true)}>{globalize.translate('LogWatchLive')}</Button>
-                                    <Button variant='outlined' size='small' startIcon={<ArticleIcon />} onClick={() => openCurrent(false)}>{globalize.translate('LogOpen')}</Button>
+                                    <Button variant='contained' size='small' startIcon={<SensorsIcon />} onClick={watchCurrent}>{globalize.translate('LogWatchLive')}</Button>
+                                    <Button variant='outlined' size='small' startIcon={<ArticleIcon />} onClick={openCurrentFile}>{globalize.translate('LogOpen')}</Button>
                                 </Box>
                             </Stack>
                         ) : (
@@ -238,7 +250,7 @@ export const Component = () => {
                             {save.isError && <Alert severity='error'>{globalize.translate('NetSaveError')}</Alert>}
                             <ToggleRow label={globalize.translate('LabelSlowResponseEnabled')} checked={slowEnabled} onChange={setSlowEnabled} color='#ffca28' />
                             <Box sx={{ display: 'flex', gap: 1.5, alignItems: 'flex-start' }}>
-                                <TextField type='number' size='small' label={globalize.translate('LabelSlowResponseTime')} value={slowMs} onChange={e => setSlowMs(e.target.value)} disabled={!slowEnabled}
+                                <TextField type='number' size='small' label={globalize.translate('LabelSlowResponseTime')} value={slowMs} onChange={onSlowMs} disabled={!slowEnabled}
                                     sx={{ flex: 1 }} slotProps={{ htmlInput: { min: 50, step: 50 }, input: { endAdornment: <InputAdornment position='end'>ms</InputAdornment> }, inputLabel: { shrink: true } }} />
                                 <Button variant='contained' onClick={onSave} disabled={save.isPending} startIcon={save.isPending ? <CircularProgress size={14} color='inherit' /> : <SaveIcon />} sx={{ height: 40 }}>
                                     {globalize.translate('Save')}
@@ -249,14 +261,14 @@ export const Component = () => {
                 </Box>
 
                 <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', alignItems: 'center', mb: 2 }}>
-                    <TextField size='small' placeholder={globalize.translate('LogSearch')} value={query} onChange={e => setQuery(e.target.value)} sx={{ flex: '1 1 240px' }}
+                    <TextField size='small' placeholder={globalize.translate('LogSearch')} value={query} onChange={onQuery} sx={{ flex: '1 1 240px' }}
                         slotProps={{ input: { startAdornment: <InputAdornment position='start'><SearchIcon fontSize='small' /></InputAdornment> } }} />
-                    <TextField select size='small' label={globalize.translate('LogKind')} value={kind} onChange={e => setKind(e.target.value as LogKind | '')} sx={{ minWidth: 190 }}
+                    <TextField select size='small' label={globalize.translate('LogKind')} value={kind} onChange={onKind} sx={{ minWidth: 190 }}
                         slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}>
                         <MenuItem value=''>{globalize.translate('All')}</MenuItem>
                         {kindCounts.map(({ k, n }) => <MenuItem key={k} value={k}>{globalize.translate(LOG_KINDS[k].labelKey)} ({n})</MenuItem>)}
                     </TextField>
-                    <TextField select size='small' label={globalize.translate('LabelSortBy')} value={sort} onChange={e => setSort(e.target.value as Sort)} sx={{ minWidth: 150 }} slotProps={{ inputLabel: { shrink: true } }}>
+                    <TextField select size='small' label={globalize.translate('LabelSortBy')} value={sort} onChange={onSort} sx={{ minWidth: 150 }} slotProps={{ inputLabel: { shrink: true } }}>
                         <MenuItem value='date'>{globalize.translate('LogSortDate')}</MenuItem>
                         <MenuItem value='size'>{globalize.translate('LogSortSize')}</MenuItem>
                         <MenuItem value='name'>{globalize.translate('Name')}</MenuItem>

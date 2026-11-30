@@ -22,6 +22,7 @@ import { Link } from 'react-router-dom';
 
 import ConfirmDialog from 'components/ConfirmDialog';
 import globalize from 'lib/globalize';
+import { useSetTo, useTargetValue } from 'hooks/useHandlers';
 import { createProfile, deleteProfile, fetchProfiles, getProfileImageUrl, type Profile, type ProfileList } from 'utils/profiles';
 import { queryClient } from 'utils/query/queryClient';
 
@@ -87,6 +88,19 @@ const AccountProfiles: FC<{ userId: string }> = ({ userId }) => {
             setError(globalize.translate('ProfilesDeleteError'));
         }
     }, [ toDelete, refreshAll ]);
+    const create = useCallback(() => {
+        onCreate().catch(err => console.error('[AccountProfiles] could not create the profile', err));
+    }, [ onCreate ]);
+    const onNameKey = useCallback((e: React.KeyboardEvent) => {
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        create();
+    }, [ create ]);
+    const onName = useTargetValue(setName);
+    const cancelDelete = useSetTo(setToDelete, null);
+    const askDelete = useCallback((e: React.MouseEvent<HTMLElement>) => {
+        setToDelete(list?.Profiles.find(p => p.Id === e.currentTarget.dataset.id) ?? null);
+    }, [ list ]);
 
     if (loading) return <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}><CircularProgress /></Box>;
     if (!list) return <Alert severity='error'>{error}</Alert>;
@@ -109,7 +123,7 @@ const AccountProfiles: FC<{ userId: string }> = ({ userId }) => {
                 confirmButtonText={globalize.translate('Delete')}
                 confirmButtonColor='error'
                 onConfirm={onConfirmDelete}
-                onCancel={() => setToDelete(null)}
+                onCancel={cancelDelete}
             />
 
             {isProfileUser && master && (
@@ -149,7 +163,7 @@ const AccountProfiles: FC<{ userId: string }> = ({ userId }) => {
                         )}
                         {!profile.IsMaster && !isProfileUser && (
                             <Tooltip title={globalize.translate('Delete')}>
-                                <IconButton aria-label={globalize.translate('Delete')} size='small' onClick={() => setToDelete(profile)} sx={{ color: '#ef5350' }}>
+                                <IconButton aria-label={globalize.translate('Delete')} size='small' data-id={profile.Id} onClick={askDelete} sx={{ color: '#ef5350' }}>
                                     <DeleteIcon fontSize='small' />
                                 </IconButton>
                             </Tooltip>
@@ -169,14 +183,14 @@ const AccountProfiles: FC<{ userId: string }> = ({ userId }) => {
                         size='small'
                         value={name}
                         disabled={!canAdd || saving}
-                        onChange={e => setName(e.target.value)}
-                        onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); void onCreate(); } }}
+                        onChange={onName}
+                        onKeyDown={onNameKey}
                         placeholder={globalize.translate('ProfilesNamePlaceholder')}
                         slotProps={{ htmlInput: { maxLength: 32 } }}
                         sx={{ flex: '1 1 240px', maxWidth: 360 }}
                     />
                     <Button variant='contained' startIcon={saving ? <CircularProgress size={16} color='inherit' /> : <AddIcon />}
-                        disabled={!canAdd || saving || !name.trim()} onClick={() => void onCreate()} sx={{ fontWeight: 600 }}>
+                        disabled={!canAdd || saving || !name.trim()} onClick={create} sx={{ fontWeight: 600 }}>
                         {globalize.translate('ProfilesAdd')}
                     </Button>
                     <Typography sx={{ fontSize: '0.78rem', color: TEXT_TERTIARY }}>

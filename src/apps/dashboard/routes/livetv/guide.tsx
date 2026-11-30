@@ -31,6 +31,7 @@ import Page from 'components/Page';
 import { useApi } from 'hooks/useApi';
 import { QUERY_KEY, useNamedConfiguration } from 'hooks/useNamedConfiguration';
 import globalize from 'lib/globalize';
+import { useFieldSetters, useTargetValue } from 'hooks/useHandlers';
 import { queryClient } from 'utils/query/queryClient';
 
 import { PageHeader, SectionCard } from '../../components/cosmic';
@@ -59,17 +60,20 @@ const useSaveProvider = () => {
     });
 };
 
-const TunersCard: FC<{ tuners: TunerHostInfo[]; info: ListingsProviderInfo; update: (p: Partial<ListingsProviderInfo>) => void }> = ({ tuners, info, update }) => (
-    <SectionCard title={globalize.translate('HeaderTuners')} icon={<SettingsInputAntennaIcon />} accentColor='#26c6da' description={globalize.translate('LtfTunersHelp')}>
-        <TunerSelector
-            tuners={tuners}
-            all={!!info.EnableAllTuners}
-            selected={info.EnabledTuners || []}
-            onAllChange={v => update({ EnableAllTuners: v })}
-            onSelectedChange={v => update({ EnabledTuners: v })}
-        />
-    </SectionCard>
-);
+const TunersCard: FC<{ tuners: TunerHostInfo[]; info: ListingsProviderInfo; update: (p: Partial<ListingsProviderInfo>) => void }> = ({ tuners, info, update }) => {
+    const field = useFieldSetters(update);
+    return (
+        <SectionCard title={globalize.translate('HeaderTuners')} icon={<SettingsInputAntennaIcon />} accentColor='#26c6da' description={globalize.translate('LtfTunersHelp')}>
+            <TunerSelector
+                tuners={tuners}
+                all={!!info.EnableAllTuners}
+                selected={info.EnabledTuners || []}
+                onAllChange={field.value('EnableAllTuners')}
+                onSelectedChange={field.value('EnabledTuners')}
+            />
+        </SectionCard>
+    );
+};
 
 const XmltvPage: FC<{ id: string | null; config: LiveTvOptions }> = ({ id, config }) => {
     const { api } = useApi();
@@ -90,6 +94,7 @@ const XmltvPage: FC<{ id: string | null; config: LiveTvOptions }> = ({ id, confi
     }, [ info, existing, defaults ]);
 
     const update = useCallback((patch: Partial<ListingsProviderInfo>) => setInfo(i => ({ ...i, ...patch })), []);
+    const field = useFieldSetters(update);
 
     const onSubmit = useCallback((e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
@@ -116,15 +121,15 @@ const XmltvPage: FC<{ id: string | null; config: LiveTvOptions }> = ({ id, confi
                                 label={globalize.translate('LabelFileOrUrl')}
                                 helperText={globalize.translate('XmlTvPathHelp')}
                                 value={info.Path || ''}
-                                onChange={v => update({ Path: v })}
-                                placeholder='http://.../epg.xml'
+                                onChange={field.value('Path')}
+                                placeholder='https://…/epg.xml'
                                 required
                             />
                             <TextField
                                 label={globalize.translate('LabelUserAgent')}
                                 helperText={globalize.translate('UserAgentHelp')}
                                 value={info.UserAgent || ''}
-                                onChange={e => update({ UserAgent: e.target.value })}
+                                onChange={field.input('UserAgent')}
                                 fullWidth
                                 slotProps={{ input: { sx: { fontFamily: 'monospace', fontSize: '0.85rem' } }, ...fieldSlot }}
                             />
@@ -145,18 +150,18 @@ const XmltvPage: FC<{ id: string | null; config: LiveTvOptions }> = ({ id, confi
                 <Column>
                     <SectionCard title={globalize.translate('LtfCategories')} icon={<LabelIcon />} accentColor='#ff9800' description={globalize.translate('LtfCategoriesHelp')}>
                         <Stack spacing={2.5}>
-                            <CategoryInput label={globalize.translate('LabelMovieCategories')} helperText={globalize.translate('XmlTvMovieCategoriesHelp')} value={info.MovieCategories || []} onChange={v => update({ MovieCategories: v })} color='#00a4dc' />
+                            <CategoryInput label={globalize.translate('LabelMovieCategories')} helperText={globalize.translate('XmlTvMovieCategoriesHelp')} value={info.MovieCategories || []} onChange={field.value('MovieCategories')} color='#00a4dc' />
                             <TextField
                                 label={globalize.translate('LabelMoviePrefix')}
                                 helperText={globalize.translate('LabelMoviePrefixHelp')}
                                 value={info.MoviePrefix || ''}
-                                onChange={e => update({ MoviePrefix: e.target.value })}
+                                onChange={field.input('MoviePrefix')}
                                 fullWidth
                                 slotProps={fieldSlot}
                             />
-                            <CategoryInput label={globalize.translate('LabelSportsCategories')} helperText={globalize.translate('XmlTvSportsCategoriesHelp')} value={info.SportsCategories || []} onChange={v => update({ SportsCategories: v })} color='#66bb6a' />
-                            <CategoryInput label={globalize.translate('LabelNewsCategories')} helperText={globalize.translate('XmlTvNewsCategoriesHelp')} value={info.NewsCategories || []} onChange={v => update({ NewsCategories: v })} color='#ef5350' />
-                            <CategoryInput label={globalize.translate('LabelKidsCategories')} helperText={globalize.translate('XmlTvKidsCategoriesHelp')} value={info.KidsCategories || []} onChange={v => update({ KidsCategories: v })} color='#ffca28' />
+                            <CategoryInput label={globalize.translate('LabelSportsCategories')} helperText={globalize.translate('XmlTvSportsCategoriesHelp')} value={info.SportsCategories || []} onChange={field.value('SportsCategories')} color='#66bb6a' />
+                            <CategoryInput label={globalize.translate('LabelNewsCategories')} helperText={globalize.translate('XmlTvNewsCategoriesHelp')} value={info.NewsCategories || []} onChange={field.value('NewsCategories')} color='#ef5350' />
+                            <CategoryInput label={globalize.translate('LabelKidsCategories')} helperText={globalize.translate('XmlTvKidsCategoriesHelp')} value={info.KidsCategories || []} onChange={field.value('KidsCategories')} color='#ffca28' />
                         </Stack>
                     </SectionCard>
                 </Column>
@@ -180,6 +185,13 @@ const SchedulesDirectPage: FC<{ id: string | null; config: LiveTvOptions }> = ({
 
     const loggedIn = !!(info.Id && info.Username && info.Password);
     const update = useCallback((patch: Partial<ListingsProviderInfo>) => setInfo(i => ({ ...i, ...patch })), []);
+    const field = useFieldSetters(update);
+    const onUsername = useTargetValue(setUsername);
+    const onPassword = useTargetValue(setPassword);
+    const onCountry = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+        update({ Country: e.target.value });
+        setLineups(null);
+    }, [ update ]);
 
     const { data: countries, isError: countriesError } = useQuery({
         queryKey: [ 'SchedulesDirectCountries' ],
@@ -254,12 +266,12 @@ const SchedulesDirectPage: FC<{ id: string | null; config: LiveTvOptions }> = ({
                                 {globalize.translate('LtfSdAccountHelp')}{' '}
                                 <Link href='https://www.schedulesdirect.org' target='_blank' rel='noopener noreferrer'>schedulesdirect.org</Link>
                             </Typography>
-                            <TextField label={globalize.translate('LabelUsername')} value={username} onChange={e => setUsername(e.target.value)} autoComplete='off' fullWidth slotProps={fieldSlot} />
+                            <TextField label={globalize.translate('LabelUsername')} value={username} onChange={onUsername} autoComplete='off' fullWidth slotProps={fieldSlot} />
                             <TextField
                                 type='password'
                                 label={globalize.translate('LabelPassword')}
                                 value={password}
-                                onChange={e => setPassword(e.target.value)}
+                                onChange={onPassword}
                                 autoComplete='new-password'
                                 placeholder={loggedIn ? '••••••••' : ''}
                                 helperText={loggedIn ? globalize.translate('LtfSdPasswordSaved') : undefined}
@@ -291,7 +303,7 @@ const SchedulesDirectPage: FC<{ id: string | null; config: LiveTvOptions }> = ({
                                     select
                                     label={globalize.translate('LabelCountry')}
                                     value={info.Country || ''}
-                                    onChange={e => { update({ Country: e.target.value }); setLineups(null); }}
+                                    onChange={onCountry}
                                     fullWidth
                                     slotProps={{ input: { startAdornment: <PlaceIcon sx={{ mr: 1, color: TEXT_TERTIARY }} /> }, ...fieldSlot }}
                                 >
@@ -301,7 +313,7 @@ const SchedulesDirectPage: FC<{ id: string | null; config: LiveTvOptions }> = ({
                                     <TextField
                                         label={globalize.translate('LabelZipCode')}
                                         value={info.ZipCode || ''}
-                                        onChange={e => update({ ZipCode: e.target.value })}
+                                        onChange={field.input('ZipCode')}
                                         sx={{ flex: 1 }}
                                         slotProps={fieldSlot}
                                     />
@@ -315,7 +327,7 @@ const SchedulesDirectPage: FC<{ id: string | null; config: LiveTvOptions }> = ({
                                     select
                                     label={globalize.translate('LabelLineup')}
                                     value={info.ListingsId || ''}
-                                    onChange={e => update({ ListingsId: e.target.value })}
+                                    onChange={field.input('ListingsId')}
                                     disabled={!lineupOptions.length}
                                     helperText={lineups && !lineups.length ? globalize.translate('LtfNoLineups') : undefined}
                                     fullWidth
@@ -347,9 +359,9 @@ export const Component = () => {
         <Page id='liveTvGuideProviderPage' title={name} className='mainAnimatedPage type-interior fullWidthContent'>
             <Box className='content-primary' sx={{ pb: 6 }}>
                 <PageHeader title={id ? name : globalize.translate('LtfAddGuide', name)} subtitle={subtitle} />
-                {isPending || !config ? <Loading /> : (
-                    isSd ? <SchedulesDirectPage key={id || 'new'} id={id} config={config} /> : <XmltvPage key={id || 'new'} id={id} config={config} />
-                )}
+                {(isPending || !config) && <Loading />}
+                {!isPending && config && isSd && <SchedulesDirectPage key={id || 'new'} id={id} config={config} />}
+                {!isPending && config && !isSd && <XmltvPage key={id || 'new'} id={id} config={config} />}
             </Box>
         </Page>
     );

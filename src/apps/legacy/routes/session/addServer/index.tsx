@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import CircularProgress from '@mui/material/CircularProgress';
@@ -14,6 +14,7 @@ import { useNavigate } from 'react-router-dom';
 import { useCustomLogo } from 'utils/customLogo';
 
 import globalize from 'lib/globalize';
+import { useTargetValue } from 'hooks/useHandlers';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
 import Dashboard from 'utils/dashboard';
 import WizardBackground from 'apps/wizard/components/WizardBackground';
@@ -31,7 +32,7 @@ const AddServerPage = () => {
     const [ connecting, setConnecting ] = useState(false);
     const [ error, setError ] = useState('');
 
-    const handleSubmit = async (e: React.FormEvent) => {
+    const handleSubmit = useCallback(async (e: React.FormEvent) => {
         e.preventDefault();
         setError('');
         setConnecting(true);
@@ -61,7 +62,9 @@ const AddServerPage = () => {
         } finally {
             setConnecting(false);
         }
-    };
+    }, [ navigate, serverUrl ]);
+    const onServerUrl = useTargetValue(setServerUrl);
+    const goBack = useCallback(() => navigate(-1), [ navigate ]);
 
     return (
         <Box sx={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', position: 'relative', p: 2 }}>
@@ -93,7 +96,7 @@ const AddServerPage = () => {
                         label={globalize.translate('LabelServerUrl')}
                         type='url'
                         value={serverUrl}
-                        onChange={e => setServerUrl(e.target.value)}
+                        onChange={onServerUrl}
                         required
                         fullWidth
                         variant='filled'
@@ -114,7 +117,7 @@ const AddServerPage = () => {
                             {globalize.translate('ButtonConnect')}
                         </Button>
                         <Button
-                            onClick={() => navigate(-1)}
+                            onClick={goBack}
                             startIcon={<ArrowBackIcon />}
                             sx={{ color: 'rgba(255,255,255,0.6)', border: '1px solid rgba(255,255,255,0.14)', borderRadius: 2, '&:hover': { borderColor: 'rgba(0,164,220,0.35)', color: '#00a4dc', bgcolor: 'rgba(0,164,220,0.08)' } }}
                         >

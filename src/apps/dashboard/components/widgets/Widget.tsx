@@ -25,6 +25,9 @@ type WidgetProps = {
 };
 
 /** Cosmic Dark dashboard widget: glass card with accent line, icon and a header linking to the full page. */
+/** The link in a header that opens or closes its card must not do that too. */
+const stopClick = (e: React.MouseEvent) => e.stopPropagation();
+
 const Widget = ({ title, href, icon, accentColor = '#00a4dc', bare = false, collapsible = false, defaultOpen = true, headerExtra, children }: WidgetProps) => {
     const [ open, setOpen ] = useState(defaultOpen);
     const onToggle = useCallback(() => setOpen(value => !value), []);
@@ -52,12 +55,13 @@ const Widget = ({ title, href, icon, accentColor = '#00a4dc', bare = false, coll
         color: accentColor, textDecoration: 'none', userSelect: 'none' as const
     };
 
+    const linkProps = href ? { component: RouterLink, to: href } : {};
     const header = collapsible ? (
         <Box onClick={onToggle} sx={{ ...headerSx, cursor: 'pointer', '&:hover': { background: 'rgba(255,255,255,0.03)' } }}>
             {headerContent}
             {href && (
                 <Tooltip title={title}>
-                    <IconButton aria-label={title} component={RouterLink} to={href} size='small' onClick={e => e.stopPropagation()}
+                    <IconButton aria-label={title} component={RouterLink} to={href} size='small' onClick={stopClick}
                         sx={{ color: accentColor, opacity: 0.7, '&:hover': { opacity: 1 } }}>
                         <OpenInNew sx={{ fontSize: '1rem' }} />
                     </IconButton>
@@ -67,7 +71,7 @@ const Widget = ({ title, href, icon, accentColor = '#00a4dc', bare = false, coll
         </Box>
     ) : (
         <Box
-            {...(href ? { component: RouterLink, to: href } : {})}
+            {...linkProps}
             sx={{
                 ...headerSx,
                 '& .widget-chevron': { transition: 'transform 0.2s' },

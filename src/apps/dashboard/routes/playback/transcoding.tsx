@@ -89,6 +89,13 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
 const threadOptions = [ '-1', ...Array.from({ length: 16 }, (_, i) => String(i + 1)), '0' ];
 
+/** The name of a number of threads: Auto, the most, or the number. */
+const threadLabel = (v: string) => {
+    if (v === '-1') return globalize.translate('Auto');
+    if (v === '0') return globalize.translate('OptionMax');
+    return v;
+};
+
 export const Component = () => {
     const { data: initialConfig, isPending, isError } = useNamedConfiguration<EncodingOptions>(CONFIG_KEY);
     const { data: sessions } = useLiveSessions();
@@ -117,6 +124,11 @@ export const Component = () => {
     const setFlag = useCallback((name: keyof EncodingOptions) => (value: boolean) => {
         setConfig(c => ({ ...c, [name]: value }));
     }, []);
+    /** A chip of the 10-bit decoding options turns its option on or off. */
+    const toggleFlagChip = useCallback((e: React.MouseEvent<HTMLElement>) => {
+        const name = e.currentTarget.dataset.flag as keyof EncodingOptions | undefined;
+        if (name) setConfig(c => ({ ...c, [name]: !c?.[name] }));
+    }, []);
 
     const toggleCodec = useCallback((codec: string) => {
         setConfig(c => {
@@ -127,6 +139,11 @@ export const Component = () => {
             };
         });
     }, []);
+
+    const toggleCodecChip = useCallback((e: React.MouseEvent<HTMLElement>) => {
+        const codec = e.currentTarget.dataset.codec;
+        if (codec) toggleCodec(codec);
+    }, [ toggleCodec ]);
 
     const onAlertClose = useCallback(() => setIsAlertOpen(false), []);
     const closeSaved = useCallback(() => setSaved(false), []);
@@ -264,11 +281,11 @@ export const Component = () => {
                                                 <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
                                                     {availableCodecs.map(codec => {
                                                         const active = (config.HardwareDecodingCodecs || []).includes(codec.codec);
-                                                        return <Chip key={codec.codec} label={codec.name} onClick={() => toggleCodec(codec.codec)} sx={chipSx(active, COLORS.hardware)} />;
+                                                        return <Chip key={codec.codec} label={codec.name} data-codec={codec.codec} onClick={toggleCodecChip} sx={chipSx(active, COLORS.hardware)} />;
                                                     })}
                                                     {extraDecoding.map(opt => {
                                                         const active = !!config[opt.key];
-                                                        return <Chip key={opt.key} label={opt.label} onClick={() => setFlag(opt.key)(!active)} sx={chipSx(active, COLORS.hardware)} />;
+                                                        return <Chip key={opt.key} label={opt.label} data-flag={opt.key} onClick={toggleFlagChip} sx={chipSx(active, COLORS.hardware)} />;
                                                     })}
                                                 </Box>
                                             </Box>
@@ -402,7 +419,7 @@ export const Component = () => {
                                             <TextField name='EncodingThreadCount' value={config.EncodingThreadCount} onChange={onConfigChange} label={globalize.translate('LabelTranscodingThreadCount')} helperText={globalize.translate('LabelTranscodingThreadCountHelp')} select>
                                                 {threadOptions.map(v => (
                                                     <MenuItem key={v} value={v}>
-                                                        {v === '-1' ? globalize.translate('Auto') : v === '0' ? globalize.translate('OptionMax') : v}
+                                                        {threadLabel(v)}
                                                     </MenuItem>
                                                 ))}
                                             </TextField>

@@ -138,7 +138,7 @@ export const Component = () => {
         const map = new Map<string, number>();
         (packages || []).forEach(p => {
             const urls = new Set((p.versions || []).map(v => v.repositoryUrl).filter(Boolean) as string[]);
-            urls.forEach(u => map.set(u, (map.get(u) || 0) + 1));
+            for (const u of urls) map.set(u, (map.get(u) || 0) + 1);
         });
         return map;
     }, [ packages ]);

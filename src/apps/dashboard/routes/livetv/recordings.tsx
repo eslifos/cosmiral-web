@@ -29,6 +29,7 @@ import Loading from 'components/loading/LoadingComponent';
 import Page from 'components/Page';
 import { QUERY_KEY, useNamedConfiguration } from 'hooks/useNamedConfiguration';
 import globalize from 'lib/globalize';
+import { useSetTo, useTargetValue } from 'hooks/useHandlers';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
 import type { ActionData } from 'types/actionData';
 import { queryClient } from 'utils/query/queryClient';
@@ -53,30 +54,40 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
 type PathField = 'RecordingPath' | 'MovieRecordingPath' | 'SeriesRecordingPath' | 'RecordingPostProcessor';
 
-const PathInput: FC<{ name: PathField; label: string; helperText?: string; value?: string | null; onChange: (e: React.ChangeEvent<HTMLInputElement>) => void; onBrowse: (field: PathField) => void; placeholder?: string }> = ({ name, label, helperText, value, onChange, onBrowse, placeholder }) => (
-    <TextField
-        name={name}
-        label={label}
-        helperText={helperText}
-        value={value || ''}
-        placeholder={placeholder}
-        onChange={onChange}
-        fullWidth
-        slotProps={{
-            input: {
-                sx: { fontFamily: value ? 'monospace' : undefined, fontSize: '0.88rem' },
-                endAdornment: (
-                    <InputAdornment position='end'>
-                        <IconButton edge='end' onClick={() => onBrowse(name)} title={globalize.translate('ButtonSelectDirectory')}>
-                            <FolderOpenIcon />
-                        </IconButton>
-                    </InputAdornment>
-                )
-            },
-            inputLabel: { shrink: true }
-        }}
-    />
-);
+/** The folder without the slashes at its end. */
+const trimSeparators = (path: string) => {
+    let end = path.length;
+    while (end > 0 && (path[end - 1] === '/' || path[end - 1] === '\\')) end--;
+    return path.slice(0, end);
+};
+
+const PathInput: FC<{ name: PathField; label: string; helperText?: string; value?: string | null; onChange: (e: React.ChangeEvent<HTMLInputElement>) => void; onBrowse: (field: PathField) => void; placeholder?: string }> = ({ name, label, helperText, value, onChange, onBrowse, placeholder }) => {
+    const browse = useSetTo(onBrowse, name);
+    return (
+        <TextField
+            name={name}
+            label={label}
+            helperText={helperText}
+            value={value || ''}
+            placeholder={placeholder}
+            onChange={onChange}
+            fullWidth
+            slotProps={{
+                input: {
+                    sx: { fontFamily: value ? 'monospace' : undefined, fontSize: '0.88rem' },
+                    endAdornment: (
+                        <InputAdornment position='end'>
+                            <IconButton edge='end' onClick={browse} title={globalize.translate('ButtonSelectDirectory')}>
+                                <FolderOpenIcon />
+                            </IconButton>
+                        </InputAdornment>
+                    )
+                },
+                inputLabel: { shrink: true }
+            }}
+        />
+    );
+};
 
 /** Bar that shows how much earlier / later a recording starts and stops. */
 const PaddingPreview: FC<{ pre: number; post: number }> = ({ pre, post }) => {
@@ -129,6 +140,11 @@ export const Component = () => {
     }, [ actionData ]);
 
     const update = useCallback((patch: Partial<LiveTvOptions>) => setConfig(c => ({ ...c, ...patch })), []);
+    const onGuideDays = useCallback((e: React.ChangeEvent<HTMLInputElement>) => update({ GuideDays: e.target.value ? parseInt(e.target.value, 10) : null }), [ update ]);
+    const onSaveNfo = useCallback((v: boolean) => update({ SaveRecordingNFO: v }), [ update ]);
+    const onSaveImages = useCallback((v: boolean) => update({ SaveRecordingImages: v }), [ update ]);
+    const onPre = useTargetValue(setPre);
+    const onPost = useTargetValue(setPost);
 
     const onChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
         update({ [e.target.name]: e.target.value });
@@ -161,7 +177,7 @@ export const Component = () => {
 
     const base = config.RecordingPath || '';
     const sep = base.includes('\\') ? '\\' : '/';
-    const defaultSub = (name: string) => (base ? `${base.replace(/[\\/]+$/, '')}${sep}${name}` : '');
+    const defaultSub = (name: string) => (base ? `${trimSeparators(base)}${sep}${name}` : '');
 
     return (
         <Page id='liveTvSettingsPage' title={globalize.translate('HeaderDVR')} className='mainAnimatedPage type-interior fullWidthContent'>
@@ -187,7 +203,7 @@ export const Component = () => {
                                         name='GuideDays'
                                         label={globalize.translate('LabelNumberOfGuideDays')}
                                         value={config.GuideDays ? String(config.GuideDays) : ''}
-                                        onChange={e => update({ GuideDays: e.target.value ? parseInt(e.target.value, 10) : null })}
+                                        onChange={onGuideDays}
                                         fullWidth
                                         slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
                                     >
@@ -208,8 +224,8 @@ export const Component = () => {
 
                                 <SectionCard title={globalize.translate('HeaderRecordingMetadataSaving')} icon={<ImageIcon />} accentColor='#66bb6a'>
                                     <Stack spacing={1.25}>
-                                        <ToggleRow label={globalize.translate('SaveRecordingNFO')} description={globalize.translate('SaveRecordingNFOHelp')} checked={!!config.SaveRecordingNFO} onChange={v => update({ SaveRecordingNFO: v })} color='#66bb6a' />
-                                        <ToggleRow label={globalize.translate('SaveRecordingImages')} description={globalize.translate('SaveRecordingImagesHelp')} checked={!!config.SaveRecordingImages} onChange={v => update({ SaveRecordingImages: v })} color='#66bb6a' />
+                                        <ToggleRow label={globalize.translate('SaveRecordingNFO')} description={globalize.translate('SaveRecordingNFOHelp')} checked={!!config.SaveRecordingNFO} onChange={onSaveNfo} color='#66bb6a' />
+                                        <ToggleRow label={globalize.translate('SaveRecordingImages')} description={globalize.translate('SaveRecordingImagesHelp')} checked={!!config.SaveRecordingImages} onChange={onSaveImages} color='#66bb6a' />
                                     </Stack>
                                 </SectionCard>
                             </Column>
@@ -222,14 +238,14 @@ export const Component = () => {
                                                 type='number'
                                                 label={globalize.translate('LabelStartWhenPossible')}
                                                 value={pre}
-                                                onChange={e => setPre(e.target.value)}
+                                                onChange={onPre}
                                                 slotProps={{ htmlInput: { min: 0, max: 120 }, input: { endAdornment: <InputAdornment position='end'>{globalize.translate('MinutesBefore')}</InputAdornment> } }}
                                             />
                                             <TextField
                                                 type='number'
                                                 label={globalize.translate('LabelStopWhenPossible')}
                                                 value={post}
-                                                onChange={e => setPost(e.target.value)}
+                                                onChange={onPost}
                                                 slotProps={{ htmlInput: { min: 0, max: 240 }, input: { endAdornment: <InputAdornment position='end'>{globalize.translate('MinutesAfter')}</InputAdornment> } }}
                                             />
                                         </Box>

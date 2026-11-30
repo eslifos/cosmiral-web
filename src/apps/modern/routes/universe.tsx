@@ -5,7 +5,7 @@
 import type { BaseItemDto } from '@jellyfin/sdk/lib/generated-client/models/base-item-dto';
 import { ImageType } from '@jellyfin/sdk/lib/generated-client/models/image-type';
 import { getImageApi } from '@jellyfin/sdk/lib/utils/api/image-api';
-import React, { type FC, useEffect, useMemo, useState } from 'react';
+import React, { type FC, useCallback, useEffect, useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import CircularProgress from '@mui/material/CircularProgress';
@@ -30,10 +30,18 @@ import globalize from 'lib/globalize';
 import { normId, useUniverse, useUniverseItems } from '../components/Universes/api';
 import UniverseEditor from '../components/Universes/UniverseEditor';
 import { glassCard, MediaCard, PersonCard, RowSection } from '../components/Universes/UniverseParts';
+import { countsOf, sourceKey, yearsOf } from '../components/Universes/summaryText';
+import { useSetTo } from 'hooks/useHandlers';
 import { readPref, writePref } from 'utils/syncedPrefs';
 import { scrollBehavior } from 'utils/reducedMotion';
 
 const t = (key: string, ...args: (string | number)[]) => globalize.translate(key, ...args);
+
+/** Up to the timeline of the universe. */
+const goToTimeline = () => document.getElementById('universeTimeline')?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
+
+/** Series or movie, under a card of the timeline. */
+const kindText = (item: BaseItemDto) => (item.Type === 'Series' ? t('UniSeriesOne') : t('UniMovie'));
 const ROTATE_MS = 9000;
 const ORDER_KEY = 'universeOrder';
 
@@ -76,7 +84,7 @@ const Universe: FC = () => {
         return () => window.clearTimeout(timer);
     }, [ slide, backdrops.length ]);
 
-    const changeOrder = (value: Order | null) => {
+    const changeOrder = useCallback((_e: React.MouseEvent, value: Order | null) => {
         if (!value) return;
         setOrder(value);
         try {
@@ -84,7 +92,13 @@ const Universe: FC = () => {
         } catch {
             // ignore
         }
-    };
+    }, []);
+    const startEditing = useSetTo(setEditing, true);
+    const stopEditing = useSetTo(setEditing, false);
+    const onSaved = useCallback((saved: { Id: string }) => {
+        if (saved.Id !== id) navigate(`/universe?id=${encodeURIComponent(saved.Id)}`);
+    }, [ id, navigate ]);
+    const showSlide = useCallback((e: React.MouseEvent<HTMLElement>) => setSlide(Number(e.currentTarget.dataset.slide)), []);
 
     if (isLoading || !api) {
         return (
@@ -107,13 +121,8 @@ const Universe: FC = () => {
 
     const s = data.Summary;
     const timeline = list(order === 'chrono' ? data.ChronologicalOrder : data.ReleaseOrder);
-    const meta = [
-        s.MovieCount ? t(s.MovieCount === 1 ? 'UniCountMovie' : 'UniCountMovies', s.MovieCount) : '',
-        s.SeriesCount ? t(s.SeriesCount === 1 ? 'UniCountSeriesOne' : 'UniCountSeries', s.SeriesCount) : '',
-        s.AlbumCount ? t(s.AlbumCount === 1 ? 'UniCountAlbum' : 'UniCountAlbums', s.AlbumCount) : '',
-        s.FirstYear ? (s.LastYear && s.LastYear !== s.FirstYear ? `${s.FirstYear}–${s.LastYear}` : String(s.FirstYear)) : ''
-    ].filter(Boolean);
-    const sourceLabel = t(s.Source === 'auto' ? 'UniSourceAuto' : (s.Source === 'custom' ? 'UniSourceCustom' : 'UniSourceBuiltin'));
+    const meta = [ ...countsOf(s), yearsOf(s) ].filter(Boolean);
+    const sourceLabel = t(sourceKey(s.Source));
     const glassButton = {
         borderRadius: '999px', px: 2.4, py: 1, fontWeight: 800, color: '#fff', textTransform: 'none',
         background: 'rgba(8,10,22,0.62)', border: '1px solid rgba(0,164,220,0.3)', backdropFilter: 'blur(16px)',
@@ -164,17 +173,17 @@ const Universe: FC = () => {
                     )}
                     <Box sx={{ display: 'flex', gap: 1.2, mt: 2.5, flexWrap: 'wrap' }}>
                         <Button startIcon={<TimelineRoundedIcon />} sx={glassButton}
-                            onClick={() => document.getElementById('universeTimeline')?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' })}>
+                            onClick={goToTimeline}>
                             {t('UniTimeline')}
                         </Button>
                         {isAdmin && (
-                            <Button startIcon={<EditRoundedIcon />} sx={glassButton} onClick={() => setEditing(true)}>{t('Edit')}</Button>
+                            <Button startIcon={<EditRoundedIcon />} sx={glassButton} onClick={startEditing}>{t('Edit')}</Button>
                         )}
                     </Box>
                     {backdrops.length > 1 && (
                         <Box sx={{ display: 'flex', gap: 0.8, mt: 2.5 }}>
                             {backdrops.map((bid, i) => (
-                                <Box key={bid} component='button' aria-label={String(i + 1)} onClick={() => setSlide(i)} sx={{
+                                <Box key={bid} component='button' aria-label={String(i + 1)} data-slide={i} onClick={showSlide} sx={{
                                     width: i === slide ? 26 : 8, height: 8, p: 0, border: 0, borderRadius: '999px', cursor: 'pointer',
                                     background: i === slide ? '#00a4dc' : 'rgba(255,255,255,0.35)', transition: 'all 0.3s'
                                 }} />
@@ -191,7 +200,7 @@ const Universe: FC = () => {
                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1, flexWrap: 'wrap' }}>
                             <TimelineRoundedIcon sx={{ color: '#00a4dc' }} />
                             <Typography component='h2' sx={{ fontSize: '1.25rem', fontWeight: 800, flex: 1 }}>{t('UniTimeline')}</Typography>
-                            <ToggleButtonGroup size='small' exclusive value={order} onChange={(_, v: Order | null) => changeOrder(v)}
+                            <ToggleButtonGroup size='small' exclusive value={order} onChange={changeOrder}
                                 sx={{ '& .MuiToggleButton-root': { textTransform: 'none', fontWeight: 700, px: 1.6, borderRadius: '999px !important', border: '1px solid rgba(255,255,255,0.14) !important', mx: 0.3 },
                                     '& .Mui-selected': { background: 'rgba(0,164,220,0.22) !important', color: '#fff !important', borderColor: '#00a4dc !important' } }}>
                                 <ToggleButton value='release'>{t('UniOrderRelease')}</ToggleButton>
@@ -213,7 +222,7 @@ const Universe: FC = () => {
                                         {order === 'chrono' ? `#${i + 1}` : (item.ProductionYear || '')}
                                     </Typography>
                                     <MediaCard item={item} width={140}
-                                        caption={order === 'chrono' ? item.ProductionYear : (item.Type === 'Series' ? t('UniSeriesOne') : t('UniMovie'))} />
+                                        caption={order === 'chrono' ? item.ProductionYear : kindText(item)} />
                                 </Box>
                             ))}
                         </Box>
@@ -262,8 +271,8 @@ const Universe: FC = () => {
             {isAdmin && (
                 <UniverseEditor
                     open={editing}
-                    onClose={() => setEditing(false)}
-                    onSaved={saved => { if (saved.Id !== id) navigate(`/universe?id=${encodeURIComponent(saved.Id)}`); }}
+                    onClose={stopEditing}
+                    onSaved={onSaved}
                     definition={data.Definition}
                     details={data}
                     items={items}

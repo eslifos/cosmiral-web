@@ -50,6 +50,7 @@ import Page from 'components/Page';
 import { useApi } from 'hooks/useApi';
 import { useUsersDetails } from 'hooks/useUsers';
 import globalize from 'lib/globalize';
+import { useTargetValue } from 'hooks/useHandlers';
 
 import { PageHeader, StatTile } from '../../components/cosmic';
 import { readPref, writePref } from 'utils/syncedPrefs';
@@ -122,7 +123,10 @@ export const Component = () => {
     ), [ devices ]);
 
     const stats = useMemo(() => {
-        let online = 0, playing = 0, today = 0, inactive = 0;
+        let online = 0;
+        let playing = 0;
+        let today = 0;
+        let inactive = 0;
         for (const d of devices) {
             const status = getStatus(d, d.Id ? sessions[d.Id] : undefined);
             if (status === 'playing') playing++;
@@ -174,6 +178,11 @@ export const Component = () => {
     }, []);
 
     const toggleFilter = (value: Filter) => () => setFilter(current => (current === value ? 'all' : value));
+    const showAll = useCallback(() => setFilter('all'), []);
+    const onSearch = useTargetValue(setSearch);
+    const onUserFilter = useTargetValue(setUserFilter);
+    const onAppFilter = useTargetValue(setAppFilter);
+    const onSort = useTargetValue<Sort>(setSort);
 
     const onConfirmDelete = useCallback(() => {
         if (deviceToDelete?.Id) deleteDevice.mutate({ id: [ deviceToDelete.Id ] });
@@ -230,6 +239,7 @@ export const Component = () => {
         onDelete: setDeviceToDelete,
         onMessage: setMessageSession
     };
+    const deviceList = view === 'table' ? <DeviceTableView {...viewProps} /> : <DeviceCardsView {...viewProps} />;
 
     return (
         <Page id='devicesPage' title={globalize.translate('HeaderDevices')} className='mainAnimatedPage type-interior fullWidthContent'>
@@ -274,7 +284,7 @@ export const Component = () => {
                 ) : (
                     <>
                         <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(190px, 1fr))', gap: 2, mb: 2.5 }}>
-                            <StatTile icon={<DevicesIcon />} label={globalize.translate('DevTotal')} value={stats.total} color='#00a4dc' active={filter === 'all'} onClick={() => setFilter('all')} />
+                            <StatTile icon={<DevicesIcon />} label={globalize.translate('DevTotal')} value={stats.total} color='#00a4dc' active={filter === 'all'} onClick={showAll} />
                             <StatTile icon={<WifiTetheringIcon />} label={globalize.translate('DevOnline')} value={stats.online} color='#4caf50' active={filter === 'online'} onClick={toggleFilter('online')} />
                             <StatTile icon={<PlayCircleIcon />} label={globalize.translate('DevPlaying')} value={stats.playing} color='#26c6da' active={filter === 'playing'} onClick={toggleFilter('playing')} />
                             <StatTile icon={<AppsIcon />} label={globalize.translate('DevActiveToday')} value={stats.today} color='#aa5cc3' active={filter === 'today'} onClick={toggleFilter('today')} />
@@ -286,7 +296,7 @@ export const Component = () => {
                                 size='small'
                                 placeholder={globalize.translate('DevSearch')}
                                 value={search}
-                                onChange={e => setSearch(e.target.value)}
+                                onChange={onSearch}
                                 sx={{ flex: '1 1 240px' }}
                                 slotProps={{
                                     input: {
@@ -295,15 +305,15 @@ export const Component = () => {
                                     }
                                 }}
                             />
-                            <TextField select size='small' value={userFilter} onChange={e => setUserFilter(e.target.value)} sx={{ minWidth: 160 }} slotProps={{ select: { displayEmpty: true } }}>
+                            <TextField select size='small' value={userFilter} onChange={onUserFilter} sx={{ minWidth: 160 }} slotProps={{ select: { displayEmpty: true } }}>
                                 <MenuItem value=''>{globalize.translate('DevAllUsers')}</MenuItem>
                                 {userOptions.map(u => <MenuItem key={u} value={u}>{u}</MenuItem>)}
                             </TextField>
-                            <TextField select size='small' value={appFilter} onChange={e => setAppFilter(e.target.value)} sx={{ minWidth: 160 }} slotProps={{ select: { displayEmpty: true } }}>
+                            <TextField select size='small' value={appFilter} onChange={onAppFilter} sx={{ minWidth: 160 }} slotProps={{ select: { displayEmpty: true } }}>
                                 <MenuItem value=''>{globalize.translate('DevAllApps')}</MenuItem>
                                 {appNames.map(a => <MenuItem key={a} value={a}>{a}</MenuItem>)}
                             </TextField>
-                            <TextField select size='small' value={sort} onChange={e => setSort(e.target.value as Sort)} sx={{ minWidth: 170 }}>
+                            <TextField select size='small' value={sort} onChange={onSort} sx={{ minWidth: 170 }}>
                                 <MenuItem value='activity'>{globalize.translate('DevSortActivity')}</MenuItem>
                                 <MenuItem value='name'>{globalize.translate('DevSortName')}</MenuItem>
                                 <MenuItem value='user'>{globalize.translate('DevSortUser')}</MenuItem>
@@ -324,7 +334,7 @@ export const Component = () => {
                                 <DevicesIcon sx={{ fontSize: 48, color: 'rgba(0,164,220,0.5)', mb: 1 }} />
                                 <Typography sx={{ color: 'rgba(255,255,255,0.6)' }}>{globalize.translate('DevNoResults')}</Typography>
                             </Paper>
-                        ) : view === 'table' ? <DeviceTableView {...viewProps} /> : <DeviceCardsView {...viewProps} />}
+                        ) : deviceList}
                     </>
                 )}
             </Box>

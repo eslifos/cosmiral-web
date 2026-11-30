@@ -248,75 +248,75 @@ const Access = ({ userId }: AccessProps) => {
             />
             <form className='userLibraryAccessForm'>
                 <div className='uecGrid'>
-                <AccessContainer
-                    containerClassName='folderAccessContainer'
-                    headerTitle='HeaderLibraryAccess'
-                    checkBoxClassName='chkEnableAllFolders'
-                    checkBoxTitle='OptionEnableAccessToAllLibraries'
-                    listContainerClassName='folderAccessListContainer'
-                    accessClassName='folderAccess'
-                    listTitle='HeaderLibraries'
-                    description='LibraryAccessHelp'
-                >
-                    {mediaFoldersItems.map(Item => (
-                        <CheckBoxElement
-                            key={Item.Id}
-                            className='chkFolder'
-                            itemId={Item.Id}
-                            itemName={Item.Name}
-                            itemCheckedAttribute={Item.checkedAttribute}
-                        />
-                    ))}
-                </AccessContainer>
+                    <AccessContainer
+                        containerClassName='folderAccessContainer'
+                        headerTitle='HeaderLibraryAccess'
+                        checkBoxClassName='chkEnableAllFolders'
+                        checkBoxTitle='OptionEnableAccessToAllLibraries'
+                        listContainerClassName='folderAccessListContainer'
+                        accessClassName='folderAccess'
+                        listTitle='HeaderLibraries'
+                        description='LibraryAccessHelp'
+                    >
+                        {mediaFoldersItems.map(Item => (
+                            <CheckBoxElement
+                                key={Item.Id}
+                                className='chkFolder'
+                                itemId={Item.Id}
+                                itemName={Item.Name}
+                                itemCheckedAttribute={Item.checkedAttribute}
+                            />
+                        ))}
+                    </AccessContainer>
 
-                <AccessContainer
-                    containerClassName='channelAccessContainer hide'
-                    headerTitle='HeaderChannelAccess'
-                    checkBoxClassName='chkEnableAllChannels'
-                    checkBoxTitle='OptionEnableAccessToAllChannels'
-                    listContainerClassName='channelAccessListContainer'
-                    accessClassName='channelAccess'
-                    listTitle='Channels'
-                    description='ChannelAccessHelp'
-                >
-                    {channelsItems.map(Item => (
-                        <CheckBoxElement
-                            key={Item.Id}
-                            className='chkChannel'
-                            itemId={Item.Id}
-                            itemName={Item.Name}
-                            itemCheckedAttribute={Item.checkedAttribute}
-                        />
-                    ))}
-                </AccessContainer>
+                    <AccessContainer
+                        containerClassName='channelAccessContainer hide'
+                        headerTitle='HeaderChannelAccess'
+                        checkBoxClassName='chkEnableAllChannels'
+                        checkBoxTitle='OptionEnableAccessToAllChannels'
+                        listContainerClassName='channelAccessListContainer'
+                        accessClassName='channelAccess'
+                        listTitle='Channels'
+                        description='ChannelAccessHelp'
+                    >
+                        {channelsItems.map(Item => (
+                            <CheckBoxElement
+                                key={Item.Id}
+                                className='chkChannel'
+                                itemId={Item.Id}
+                                itemName={Item.Name}
+                                itemCheckedAttribute={Item.checkedAttribute}
+                            />
+                        ))}
+                    </AccessContainer>
 
-                <AccessContainer
-                    containerClassName='deviceAccessContainer hide'
-                    headerTitle='HeaderDeviceAccess'
-                    checkBoxClassName='chkEnableAllDevices'
-                    checkBoxTitle='OptionEnableAccessFromAllDevices'
-                    listContainerClassName='deviceAccessListContainer'
-                    accessClassName='deviceAccess'
-                    listTitle='HeaderDevices'
-                    description='DeviceAccessHelp'
-                >
-                    {devicesItems.map(Item => (
-                        <CheckBoxElement
-                            key={Item.Id}
-                            className='chkDevice'
-                            itemId={Item.Id}
-                            itemName={
-                                [
-                                    Item.CustomName || Item.Name,
-                                    Item.AppName
-                                ]
-                                    .filter(Boolean)
-                                    .join(' - ')
-                            }
-                            itemCheckedAttribute={Item.checkedAttribute}
-                        />
-                    ))}
-                </AccessContainer>
+                    <AccessContainer
+                        containerClassName='deviceAccessContainer hide'
+                        headerTitle='HeaderDeviceAccess'
+                        checkBoxClassName='chkEnableAllDevices'
+                        checkBoxTitle='OptionEnableAccessFromAllDevices'
+                        listContainerClassName='deviceAccessListContainer'
+                        accessClassName='deviceAccess'
+                        listTitle='HeaderDevices'
+                        description='DeviceAccessHelp'
+                    >
+                        {devicesItems.map(Item => (
+                            <CheckBoxElement
+                                key={Item.Id}
+                                className='chkDevice'
+                                itemId={Item.Id}
+                                itemName={
+                                    [
+                                        Item.CustomName || Item.Name,
+                                        Item.AppName
+                                    ]
+                                        .filter(Boolean)
+                                        .join(' - ')
+                                }
+                                itemCheckedAttribute={Item.checkedAttribute}
+                            />
+                        ))}
+                    </AccessContainer>
                 </div>
                 <div className='uecActions'>
                     <Button

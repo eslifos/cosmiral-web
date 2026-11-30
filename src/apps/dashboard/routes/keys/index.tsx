@@ -33,6 +33,7 @@ import InputDialog from 'components/InputDialog';
 import Loading from 'components/loading/LoadingComponent';
 import Page from 'components/Page';
 import globalize from 'lib/globalize';
+import { useTargetValue } from 'hooks/useHandlers';
 import { getLocaleWithSuffix } from 'utils/dateFnsLocale';
 
 import { PageHeader, SectionCard, StatTile } from '../../components/cosmic';
@@ -74,6 +75,14 @@ const useCopy = () => {
     return { copied, copy };
 };
 
+/** How the key has been used, from the time since its last use. */
+const usageOf = (age: number | undefined) => {
+    if (age === undefined) return { label: globalize.translate('KeyNeverUsed'), color: '#90a4ae' };
+    if (age < ACTIVE_DAYS * DAY) return { label: globalize.translate('KeyActive'), color: '#4caf50' };
+    if (age > IDLE_DAYS * DAY) return { label: globalize.translate('KeyIdle'), color: '#ff9800' };
+    return { label: globalize.translate('KeyRecent'), color: '#26c6da' };
+};
+
 const KeyCard: FC<{ apiKey: AuthenticationInfo; isNew: boolean; onRevoke: (token: string) => void }> = ({ apiKey, isNew, onRevoke }) => {
     const [ visible, setVisible ] = useState(isNew);
     const { copied, copy } = useCopy();
@@ -81,10 +90,8 @@ const KeyCard: FC<{ apiKey: AuthenticationInfo; isNew: boolean; onRevoke: (token
     const color = colorFor(apiKey.AppName);
     const used = lastUse(apiKey);
     const age = used ? Date.now() - used : undefined;
-    let usage = { label: globalize.translate('KeyNeverUsed'), color: '#90a4ae' };
-    if (age !== undefined && age < ACTIVE_DAYS * DAY) usage = { label: globalize.translate('KeyActive'), color: '#4caf50' };
-    else if (age !== undefined && age > IDLE_DAYS * DAY) usage = { label: globalize.translate('KeyIdle'), color: '#ff9800' };
-    else if (age !== undefined) usage = { label: globalize.translate('KeyRecent'), color: '#26c6da' };
+    const usage = usageOf(age);
+    const borderColor = isNew ? '#4caf50aa' : `${color}33`;
 
     const toggle = useCallback(() => setVisible(v => !v), []);
     const doCopy = useCallback(() => copy('k', token), [ copy, token ]);
@@ -93,7 +100,7 @@ const KeyCard: FC<{ apiKey: AuthenticationInfo; isNew: boolean; onRevoke: (token
     return (
         <Paper elevation={0} sx={{
             position: 'relative', overflow: 'hidden', p: 2, display: 'flex', flexDirection: 'column', gap: 1.5, borderRadius: '16px',
-            border: `1px solid ${isNew ? '#4caf50aa' : `${color}33`}`, boxShadow: isNew ? '0 0 24px #4caf5040' : '0 8px 28px rgba(0,0,0,0.3)',
+            border: `1px solid ${borderColor}`, boxShadow: isNew ? '0 0 24px #4caf5040' : '0 8px 28px rgba(0,0,0,0.3)',
             transition: 'border-color 0.2s', '&:hover': { borderColor: `${color}77` }
         }}>
             <Box sx={{ position: 'absolute', top: 0, left: '1.25rem', right: '1.25rem', height: '2px', background: `linear-gradient(90deg, transparent, ${color}, transparent)` }} />
@@ -211,6 +218,17 @@ export const Component = () => {
         revokeKey.mutate({ key: toRevoke }, { onSettled: () => setToRevoke('') });
     }, [ revokeKey, toRevoke ]);
     const toggleFilter = useCallback((f: Filter) => setFilter(cur => (cur === f ? 'all' : f)), []);
+    const showAll = useCallback(() => setFilter('all'), []);
+    const toggleActive = useCallback(() => toggleFilter('active'), [ toggleFilter ]);
+    const toggleIdle = useCallback(() => toggleFilter('idle'), [ toggleFilter ]);
+    const toggleNever = useCallback(() => toggleFilter('never'), [ toggleFilter ]);
+    const copyNew = useCallback(() => copy('new', newToken ?? ''), [ copy, newToken ]);
+    const copyExample = useCallback((e: React.MouseEvent<HTMLElement>) => {
+        const { id = '', code = '' } = e.currentTarget.dataset;
+        copy(id, code);
+    }, [ copy ]);
+    const onQuery = useTargetValue(setQuery);
+    const onSort = useTargetValue<Sort>(setSort);
 
     if (isLoading) return <Loading />;
 
@@ -240,7 +258,7 @@ export const Component = () => {
                         {revokeKey.isError && <Alert severity='error' sx={{ mb: 2 }}>{globalize.translate('KeyRevokeError')}</Alert>}
                         {newToken && (
                             <Alert severity='success' sx={{ mb: 2, alignItems: 'center' }} action={(
-                                <Button color='inherit' size='small' startIcon={<ContentCopyIcon />} onClick={() => copy('new', newToken)}>
+                                <Button color='inherit' size='small' startIcon={<ContentCopyIcon />} onClick={copyNew}>
                                     {globalize.translate(copied === 'new' ? 'LtvCopied' : 'KeyCopy')}
                                 </Button>
                             )}>
@@ -249,18 +267,18 @@ export const Component = () => {
                         )}
 
                         <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))', gap: 1.5, mb: 2.5 }}>
-                            <StatTile icon={<KeyIcon />} label={globalize.translate('KeyTotal')} value={stats.total} color='#00a4dc' active={filter === 'all'} onClick={() => setFilter('all')} />
-                            <StatTile icon={<BoltIcon />} label={globalize.translate('KeyActive7d')} value={stats.active} color='#4caf50' active={filter === 'active'} onClick={() => toggleFilter('active')} />
-                            <StatTile icon={<BedtimeIcon />} label={globalize.translate('KeyIdle90d')} value={stats.idle} color='#ff9800' active={filter === 'idle'} onClick={() => toggleFilter('idle')} />
-                            <StatTile icon={<KeyIcon />} label={globalize.translate('KeyNeverUsed')} value={stats.never} color='#90a4ae' active={filter === 'never'} onClick={() => toggleFilter('never')} />
+                            <StatTile icon={<KeyIcon />} label={globalize.translate('KeyTotal')} value={stats.total} color='#00a4dc' active={filter === 'all'} onClick={showAll} />
+                            <StatTile icon={<BoltIcon />} label={globalize.translate('KeyActive7d')} value={stats.active} color='#4caf50' active={filter === 'active'} onClick={toggleActive} />
+                            <StatTile icon={<BedtimeIcon />} label={globalize.translate('KeyIdle90d')} value={stats.idle} color='#ff9800' active={filter === 'idle'} onClick={toggleIdle} />
+                            <StatTile icon={<KeyIcon />} label={globalize.translate('KeyNeverUsed')} value={stats.never} color='#90a4ae' active={filter === 'never'} onClick={toggleNever} />
                             <StatTile icon={<AppsIcon />} label={globalize.translate('KeyApps')} value={stats.apps} color='#aa5cc3' />
                         </Box>
 
                         {keys.length > 0 && (
                             <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', mb: 2.5 }}>
-                                <TextField size='small' placeholder={globalize.translate('KeySearch')} value={query} onChange={e => setQuery(e.target.value)} sx={{ flex: '1 1 240px' }}
+                                <TextField size='small' placeholder={globalize.translate('KeySearch')} value={query} onChange={onQuery} sx={{ flex: '1 1 240px' }}
                                     slotProps={{ input: { startAdornment: <InputAdornment position='start'><SearchIcon fontSize='small' /></InputAdornment> } }} />
-                                <TextField select size='small' label={globalize.translate('LabelSortBy')} value={sort} onChange={e => setSort(e.target.value as Sort)} sx={{ minWidth: 170 }} slotProps={{ inputLabel: { shrink: true } }}>
+                                <TextField select size='small' label={globalize.translate('LabelSortBy')} value={sort} onChange={onSort} sx={{ minWidth: 170 }} slotProps={{ inputLabel: { shrink: true } }}>
                                     <MenuItem value='created'>{globalize.translate('HeaderDateIssued')}</MenuItem>
                                     <MenuItem value='used'>{globalize.translate('KeyLastUsed')}</MenuItem>
                                     <MenuItem value='name'>{globalize.translate('HeaderApp')}</MenuItem>
@@ -290,7 +308,7 @@ export const Component = () => {
                                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, p: 1, pl: 1.25, borderRadius: '10px', background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(255,255,255,0.06)' }}>
                                             <Typography sx={{ flex: 1, minWidth: 0, fontFamily: 'monospace', fontSize: '0.76rem', color: '#9be7ff', overflowX: 'auto', whiteSpace: 'nowrap' }}>{ex.code}</Typography>
                                             <Tooltip title={globalize.translate(copied === ex.id ? 'LtvCopied' : 'KeyCopy')}>
-                                                <IconButton aria-label={globalize.translate(copied === ex.id ? 'LtvCopied' : 'KeyCopy')} size='small' onClick={() => copy(ex.id, ex.code)}><ContentCopyIcon sx={{ fontSize: '1rem' }} /></IconButton>
+                                                <IconButton aria-label={globalize.translate(copied === ex.id ? 'LtvCopied' : 'KeyCopy')} size='small' data-id={ex.id} data-code={ex.code} onClick={copyExample}><ContentCopyIcon sx={{ fontSize: '1rem' }} /></IconButton>
                                             </Tooltip>
                                         </Box>
                                     </Box>
