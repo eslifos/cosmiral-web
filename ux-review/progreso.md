@@ -31,7 +31,7 @@ Lo actualiza `/aplicar-mejoras` después de cada mejora. Estados: **Pendiente**,
 |---|---|---|---|
 | C1 · Service worker sin código | jellyfin-web | Revisar | 1e7dd0e8f5 |
 | C2 · Pantalla en blanco sin conexión | jellyfin-web | Revisar | 1e7dd0e8f5 |
-| C3 · 5.6 MB de prueba de velocidad al abrir | jellyfin-web | Pendiente | |
+| C3 · 5.6 MB de prueba de velocidad al abrir | jellyfin-web | Hecho en simulación (ya estaba hecho en ese commit sin registrarse: no mide al abrir, en celular o ahorro de datos solo 500 KB con tope de calidad, resultado guardado 1 h por servidor; rendimiento: pruebaVelocidadKB 0 en celular y computadora, peso del Inicio en celular 2.4 MB (antes 8.5 MB); al reproducir mide una vez y el video arranca; pruebas unitarias ✅; falta ANDb con datos móviles: revisar el consumo) | 1e7dd0e8f5 |
 | C4 · Rendimiento en celular | jellyfin-web | Pendiente | |
 | A1 · Control remoto errático en TV | jellyfin-web | Revisar | c56f54d90a |
 | A2 · Calendario de Próximamente en celular | jellyfin-web | Pendiente | |
