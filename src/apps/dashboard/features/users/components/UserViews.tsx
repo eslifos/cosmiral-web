@@ -100,7 +100,8 @@ export const UserAvatar: FC<{ user: UserDto; size: number; ring?: boolean }> = (
             </Avatar>
             {isOnline(user) && (
                 <Tooltip title={globalize.translate('UsersOnline')}>
-                    <Box sx={{
+                    {/* A dot with a name (the tooltip): read as a picture */}
+                    <Box role='img' sx={{
                         position: 'absolute', right: size * 0.04, bottom: size * 0.04, width: Math.max(10, size * 0.18), height: Math.max(10, size * 0.18),
                         borderRadius: '50%', background: COLORS.online, border: '2px solid #0a0c18', boxShadow: `0 0 8px ${COLORS.online}`
                     }} />
@@ -148,6 +149,9 @@ interface ActionsProps {
     onDelete: (user: UserDto) => void;
 }
 
+/** The menu of a card opens without opening the user behind it. */
+const stopClick = (e: React.SyntheticEvent) => e.stopPropagation();
+
 export const UserActionsMenu: FC<ActionsProps> = ({ user, onDelete }) => {
     const navigate = useNavigate();
     const [ anchor, setAnchor ] = useState<HTMLElement | null>(null);
@@ -157,6 +161,10 @@ export const UserActionsMenu: FC<ActionsProps> = ({ user, onDelete }) => {
         setAnchor(e.currentTarget);
     }, []);
     const close = useCallback(() => setAnchor(null), []);
+    const remove = useCallback(() => {
+        setAnchor(null);
+        onDelete(user);
+    }, [ onDelete, user ]);
     const go = (tab: string) => () => {
         setAnchor(null);
         navigate(`/dashboard/users/${user.Id}/${tab}`);
@@ -168,7 +176,7 @@ export const UserActionsMenu: FC<ActionsProps> = ({ user, onDelete }) => {
                 sx={{ color: 'rgba(255,255,255,0.55)', '&:hover': { color: '#00a4dc', background: 'rgba(0,164,220,0.12)' } }}>
                 <MoreVertIcon fontSize='small' />
             </IconButton>
-            <Menu anchorEl={anchor} open={Boolean(anchor)} onClose={close} onClick={e => e.stopPropagation()}>
+            <Menu anchorEl={anchor} open={Boolean(anchor)} onClose={close} onClick={stopClick}>
                 <MenuItem onClick={go(UserTab.Profile)}>
                     <ListItemIcon><EditIcon fontSize='small' /></ListItemIcon>
                     <ListItemText>{globalize.translate('ButtonEditUser')}</ListItemText>
@@ -181,7 +189,7 @@ export const UserActionsMenu: FC<ActionsProps> = ({ user, onDelete }) => {
                     <ListItemIcon><FamilyRestroomIcon fontSize='small' /></ListItemIcon>
                     <ListItemText>{globalize.translate('ButtonParentalControl')}</ListItemText>
                 </MenuItem>
-                <MenuItem onClick={() => { setAnchor(null); onDelete(user); }} sx={{ color: '#ef5350 !important' }}>
+                <MenuItem onClick={remove} sx={{ color: '#ef5350 !important' }}>
                     <ListItemIcon><DeleteIcon fontSize='small' sx={{ color: '#ef5350' }} /></ListItemIcon>
                     <ListItemText>{globalize.translate('Delete')}</ListItemText>
                 </MenuItem>
@@ -197,9 +205,24 @@ interface ViewProps {
     onDelete: (user: UserDto) => void;
 }
 
+/** Opens the user of the card, row or avatar clicked (its id is in data-user-id). */
 const useOpenUser = () => {
     const navigate = useNavigate();
-    return useCallback((user: UserDto) => navigate(`/dashboard/users/${user.Id}/${UserTab.Profile}`), [ navigate ]);
+    return useCallback((e: React.MouseEvent<HTMLElement>) => {
+        const id = e.currentTarget.dataset.userId;
+        if (id) navigate(`/dashboard/users/${id}/${UserTab.Profile}`);
+    }, [ navigate ]);
+};
+
+/** A header of the table that sorts by it. */
+const SortHeader: FC<{ sortKey: UserSort; label: string; sort: UserSort; onSort: (sort: UserSort) => void }> = ({ sortKey, label, sort, onSort }) => {
+    const onClick = useCallback(() => onSort(sortKey), [ onSort, sortKey ]);
+    return (
+        <TableSortLabel active={sort === sortKey} direction={sortKey === 'name' ? 'asc' : 'desc'} onClick={onClick}
+            sx={{ '&.Mui-active, &:hover': { color: '#00a4dc !important' }, '& .MuiTableSortLabel-icon': { color: '#00a4dc !important' } }}>
+            {label}
+        </TableSortLabel>
+    );
 };
 
 /** Glass cards with avatar, chips and activity. */
@@ -211,7 +234,7 @@ export const UserCardsView: FC<ViewProps> = ({ users, onDelete, profileOf }) => 
             {users.map(user => {
                 const accent = getAccentFor(user);
                 return (
-                    <Paper key={user.Id} elevation={0} onClick={() => openUser(user)} sx={{
+                    <Paper key={user.Id} elevation={0} data-user-id={user.Id} onClick={openUser} sx={{
                         position: 'relative', overflow: 'hidden', cursor: 'pointer', p: 2, pt: 2.5,
                         transition: 'transform 0.2s, box-shadow 0.2s, border-color 0.2s',
                         '&:hover': { transform: 'translateY(-3px)', boxShadow: `0 14px 36px rgba(0,0,0,0.45), 0 0 22px ${accent}26`, borderColor: `${accent}66 !important` }
@@ -256,12 +279,7 @@ export const UserTableView: FC<ViewProps & { sort: UserSort; onSort: (sort: User
     const openUser = useOpenUser();
     const header = (key: UserSort | null, label: string) => (
         <TableCell>
-            {key ? (
-                <TableSortLabel active={sort === key} direction={key === 'name' ? 'asc' : 'desc'} onClick={() => onSort(key)}
-                    sx={{ '&.Mui-active, &:hover': { color: '#00a4dc !important' }, '& .MuiTableSortLabel-icon': { color: '#00a4dc !important' } }}>
-                    {label}
-                </TableSortLabel>
-            ) : label}
+            {key ? <SortHeader sortKey={key} label={label} sort={sort} onSort={onSort} /> : label}
         </TableCell>
     );
 
@@ -280,7 +298,7 @@ export const UserTableView: FC<ViewProps & { sort: UserSort; onSort: (sort: User
                 </TableHead>
                 <TableBody>
                     {users.map(user => (
-                        <TableRow key={user.Id} hover onClick={() => openUser(user)} sx={{ cursor: 'pointer' }}>
+                        <TableRow key={user.Id} hover data-user-id={user.Id} onClick={openUser} sx={{ cursor: 'pointer' }}>
                             <TableCell>
                                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
                                     <UserAvatar user={user} size={38} />
@@ -293,7 +311,7 @@ export const UserTableView: FC<ViewProps & { sort: UserSort; onSort: (sort: User
                             </TableCell>
                             <TableCell sx={{ color: 'rgba(255,255,255,0.7)', whiteSpace: 'nowrap' }}>{formatRelative(user.LastLoginDate)}</TableCell>
                             <TableCell><UserFlags user={user} /></TableCell>
-                            <TableCell align='right' onClick={e => e.stopPropagation()}>
+                            <TableCell align='right' onClick={stopClick}>
                                 <UserActionsMenu user={user} onDelete={onDelete} />
                             </TableCell>
                         </TableRow>
@@ -311,7 +329,7 @@ export const UserProfilesView: FC<ViewProps> = ({ users, onDelete, profileOf }) 
     return (
         <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 2.5 }}>
             {users.map(user => (
-                <Box key={user.Id} onClick={() => openUser(user)} sx={{
+                <Box key={user.Id} data-user-id={user.Id} onClick={openUser} sx={{
                     position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1, p: 2, borderRadius: '20px',
                     cursor: 'pointer', transition: 'background 0.2s, transform 0.2s',
                     '&:hover': { background: 'rgba(0,164,220,0.08)', transform: 'translateY(-3px)' },

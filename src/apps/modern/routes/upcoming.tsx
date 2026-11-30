@@ -214,7 +214,7 @@ const EntryChip: FC<{ e: Entry; compact?: boolean }> = ({ e, compact }) => {
                 <Typography noWrap sx={{ fontSize: compact ? minText('0.6rem') : minText('0.74rem'), color: 'rgba(255,255,255,0.55)' }}>{entryLine(e)}</Typography>
                 {!compact && i.Type === BaseItemKind.Episode && i.Name && <Typography noWrap sx={{ fontSize: minText('0.72rem'), color: TEXT_TERTIARY }}>{i.Name}</Typography>}
             </Box>
-            {isNew && <Box sx={{ px: 0.6, borderRadius: '6px', fontSize: minText('0.56rem'), fontWeight: 800, color: '#fff', background: '#aa5cc3', flexShrink: 0 }}>{globalize.translate('UpcNew')}</Box>}
+            {isNew && <Box sx={{ px: 0.6, borderRadius: '6px', fontSize: minText('0.56rem'), fontWeight: 800, color: '#fff', background: '#8e44ad', flexShrink: 0 }}>{globalize.translate('UpcNew')}</Box>}
             {e.available && <Typography sx={{ color: '#4caf50', fontSize: compact ? minText('0.7rem') : '0.9rem', flexShrink: 0 }} title={globalize.translate('UpcAvailable')}>✓</Typography>}
         </Box>
     );
@@ -255,7 +255,6 @@ const WeekDay: FC<{ day: Date; dayKeyOf: string; entries: Entry[]; today: boolea
             type='button'
             onClick={onClick}
             aria-pressed={selected}
-            aria-label={globalize.translate('UpcDayN', long, entries.length)}
             sx={{
                 all: 'unset', boxSizing: 'border-box', cursor: 'pointer', minWidth: 0, minHeight: 72, py: 1, borderRadius: '12px',
                 display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 0.5,
@@ -266,7 +265,11 @@ const WeekDay: FC<{ day: Date; dayKeyOf: string; entries: Entry[]; today: boolea
             <Typography component='span' aria-hidden='true' sx={{ fontSize: minText('0.72rem'), fontWeight: 700, textTransform: 'uppercase', color: 'rgba(255,255,255,0.6)' }}>
                 {day.toLocaleDateString(locale(), { weekday: 'narrow' })}
             </Typography>
-            <Typography component='span' aria-hidden='true' sx={{ fontSize: '1.05rem', fontWeight: 800, color: today ? '#00a4dc' : '#fff' }}>{day.getDate()}</Typography>
+            <Typography component='span' sx={{ fontSize: '1.05rem', fontWeight: 800, color: today ? '#00a4dc' : '#fff' }}>
+                {day.getDate()}
+                {/* Read "30 · Monday, November 30: 3 releases": the number seen, then the whole day */}
+                <span className='clipForScreenReader'> · {globalize.translate('UpcDayN', long, entries.length)}</span>
+            </Typography>
             <Box aria-hidden='true' sx={{ display: 'flex', gap: '3px', minHeight: 7 }}>
                 {entries.slice(0, 3).map(e => (
                     <Box key={e.key} sx={{ width: 7, height: 7, borderRadius: '50%', background: e.item.Type === BaseItemKind.Episode ? EP_COLOR : MOVIE_COLOR }} />
@@ -528,7 +531,7 @@ const UpcomingPage: FC = () => {
                                         }}>
                                             <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mb: 0.5 }}>
                                                 <Typography sx={{ fontSize: '0.8rem', fontWeight: 700, color: inMonth ? '#fff' : TEXT_TERTIARY }}>{d.getDate()}</Typography>
-                                                {isToday && <Box sx={{ px: 0.75, borderRadius: '6px', fontSize: minText('0.6rem'), fontWeight: 800, color: '#fff', background: '#00a4dc' }}>{globalize.translate('StsToday')}</Box>}
+                                                {isToday && <Box sx={{ px: 0.75, borderRadius: '6px', fontSize: minText('0.6rem'), fontWeight: 800, color: '#fff', background: '#0277bd' }}>{globalize.translate('StsToday')}</Box>}
                                                 {entries.length > 0 && <Typography sx={{ ml: 'auto', fontSize: minText('0.62rem'), color: TEXT_TERTIARY }}>{entries.length}</Typography>}
                                             </Box>
                                             <Stack spacing={0.5}>

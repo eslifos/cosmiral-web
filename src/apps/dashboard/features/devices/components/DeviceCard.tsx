@@ -204,6 +204,7 @@ const DeviceCard = ({ device }: DeviceCardProps) => {
             </CardMedia>
             {(device.PlayState?.PositionTicks != null && device.NowPlayingItem?.RunTimeTicks != null) && (
                 <LinearProgress
+                    aria-label={globalize.translate('ApPosition')}
                     variant='buffer'
                     value={(device.PlayState.PositionTicks / device.NowPlayingItem.RunTimeTicks) * 100}
                     valueBuffer={device.TranscodingInfo?.CompletionPercentage || 0}

@@ -79,6 +79,7 @@ const StorageListItem: FC<StorageListItemProps> = ({
                             variant={folder ? 'determinate' : 'indeterminate'}
                             color={statusColor}
                             value={usedPercentage}
+                            aria-label={label}
                         />
                         <Box
                             sx={{

@@ -18,7 +18,7 @@ const AdvancedDrawerSection = () => {
         <List
             aria-labelledby='advanced-subheader'
             subheader={
-                <ListSubheader component='div' id='advanced-subheader'>
+                <ListSubheader component='li' id='advanced-subheader'>
                     {globalize.translate('TabAdvanced')}
                 </ListSubheader>
             }

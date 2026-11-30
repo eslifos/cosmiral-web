@@ -80,7 +80,7 @@ const useTvSearchResults = (term: string) => {
 const Key: FC<{ value: string, label?: React.ReactNode, title?: string, wide?: boolean, onPress: (value: string) => void }> = ({ value, label, title, wide, onPress }) => {
     const onClick = useCallback(() => onPress(value), [ onPress, value ]);
     return (
-        <button type='button' className={wide ? 'tvs-key tvs-key-wide' : 'tvs-key'} onClick={onClick} aria-label={title} title={title}>
+        <button type='button' className={wide ? 'tvs-key tvs-key-wide' : 'tvs-key'} onClick={onClick} aria-label={typeof label === 'string' ? undefined : title} title={title}>
             {label ?? value}
         </button>
     );

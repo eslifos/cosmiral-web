@@ -358,7 +358,8 @@
     bottom: 8px;
     left: 8px;
     color: #fff;
-    background: #e53935;
+    // 5.6:1 with the white (the brighter red gave 4.2)
+    background: #c62828;
 }
 
 .qh-card-title {
@@ -1229,7 +1230,8 @@
     width: 300px;
 
     // The focus is a border on the picture, which does not grow: wide cards growing covered the ones beside them
-    // and were cut at the edge of their block
+    // and were cut at the edge of their block. Its !important wins over the TV focus above whatever the order
+    /* stylelint-disable-next-line no-descending-specificity -- decided by !important, not by the order */
     &:focus .qh-poster {
         transform: none !important;
     }

@@ -1,15 +1,15 @@
 import type { UserDto } from '@jellyfin/sdk/lib/generated-client/models/user-dto';
-import React, { useEffect, useMemo, useState, type FC } from 'react';
+import React, { useCallback, useEffect, useMemo, useState, type FC } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import List from '@mui/material/List';
+import ListItem from '@mui/material/ListItem';
 import ListItemButton from '@mui/material/ListItemButton';
 import ListItemIcon from '@mui/material/ListItemIcon';
 import ListItemText from '@mui/material/ListItemText';
 import Paper from '@mui/material/Paper';
 import Typography from '@mui/material/Typography';
 import Avatar from '@mui/material/Avatar';
-import Divider from '@mui/material/Divider';
 
 import AccountCircleIcon from '@mui/icons-material/AccountCircle';
 import TvIcon from '@mui/icons-material/Tv';
@@ -56,62 +56,75 @@ interface SettingsItemProps {
     danger?: boolean;
 }
 
+/** The colours of the square of an icon: red for what deletes or signs out, else its own colour, soft. */
+const iconTint = (color: string, danger?: boolean) => {
+    if (danger) return { background: 'rgba(239,83,80,0.18)', border: 'rgba(239,83,80,0.3)' };
+    let rgb = '0,119,182';
+    if (color === '#00a4dc') rgb = '0,164,220';
+    if (color === '#aa5cc3') rgb = '170,92,195';
+    return { background: `rgba(${rgb},0.18)`, border: color + '33' };
+};
+
 const SettingsItem: FC<SettingsItemProps> = ({ icon, label, color = '#00a4dc', onClick, href, danger }) => {
     const navigate = useNavigate();
 
-    const handleClick = () => {
-        if (onClick) { onClick(); return; }
+    const handleClick = useCallback(() => {
+        if (onClick) {
+            onClick();
+            return;
+        }
         if (href) navigate(href.replace('#/', '/'));
-    };
+    }, [ href, navigate, onClick ]);
+    const tint = iconTint(color, danger);
 
     return (
-        <ListItemButton
-            onClick={handleClick}
-            sx={{
-                borderRadius: '12px',
-                mb: 0.5,
-                px: 1.5,
-                py: 1.2,
-                transition: 'all 0.18s',
-                '&:hover': {
-                    background: danger ?
-                        'rgba(239,83,80,0.1)' :
-                        'rgba(0,164,220,0.1)',
-                    '& .item-icon-box': { transform: 'scale(1.05)' }
-                }
-            }}
-        >
-            <ListItemIcon sx={{ minWidth: 48 }}>
-                <Box
-                    className='item-icon-box'
-                    sx={{
-                        width: 36,
-                        height: 36,
-                        borderRadius: '10px',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
+        <ListItem disablePadding>
+            <ListItemButton
+                onClick={handleClick}
+                sx={{
+                    borderRadius: '12px',
+                    mb: 0.5,
+                    px: 1.5,
+                    py: 1.2,
+                    transition: 'all 0.18s',
+                    '&:hover': {
                         background: danger ?
-                            'rgba(239,83,80,0.18)' :
-                            `rgba(${color === '#00a4dc' ? '0,164,220' : color === '#aa5cc3' ? '170,92,195' : '0,119,182'},0.18)`,
-                        border: `1px solid ${danger ? 'rgba(239,83,80,0.3)' : `${color}33`}`,
-                        transition: 'transform 0.18s',
-                        '& svg': { fontSize: '1.1rem', color: danger ? '#ef5350' : color }
-                    }}
-                >
-                    {icon}
-                </Box>
-            </ListItemIcon>
-            <ListItemText
-                primary={label}
-                primaryTypographyProps={{
-                    fontSize: '0.93rem',
-                    fontWeight: 500,
-                    color: danger ? '#ef5350' : 'rgba(255,255,255,0.85)'
+                            'rgba(239,83,80,0.1)' :
+                            'rgba(0,164,220,0.1)',
+                        '& .item-icon-box': { transform: 'scale(1.05)' }
+                    }
                 }}
-            />
-            <ChevronRightIcon sx={{ color: 'rgba(255,255,255,0.2)', fontSize: '1.1rem' }} />
-        </ListItemButton>
+            >
+                <ListItemIcon sx={{ minWidth: 48 }}>
+                    <Box
+                        className='item-icon-box'
+                        sx={{
+                            width: 36,
+                            height: 36,
+                            borderRadius: '10px',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            background: tint.background,
+                            border: `1px solid ${tint.border}`,
+                            transition: 'transform 0.18s',
+                            '& svg': { fontSize: '1.1rem', color: danger ? '#ef5350' : color }
+                        }}
+                    >
+                        {icon}
+                    </Box>
+                </ListItemIcon>
+                <ListItemText
+                    primary={label}
+                    primaryTypographyProps={{
+                        fontSize: '0.93rem',
+                        fontWeight: 500,
+                        color: danger ? '#ef5350' : 'rgba(255,255,255,0.85)'
+                    }}
+                />
+                <ChevronRightIcon sx={{ color: 'rgba(255,255,255,0.2)', fontSize: '1.1rem' }} />
+            </ListItemButton>
+        </ListItem>
     );
 };
 

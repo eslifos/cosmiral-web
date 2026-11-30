@@ -3,6 +3,7 @@ import Box from '@mui/material/Box';
 import LinearProgress from '@mui/material/LinearProgress';
 import Skeleton from '@mui/material/Skeleton';
 import Typography from '@mui/material/Typography';
+import { keyframes } from '@mui/material/styles';
 import ArrowDownwardIcon from '@mui/icons-material/ArrowDownward';
 import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward';
 import MemoryIcon from '@mui/icons-material/Memory';
@@ -13,7 +14,7 @@ import TransformIcon from '@mui/icons-material/Transform';
 import React, { type FC, useEffect, useId, useMemo, useState } from 'react';
 
 import useLiveSessions from 'apps/dashboard/features/sessions/hooks/useLiveSessions';
-import { useServerResources } from 'apps/dashboard/features/resources/api/useServerResources';
+import { type ServerResources, useServerResources } from 'apps/dashboard/features/resources/api/useServerResources';
 import playmethodhelper from 'components/playback/playmethodhelper';
 import globalize from 'lib/globalize';
 import { getReadableSize } from 'utils/file';
@@ -121,7 +122,7 @@ const Tile: FC<TileProps> = ({ icon, label, color, value, secondary, percent, hi
             {secondary}
         </Typography>
         {percent != null && (
-            <LinearProgress variant='determinate' value={Math.min(100, percent)} sx={{
+            <LinearProgress variant='determinate' value={Math.min(100, percent)} aria-label={label} sx={{
                 mt: 0.75, height: 5, '& .MuiLinearProgress-bar': { background: `linear-gradient(90deg, ${color}, ${color}aa)`, borderRadius: 4 }
             }} />
         )}
@@ -188,12 +189,68 @@ export const StreamRow: FC<{ session: SessionInfoDto }> = ({ session }) => {
                 </Box>
             )}
             {position != null && runtime ? (
-                <LinearProgress variant='determinate' value={(position / runtime) * 100} sx={{
+                <LinearProgress variant='determinate' value={(position / runtime) * 100} aria-label={title ?? ''} sx={{
                     mt: 0.75, height: 3, '& .MuiLinearProgress-bar': { background: color }
                 }} />
             ) : null}
         </Box>
     );
+};
+
+const pulse = keyframes`
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.35; }
+`;
+
+/** "Live", with a dot that beats while the figures arrive; "Unavailable" in red when they do not. */
+const LiveDot: FC<{ isError: boolean }> = ({ isError }) => {
+    const color = isError ? '#ef5350' : '#4caf50';
+    return (
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mr: 0.5 }}>
+            <Box sx={{
+                width: 8, height: 8, borderRadius: '50%', background: color, boxShadow: `0 0 8px ${color}`,
+                ...(isError ? { animation: 'none' } : ambientAnimation(`${pulse} 2s ease-in-out infinite`))
+            }} />
+            <Typography sx={{ fontSize: '0.68rem', fontWeight: 700, letterSpacing: '1px', color, textTransform: 'uppercase' }}>
+                {isError ? globalize.translate('ResourceUnavailable') : globalize.translate('ResourceLive')}
+            </Typography>
+        </Box>
+    );
+};
+
+/** What goes out and what comes in now. */
+const NetworkNow: FC<{ resources: ServerResources }> = ({ resources }) => (
+    <Box sx={{ display: 'flex', flexDirection: 'column', fontSize: '0.95rem', lineHeight: 1.45 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+            <ArrowUpwardIcon sx={{ fontSize: '0.95rem', color: COLORS.network }} />
+            {formatBitrate((resources.NetworkTransmitBytesPerSecond ?? 0) * 8)}
+        </Box>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+            <ArrowDownwardIcon sx={{ fontSize: '0.95rem', color: '#26c6da' }} />
+            {formatBitrate((resources.NetworkReceiveBytesPerSecond ?? 0) * 8)}
+        </Box>
+    </Box>
+);
+
+const cpuLine = (resources?: ServerResources) => (resources ? `Jellyfin ${resources.ProcessCpuPercent.toFixed(1)}% · ${globalize.translate('ResourceCores', resources.CpuCores)}` : null);
+
+const memoryLine = (resources: ServerResources | undefined, total: number | undefined) => (resources && total ?
+    `${globalize.translate('ResourceOf', getReadableSize(total))} · Jellyfin Cosmic ${getReadableSize(resources.ProcessMemoryBytes)}` : null);
+
+const networkLine = (resources?: ServerResources) => (resources?.NetworkTransmitTotalBytes != null ?
+    `↑ ${getReadableSize(resources.NetworkTransmitTotalBytes)} · ↓ ${getReadableSize(resources.NetworkReceiveTotalBytes ?? 0)}` : null);
+
+const streamsLine = (streams: number, bitrate: number) => {
+    const rate = bitrate ? ' · ' + formatBitrate(bitrate) : '';
+    return globalize.translate('ResourceStreams', streams) + rate;
+};
+
+/** The memory used and the total: of the container when it has a limit, else of the process and the machine. */
+const memoryOf = (resources?: ServerResources) => {
+    if (!resources) return { used: undefined, total: undefined, percent: null };
+    const used = resources.ContainerMemoryUsedBytes ?? resources.ProcessMemoryBytes;
+    const total = resources.ContainerMemoryLimitBytes ?? resources.MemoryTotalBytes ?? undefined;
+    return { used, total, percent: used != null && total ? (used / total) * 100 : null };
 };
 
 const ResourceMonitorWidget = () => {
@@ -208,9 +265,7 @@ const ResourceMonitorWidget = () => {
     const transcodes = useMemo(() => streams.filter(s => playmethodhelper.getDisplayPlayMethod(s) === 'Transcode'), [ streams ]);
     const streamBitrate = useMemo(() => transcodes.reduce((sum, s) => sum + (s.TranscodingInfo?.Bitrate ?? 0), 0), [ transcodes ]);
 
-    const memoryUsed = resources ? (resources.ContainerMemoryUsedBytes ?? resources.ProcessMemoryBytes) : undefined;
-    const memoryTotal = resources ? (resources.ContainerMemoryLimitBytes ?? resources.MemoryTotalBytes ?? undefined) : undefined;
-    const memoryPercent = memoryUsed != null && memoryTotal ? (memoryUsed / memoryTotal) * 100 : null;
+    const { used: memoryUsed, total: memoryTotal, percent: memoryPercent } = memoryOf(resources);
 
     useEffect(() => {
         if (!resources) return;
@@ -229,26 +284,12 @@ const ResourceMonitorWidget = () => {
     const cpu = resources ? (resources.CpuUsagePercent ?? resources.ProcessCpuPercent) : undefined;
     const netHistory = history.tx.map((v, i) => v + (history.rx[i] ?? 0));
 
-    const live = (
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mr: 0.5 }}>
-            <Box sx={{
-                width: 8, height: 8, borderRadius: '50%', background: isError ? '#ef5350' : '#4caf50',
-                boxShadow: `0 0 8px ${isError ? '#ef5350' : '#4caf50'}`,
-                ...(isError ? { animation: 'none' } : ambientAnimation('resourcePulse 2s ease-in-out infinite')),
-                '@keyframes resourcePulse': { '0%, 100%': { opacity: 1 }, '50%': { opacity: 0.35 } }
-            }} />
-            <Typography sx={{ fontSize: '0.68rem', fontWeight: 700, letterSpacing: '1px', color: isError ? '#ef5350' : '#4caf50', textTransform: 'uppercase' }}>
-                {isError ? globalize.translate('ResourceUnavailable') : globalize.translate('ResourceLive')}
-            </Typography>
-        </Box>
-    );
-
     return (
         <Widget
             title={globalize.translate('ResourceMonitor')}
             icon={<MonitorHeartIcon />}
             accentColor='#00a4dc'
-            headerExtra={live}
+            headerExtra={<LiveDot isError={isError} />}
         >
             <Box sx={{ px: 1 }}>
                 <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr 1fr', md: 'repeat(4, 1fr)' }, gap: 1.25 }}>
@@ -257,7 +298,7 @@ const ResourceMonitorWidget = () => {
                         label={globalize.translate('ResourceCpu')}
                         color={COLORS.cpu}
                         value={cpu != null ? `${cpu.toFixed(0)}%` : undefined}
-                        secondary={resources ? `Jellyfin ${resources.ProcessCpuPercent.toFixed(1)}% · ${globalize.translate('ResourceCores', resources.CpuCores)}` : null}
+                        secondary={cpuLine(resources)}
                         percent={cpu}
                         history={history.cpu}
                         historyMax={100}
@@ -267,7 +308,7 @@ const ResourceMonitorWidget = () => {
                         label={globalize.translate('ResourceMemory')}
                         color={COLORS.memory}
                         value={memoryUsed != null ? getReadableSize(memoryUsed) : undefined}
-                        secondary={resources && memoryTotal ? `${globalize.translate('ResourceOf', getReadableSize(memoryTotal))} · Jellyfin Cosmic ${getReadableSize(resources.ProcessMemoryBytes)}` : null}
+                        secondary={memoryLine(resources, memoryTotal)}
                         percent={memoryPercent}
                         history={history.memory}
                         historyMax={100}
@@ -276,19 +317,8 @@ const ResourceMonitorWidget = () => {
                         icon={<NetworkCheckIcon />}
                         label={globalize.translate('ResourceNetwork')}
                         color={COLORS.network}
-                        value={resources ? (
-                            <Box sx={{ display: 'flex', flexDirection: 'column', fontSize: '0.95rem', lineHeight: 1.45 }}>
-                                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                                    <ArrowUpwardIcon sx={{ fontSize: '0.95rem', color: COLORS.network }} />
-                                    {formatBitrate((resources.NetworkTransmitBytesPerSecond ?? 0) * 8)}
-                                </Box>
-                                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                                    <ArrowDownwardIcon sx={{ fontSize: '0.95rem', color: '#26c6da' }} />
-                                    {formatBitrate((resources.NetworkReceiveBytesPerSecond ?? 0) * 8)}
-                                </Box>
-                            </Box>
-                        ) : undefined}
-                        secondary={resources?.NetworkTransmitTotalBytes != null ? `↑ ${getReadableSize(resources.NetworkTransmitTotalBytes)} · ↓ ${getReadableSize(resources.NetworkReceiveTotalBytes ?? 0)}` : null}
+                        value={resources ? <NetworkNow resources={resources} /> : undefined}
+                        secondary={networkLine(resources)}
                         history={netHistory}
                     />
                     <Tile
@@ -296,7 +326,7 @@ const ResourceMonitorWidget = () => {
                         label={globalize.translate('ResourceTranscodes')}
                         color={COLORS.transcode}
                         value={resources || sessions ? String(transcodes.length) : undefined}
-                        secondary={`${globalize.translate('ResourceStreams', streams.length)}${streamBitrate ? ` · ${formatBitrate(streamBitrate)}` : ''}`}
+                        secondary={streamsLine(streams.length, streamBitrate)}
                         history={history.transcodes}
                         historyMax={2}
                     />

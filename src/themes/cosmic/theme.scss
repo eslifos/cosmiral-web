@@ -16,30 +16,31 @@ html,
 }
 
 .backgroundContainer {
-    background: radial-gradient(ellipse at 15% 40%, rgba(0, 55, 90, 0.6) 0%, transparent 50%),
-                radial-gradient(ellipse at 85% 20%, rgba(80, 0, 110, 0.5) 0%, transparent 50%),
-                #080810;
+    background:
+        radial-gradient(ellipse at 15% 40%, rgba(0, 55, 90, 0.6) 0%, transparent 50%),
+        radial-gradient(ellipse at 85% 20%, rgba(80, 0, 110, 0.5) 0%, transparent 50%),
+        #080810;
 }
 
 .backgroundContainer.withBackdrop {
     opacity: 0.82;
 }
+
 .skinHeader-withBackground {
     background: rgba(8, 8, 22, 0.85);
     backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
     border-bottom: 1px solid rgba(0, 164, 220, 0.12);
 }
 
 .skinHeader.semiTransparent {
     background: rgba(8, 8, 22, 0.5);
     backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
 }
 
 .layout-tv .skinHeader.semiTransparent {
     background: none;
 }
+
 .pageTitleWithDefaultLogo {
     background-image: url(../../assets/img/cosmic/banner-light.png);
 }
@@ -47,6 +48,7 @@ html,
 .layout-tv .pageTitleWithDefaultLogo {
     background-image: url(../../assets/img/cosmic/icon-transparent.png);
 }
+
 .skinHeader,
 html {
     color: rgba(255, 255, 255, 0.88);
@@ -85,6 +87,7 @@ html {
 .textareaLabelFocused {
     color: #00a4dc;
 }
+
 .fab,
 .raised,
 a[data-role=button] {
@@ -160,6 +163,7 @@ a[data-role=button]:hover {
 .button-submit:focus {
     background: linear-gradient(135deg, #aa5cc3, #7b3f92);
 }
+
 .emby-input,
 .emby-textarea {
     background: rgba(255, 255, 255, 0.05);
@@ -190,6 +194,7 @@ a[data-role=button]:hover {
 .emby-select-withcolor:focus {
     border-color: #00a4dc !important;
 }
+
 .visualCardBox {
     background: rgba(13, 14, 30, 0.8);
     border-radius: 14px;
@@ -220,15 +225,17 @@ a[data-role=button]:hover {
 .defaultCardBackground3 { background-color: #2d0d5e; }
 .defaultCardBackground4 { background-color: #0d3d3d; }
 .defaultCardBackground5 { background-color: #1a2d0d; }
+
 .dialog {
     background: rgba(8, 8, 22, 0.9);
     backdrop-filter: blur(24px);
-    -webkit-backdrop-filter: blur(24px);
     border: 1px solid rgba(0, 164, 220, 0.18);
     border-radius: 20px;
-    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.04) inset,
-                0 32px 64px rgba(0, 0, 0, 0.7);
+    box-shadow:
+        0 0 0 1px rgba(255, 255, 255, 0.04) inset,
+        0 32px 64px rgba(0, 0, 0, 0.7);
 }
+
 .mainDrawer,
 .drawer-open {
     background: rgba(8, 8, 22, 0.97);
@@ -244,9 +251,6 @@ a[data-role=button]:hover {
     color: #00a4dc !important;
     border-left: 3px solid #00a4dc;
 }
-.itemProgressBarForeground {
-    background: linear-gradient(90deg, #00a4dc, #aa5cc3);
-}
 
 .itemProgressBarForeground-recording {
     background-color: #c62828;
@@ -255,6 +259,7 @@ a[data-role=button]:hover {
 .progressring-spiner {
     border-color: #00a4dc;
 }
+
 .emby-tab-button {
     color: rgba(255, 255, 255, 0.5);
 }
@@ -267,6 +272,7 @@ a[data-role=button]:hover {
 .emby-tab-button.show-focus:focus {
     color: #00a4dc;
 }
+
 .emby-checkbox:checked + span + .checkboxOutline {
     background: rgba(0, 164, 220, 0.15);
     border-color: #00a4dc;
@@ -276,14 +282,20 @@ a[data-role=button]:hover {
     border-color: #aa5cc3;
 }
 
-.itemProgressBarForeground,
+// (A gradient here was always covered by this blue: the blue is what is seen)
+.itemProgressBarForeground {
+    background: #00a4dc;
+}
+
+// They carry a number or a mark in white: a deeper blue so it can be read (4.7:1; the light blue gave 2.9)
 .countIndicator,
 .fullSyncIndicator,
 .mediaSourceIndicator,
 .playedIndicator {
-    background: #00a4dc;
+    background: #0277bd;
     color: #fff;
 }
+
 .listItem-border {
     border-color: rgba(0, 164, 220, 0.1) !important;
 }
@@ -295,6 +307,7 @@ a[data-role=button]:hover {
 .listItem:focus {
     background: rgba(0, 164, 220, 0.12);
 }
+
 .toast {
     background: #0d0e1e;
     color: rgba(255, 255, 255, 0.87);
@@ -310,16 +323,19 @@ a[data-role=button]:hover {
     border-radius: 8px;
     padding: 1em;
 }
+
 .detailRibbon {
     background: linear-gradient(to right, rgba(0, 55, 90, 0.8), rgba(80, 0, 110, 0.6));
     backdrop-filter: blur(10px);
 }
+
 * {
     scrollbar-width: thin;
     scrollbar-color: rgba(0, 164, 220, 0.3) rgba(13, 14, 30, 0.5);
 }
 
 ::-webkit-scrollbar-track { background: rgba(13, 14, 30, 0.5); }
+
 ::-webkit-scrollbar-thumb:vertical,
 ::-webkit-scrollbar-thumb:horizontal {
     background: rgba(0, 164, 220, 0.3);
@@ -331,6 +347,7 @@ a[data-role=button]:hover {
     width: 0.35em;
     height: 0.35em;
 }
+
 .itemSelectionPanel {
     border: 1px solid #00a4dc;
 }
@@ -339,6 +356,7 @@ a[data-role=button]:hover {
     background: linear-gradient(135deg, #00a4dc, #0077b6);
     color: #fff;
 }
+
 .appfooter,
 .playlistSectionButton {
     background: rgba(8, 8, 22, 0.9);
@@ -346,6 +364,7 @@ a[data-role=button]:hover {
     border-top: 1px solid rgba(0, 164, 220, 0.12);
     color: rgba(255, 255, 255, 0.7);
 }
+
 .buttonActive {
     color: #00a4dc !important;
 }
@@ -354,6 +373,7 @@ a[data-role=button]:hover {
 .button-flat:hover {
     color: #00a4dc;
 }
+
 .mediaInfoText {
     border-color: rgba(0, 164, 220, 0.4);
     border-style: solid;
@@ -366,6 +386,7 @@ a[data-role=button]:hover {
 .metadataSidebarIcon {
     color: #00a4dc;
 }
+
 .ratingbutton-icon-withrating,
 .playstatebutton-icon-played {
     color: #aa5cc3;

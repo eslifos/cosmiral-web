@@ -4129,5 +4129,6 @@
     "UpcDayN": "{0}: {1} releases",
     "UpcPrevWeek": "Previous week",
     "UpcNextWeek": "Next week",
-    "UpcNothingDay": "Nothing comes out this day."
+    "UpcNothingDay": "Nothing comes out this day.",
+    "QhTitlesWord": "titles"
 }

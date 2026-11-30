@@ -129,9 +129,10 @@ const QuickHome: FC<{ nav?: ReactNode }> = ({ nav }) => {
                 <header className='qh-row-head'><h3 className='qh-row-title'>{globalize.translate('QhGenres')}</h3></header>
                 <div className='qh-genre-list'>
                     {page.Genres.map(g => (
-                        <a key={g.Id} className='qh-genre' href={`#/genre?genreId=${g.Id}`} aria-label={globalize.translate('QhGenreLabel', g.Name, formatNumber(g.Count))} style={{ '--qh-genre': hashColor(g.Name) } as React.CSSProperties}>
+                        <a key={g.Id} className='qh-genre' href={`#/genre?genreId=${g.Id}`} style={{ '--qh-genre': hashColor(g.Name) } as React.CSSProperties}>
                             <span>{g.Name}</span>
-                            <small>{formatNumber(g.Count)}</small>
+                            {/* Read "Drama 6,879 titles": the name is what is seen, and the word for the number */}
+                            <small>{formatNumber(g.Count)}<span className='clipForScreenReader'> {globalize.translate('QhTitlesWord')}</span></small>
                         </a>
                     ))}
                 </div>

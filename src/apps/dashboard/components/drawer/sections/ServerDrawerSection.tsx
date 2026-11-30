@@ -72,7 +72,7 @@ const NavGroup: FC<{ icon: React.ReactNode; labelKey: string; links: GroupLink[]
                     {isOpen ? <ExpandLess /> : <ExpandMore />}
                 </ListItemButton>
             </ListItem>
-            <Collapse in={isOpen && !collapsed} timeout='auto' unmountOnExit>
+            <Collapse component='li' in={isOpen && !collapsed} timeout='auto' unmountOnExit>
                 <List component='div' disablePadding>
                     {links.map(l => (
                         <ListItemLink key={l.to} to={l.to} sx={{ pl: 4 }}>
@@ -134,7 +134,7 @@ const ServerDrawerSection = () => (
     <List
         aria-labelledby='server-subheader'
         subheader={
-            <ListSubheader component='div' id='server-subheader'>
+            <ListSubheader component='li' id='server-subheader'>
                 {globalize.translate('TabServer')}
             </ListSubheader>
         }
@@ -155,12 +155,14 @@ const ServerDrawerSection = () => (
                 <ListItemText primary={globalize.translate('General')} />
             </ListItemLink>
         </ListItem>
-        <ListItemLink to='/dashboard/branding'>
-            <ListItemIcon>
-                <Palette />
-            </ListItemIcon>
-            <ListItemText primary={globalize.translate('HeaderBranding')} />
-        </ListItemLink>
+        <ListItem disablePadding>
+            <ListItemLink to='/dashboard/branding'>
+                <ListItemIcon>
+                    <Palette />
+                </ListItemIcon>
+                <ListItemText primary={globalize.translate('HeaderBranding')} />
+            </ListItemLink>
+        </ListItem>
         <ListItem disablePadding>
             <ListItemLink to='/dashboard/users'>
                 <ListItemIcon>

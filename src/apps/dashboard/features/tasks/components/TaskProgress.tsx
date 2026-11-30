@@ -20,7 +20,7 @@ const TaskProgress: FunctionComponent<TaskProps> = ({ task }: TaskProps) => {
             {progress != null ? (
                 <>
                     <Box sx={{ width: '100%', mr: 1 }}>
-                        <LinearProgress variant='determinate' value={progress} />
+                        <LinearProgress variant='determinate' value={progress} aria-label={task.Name ?? ''} />
                     </Box>
                     <Box>
                         <Typography
@@ -30,7 +30,7 @@ const TaskProgress: FunctionComponent<TaskProps> = ({ task }: TaskProps) => {
                 </>
             ) : (
                 <Box sx={{ width: '100%' }}>
-                    <LinearProgress />
+                    <LinearProgress aria-label={task.Name ?? ''} />
                 </Box>
             )}
         </Box>

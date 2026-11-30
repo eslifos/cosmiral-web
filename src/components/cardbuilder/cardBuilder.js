@@ -738,6 +738,21 @@ function importRefreshIndicator() {
  * @param {object} options - Options used to generate the card.
  * @returns {string} HTML markup for the generated card.
  */
+
+/**
+ * The name of a card that is a button (TV): what the card shows (title, year, role), read as it is seen. A card that
+ * shows another text gets its title before it, and one with only a picture, its title.
+ */
+function cardButtonLabel(name, footersHtml) {
+    // The text between the tags (each piece after its '>')
+    const shown = footersHtml.split('<').map(part => part.slice(part.indexOf('>') + 1)).join(' ')
+        .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+        .replace(/\s+/g, ' ').trim();
+    if (!shown) return ` aria-label="${escapeHtml(name)}"`;
+    if (name && !shown.includes(name)) return ` aria-label="${escapeHtml(name + ' · ' + shown)}"`;
+    return '';
+}
+
 function buildCard(index, item, apiClient, options) {
     const action = resolveAction({
         defaultAction: options.action || ItemAction.Link,
@@ -954,7 +969,7 @@ function buildCard(index, item, apiClient, options) {
 
     if (tagName === 'button') {
         actionAttribute = ' data-action="' + action + '"';
-        ariaLabelAttribute = ` aria-label="${escapeHtml(item.Name)}"`;
+        ariaLabelAttribute = cardButtonLabel(item.Name, innerCardFooter + outerCardFooter);
     } else {
         actionAttribute = '';
     }

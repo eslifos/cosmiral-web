@@ -4129,5 +4129,6 @@
     "UpcDayN": "{0}: {1} estrenos",
     "UpcPrevWeek": "Semana anterior",
     "UpcNextWeek": "Semana siguiente",
-    "UpcNothingDay": "Este día no se estrena nada."
+    "UpcNothingDay": "Este día no se estrena nada.",
+    "QhTitlesWord": "títulos"
 }

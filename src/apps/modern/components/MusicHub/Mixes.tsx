@@ -84,10 +84,12 @@ export const MixCard: FC<{ api: Api, mix: Mix, serverId?: string | null }> = ({ 
     const name = mixName(mix);
     const artists = mixArtists(mix);
     return (
-        <button type='button' className='mx-card' onClick={onPlay} aria-label={`${globalize.translate('Play')} ${name}. ${artists}`}>
+        <button type='button' className='mx-card' onClick={onPlay}>
+            <span className='clipForScreenReader'>{globalize.translate('Play')} </span>
             <span className='mx-cover'>
                 <Collage api={api} ids={mix.CoverIds} />
-                <b className='mx-badge'>{name}</b>
+                {/* The name over the cover repeats the title below it */}
+                <b className='mx-badge' aria-hidden='true'>{name}</b>
             </span>
             <span className='mx-title'>{name}</span>
             <span className='mx-artists'>{artists}</span>

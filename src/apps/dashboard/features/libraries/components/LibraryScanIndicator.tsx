@@ -9,6 +9,7 @@ import RadarRoundedIcon from '@mui/icons-material/RadarRounded';
 import React, { type FC, useCallback, useState } from 'react';
 import Box from '@mui/material/Box';
 import CircularProgress from '@mui/material/CircularProgress';
+import ListItem from '@mui/material/ListItem';
 import ListItemButton from '@mui/material/ListItemButton';
 import ListItemText from '@mui/material/ListItemText';
 import Paper from '@mui/material/Paper';
@@ -143,19 +144,21 @@ const IdlePanel: FC = () => {
 
 /** "Server activity" as an entry of a list, with what runs under it. */
 const ScanListEntry: FC<{ status: ScanStatus; label: string; onOpen: (e: React.MouseEvent<HTMLElement>) => void }> = ({ status, label, onOpen }) => (
-    <ListItemButton
-        onClick={onOpen}
-        aria-haspopup='dialog'
-        data-busy={status.busy ? 'true' : undefined}
-        sx={{ borderRadius: '12px', mb: 0.5, px: 1.5, py: 1.2, gap: 1.5, color: status.busy ? ACCENT : 'rgba(255,255,255,0.85)' }}
-    >
-        <ScannerIcon status={status} />
-        <ListItemText
-            primary={globalize.translate('ServerActivity')}
-            secondary={label}
-            slotProps={{ primary: { fontWeight: 500 }, secondary: { color: TEXT_SECONDARY, noWrap: true } }}
-        />
-    </ListItemButton>
+    <ListItem disablePadding>
+        <ListItemButton
+            onClick={onOpen}
+            aria-haspopup='dialog'
+            data-busy={status.busy ? 'true' : undefined}
+            sx={{ borderRadius: '12px', mb: 0.5, px: 1.5, py: 1.2, gap: 1.5, color: status.busy ? ACCENT : 'rgba(255,255,255,0.85)' }}
+        >
+            <ScannerIcon status={status} />
+            <ListItemText
+                primary={globalize.translate('ServerActivity')}
+                secondary={label}
+                slotProps={{ primary: { fontWeight: 500 }, secondary: { color: TEXT_SECONDARY, noWrap: true } }}
+            />
+        </ListItemButton>
+    </ListItem>
 );
 
 const LibraryScanIndicator: FC<LibraryScanIndicatorProps> = ({ compact = false, listItem = false }) => {

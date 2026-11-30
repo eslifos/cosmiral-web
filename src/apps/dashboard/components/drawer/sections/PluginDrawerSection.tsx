@@ -1,6 +1,7 @@
 import Extension from '@mui/icons-material/Extension';
 import Icon from '@mui/material/Icon';
 import List from '@mui/material/List';
+import ListItem from '@mui/material/ListItem';
 import ListItemIcon from '@mui/material/ListItemIcon';
 import ListItemText from '@mui/material/ListItemText';
 import ListSubheader from '@mui/material/ListSubheader';
@@ -25,35 +26,38 @@ const PluginDrawerSection = () => {
         <List
             aria-labelledby='plugins-subheader'
             subheader={
-                <ListSubheader component='div' id='plugins-subheader'>
+                <ListSubheader component='li' id='plugins-subheader'>
                     {globalize.translate('TabPlugins')}
                 </ListSubheader>
             }
         >
-            <ListItemLink
-                to='/dashboard/plugins'
-                includePaths={[
-                    '/configurationpage',
-                    '/dashboard/plugins/repositories'
-                ]}
-                excludePaths={pagesInfo?.map(p => `/${Dashboard.getPluginUrl(p.Name)}`)}
-            >
-                <ListItemIcon>
-                    <Extension />
-                </ListItemIcon>
-                <ListItemText primary={globalize.translate('TabPlugins')} />
-            </ListItemLink>
-
-            {pagesInfo?.map(pageInfo => (
+            <ListItem disablePadding>
                 <ListItemLink
-                    key={pageInfo.PluginId}
-                    to={`/${Dashboard.getPluginUrl(pageInfo.Name)}`}
+                    to='/dashboard/plugins'
+                    includePaths={[
+                        '/configurationpage',
+                        '/dashboard/plugins/repositories'
+                    ]}
+                    excludePaths={pagesInfo?.map(p => `/${Dashboard.getPluginUrl(p.Name)}`)}
                 >
                     <ListItemIcon>
-                        <Icon>{pageInfo.MenuIcon ?? 'folder'}</Icon>
+                        <Extension />
                     </ListItemIcon>
-                    <ListItemText primary={pageInfo.DisplayName} />
+                    <ListItemText primary={globalize.translate('TabPlugins')} />
                 </ListItemLink>
+            </ListItem>
+
+            {pagesInfo?.map(pageInfo => (
+                <ListItem key={pageInfo.PluginId} disablePadding>
+                    <ListItemLink
+                        to={`/${Dashboard.getPluginUrl(pageInfo.Name)}`}
+                    >
+                        <ListItemIcon>
+                            <Icon>{pageInfo.MenuIcon ?? 'folder'}</Icon>
+                        </ListItemIcon>
+                        <ListItemText primary={pageInfo.DisplayName} />
+                    </ListItemLink>
+                </ListItem>
             ))}
         </List>
     );

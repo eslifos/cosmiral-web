@@ -19,7 +19,7 @@ const DevicesDrawerSection = () => {
         <List
             aria-labelledby='devices-subheader'
             subheader={
-                <ListSubheader component='div' id='devices-subheader'>
+                <ListSubheader component='li' id='devices-subheader'>
                     {globalize.translate('HeaderDevices')}
                 </ListSubheader>
             }

@@ -139,7 +139,7 @@ const NowPlaying: FC<{ session: SessionInfoDto }> = ({ session }) => {
                 )}
             </Box>
             {runtime > 0 && (
-                <LinearProgress variant='determinate' value={(position / runtime) * 100} sx={{ mt: 0.75, height: 3, '& .MuiLinearProgress-bar': { background: PLAYING_COLOR } }} />
+                <LinearProgress variant='determinate' value={(position / runtime) * 100} aria-label={globalize.translate('ApPosition')} sx={{ mt: 0.75, height: 3, '& .MuiLinearProgress-bar': { background: PLAYING_COLOR } }} />
             )}
         </Box>
     );
@@ -154,6 +154,17 @@ const DeviceIcon: FC<{ device: DeviceInfoDto; size?: number }> = ({ device, size
     </Box>
 );
 
+/** The colour of a device by what it does: playing, online, inactive or gone. */
+const accentOf = (status: string) => {
+    if (status === 'playing') return PLAYING_COLOR;
+    if (status === 'online') return ONLINE_COLOR;
+    if (status === 'inactive') return INACTIVE_COLOR;
+    return '#90a4ae';
+};
+
+/** The name of a kind of media a device plays ("Video" is shown as "Videos"). */
+const mediaTypeName = (type: string) => globalize.translate(type === 'Video' ? 'HeaderVideos' : type);
+
 const InfoRow: FC<{ label: string; children: React.ReactNode; tooltip?: string }> = ({ label, children, tooltip }) => (
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
         <Typography sx={{ fontSize: '0.72rem', color: TEXT_TERTIARY, flexShrink: 0 }}>{label}</Typography>
@@ -165,23 +176,30 @@ const InfoRow: FC<{ label: string; children: React.ReactNode; tooltip?: string }
     </Box>
 );
 
-const ActionButtons: FC<{ device: DeviceInfoDto; session?: SessionInfoDto; isCurrent: boolean } & DeviceActions> = ({ device, session, isCurrent, onRename, onDelete, onMessage }) => (
-    <Box sx={{ display: 'flex', gap: 0.5 }}>
-        <Tooltip title={globalize.translate('DevRename')}>
-            <IconButton aria-label={globalize.translate('DevRename')} size='small' onClick={() => onRename(device)} sx={{ color: 'rgba(255,255,255,0.65)' }}><EditIcon fontSize='small' /></IconButton>
-        </Tooltip>
-        {session?.SupportsRemoteControl && (
-            <Tooltip title={globalize.translate('HeaderSendMessage')}>
-                <IconButton aria-label={globalize.translate('HeaderSendMessage')} size='small' onClick={() => onMessage(session)} sx={{ color: '#aa5cc3' }}><ChatIcon fontSize='small' /></IconButton>
+const ActionButtons: FC<{ device: DeviceInfoDto; session?: SessionInfoDto; isCurrent: boolean } & DeviceActions> = ({ device, session, isCurrent, onRename, onDelete, onMessage }) => {
+    const rename = useCallback(() => onRename(device), [ device, onRename ]);
+    const message = useCallback(() => {
+        if (session) onMessage(session);
+    }, [ session, onMessage ]);
+    const remove = useCallback(() => onDelete(device), [ device, onDelete ]);
+    return (
+        <Box sx={{ display: 'flex', gap: 0.5 }}>
+            <Tooltip title={globalize.translate('DevRename')}>
+                <IconButton aria-label={globalize.translate('DevRename')} size='small' onClick={rename} sx={{ color: 'rgba(255,255,255,0.65)' }}><EditIcon fontSize='small' /></IconButton>
             </Tooltip>
-        )}
-        <Tooltip title={isCurrent ? globalize.translate('DevCannotDeleteCurrent') : globalize.translate('Delete')}>
-            <span>
-                <IconButton aria-label={isCurrent ? globalize.translate('DevCannotDeleteCurrent') : globalize.translate('Delete')} size='small' disabled={isCurrent} onClick={() => onDelete(device)} sx={{ color: '#ef5350' }}><DeleteIcon fontSize='small' /></IconButton>
-            </span>
-        </Tooltip>
-    </Box>
-);
+            {session?.SupportsRemoteControl && (
+                <Tooltip title={globalize.translate('HeaderSendMessage')}>
+                    <IconButton aria-label={globalize.translate('HeaderSendMessage')} size='small' onClick={message} sx={{ color: '#aa5cc3' }}><ChatIcon fontSize='small' /></IconButton>
+                </Tooltip>
+            )}
+            <Tooltip title={isCurrent ? globalize.translate('DevCannotDeleteCurrent') : globalize.translate('Delete')}>
+                <span>
+                    <IconButton aria-label={isCurrent ? globalize.translate('DevCannotDeleteCurrent') : globalize.translate('Delete')} size='small' disabled={isCurrent} onClick={remove} sx={{ color: '#ef5350' }}><DeleteIcon fontSize='small' /></IconButton>
+                </span>
+            </Tooltip>
+        </Box>
+    );
+};
 
 export const DeviceCardsView: FC<DeviceViewProps> = ({ devices, sessions, users, currentDeviceId, ...actions }) => (
     <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 320px), 1fr))', gap: 2 }}>
@@ -190,7 +208,7 @@ export const DeviceCardsView: FC<DeviceViewProps> = ({ devices, sessions, users,
             const status = getStatus(device, session);
             const isCurrent = !!device.Id && device.Id === currentDeviceId;
             const user = device.LastUserId ? users[device.LastUserId] : undefined;
-            const accent = status === 'playing' ? PLAYING_COLOR : status === 'online' ? ONLINE_COLOR : status === 'inactive' ? INACTIVE_COLOR : '#90a4ae';
+            const accent = accentOf(status);
             const mediaTypes = (device.Capabilities?.PlayableMediaTypes || []) as string[];
             const ip = getIp(session);
 
@@ -236,7 +254,7 @@ export const DeviceCardsView: FC<DeviceViewProps> = ({ devices, sessions, users,
                         )}
                         {mediaTypes.length > 0 && (
                             <InfoRow label={globalize.translate('DevPlays')}>
-                                {mediaTypes.map(t => globalize.translate(t === 'Video' ? 'HeaderVideos' : t === 'Audio' ? 'Audio' : t)).join(', ')}
+                                {mediaTypes.map(mediaTypeName).join(', ')}
                             </InfoRow>
                         )}
                     </Box>

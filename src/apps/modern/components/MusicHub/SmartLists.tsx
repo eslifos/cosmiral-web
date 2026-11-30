@@ -263,7 +263,8 @@ export const SmartListCard: FC<{ api: Api, info: SmartListInfo, serverId?: strin
     const covers = info.CoverIds.length >= 4 ? info.CoverIds.slice(0, 4) : info.CoverIds.slice(0, 1);
     return (
         <div className='sl-card'>
-            <button type='button' className='mx-card' onClick={onPlay} aria-label={`${globalize.translate('Play')} ${name}`}>
+            <button type='button' className='mx-card' onClick={onPlay}>
+                <span className='clipForScreenReader'>{globalize.translate('Play')} </span>
                 <span className='mx-cover'>
                     <span className={covers.length === 4 ? 'mx-collage is-four' : 'mx-collage'}>
                         {covers.map(id => <img key={id} src={`${api.basePath}/Items/${id}/Images/Primary?maxWidth=200&quality=85`} alt='' loading='lazy' />)}

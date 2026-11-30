@@ -15,7 +15,7 @@ const LiveTvDrawerSection = () => {
         <List
             aria-labelledby='livetv-subheader'
             subheader={
-                <ListSubheader component='div' id='livetv-subheader'>
+                <ListSubheader component='li' id='livetv-subheader'>
                     {globalize.translate('LiveTV')}
                 </ListSubheader>
             }

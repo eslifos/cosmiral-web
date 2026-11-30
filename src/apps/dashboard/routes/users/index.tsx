@@ -177,6 +177,22 @@ const UserProfiles = () => {
     }, [ userToDelete, profileMasters, loss ]);
 
     const toggleFilter = (value: Filter) => () => setFilter(current => (current === value ? 'all' : value));
+    const closeSavedToast = useCallback(() => setIsSettingsSavedToastOpen(false), []);
+    const confirmDelete = useCallback(() => {
+        onConfirmDelete().catch(() => undefined);
+    }, [ onConfirmDelete ]);
+    const cancelDelete = useCallback(() => setUserToDelete(null), []);
+    const addUser = useCallback(() => navigate('/dashboard/users/add'), [ navigate ]);
+    const showAll = useCallback(() => setFilter('all'), []);
+    type FieldEvent = React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>;
+    const onSearch = useCallback((e: FieldEvent) => setSearch(e.target.value), []);
+    const clearSearch = useCallback(() => setSearch(''), []);
+    const onFilterField = useCallback((e: FieldEvent) => setFilter(e.target.value as Filter), []);
+    const onSortField = useCallback((e: FieldEvent) => setSort(e.target.value as UserSort), []);
+    const clearFilters = useCallback(() => {
+        setSearch('');
+        setFilter('all');
+    }, []);
 
     if (isPending) {
         return <Loading />;
@@ -190,7 +206,7 @@ const UserProfiles = () => {
         >
             <Toast
                 open={isSettingsSavedToastOpen}
-                onClose={() => setIsSettingsSavedToastOpen(false)}
+                onClose={closeSavedToast}
                 message={globalize.translate('SettingsSaved')}
             />
             <ConfirmDialog
@@ -199,8 +215,8 @@ const UserProfiles = () => {
                 text={deleteText}
                 confirmButtonText={globalize.translate('DangerDeleteUserButton')}
                 confirmButtonColor='error'
-                onConfirm={() => void onConfirmDelete()}
-                onCancel={() => setUserToDelete(null)}
+                onConfirm={confirmDelete}
+                onCancel={cancelDelete}
             />
 
             <Box className='content-primary' sx={{ pb: 6 }}>
@@ -208,7 +224,7 @@ const UserProfiles = () => {
                     title={globalize.translate('HeaderUsers')}
                     subtitle={globalize.translate('UsersCount', stats.total)}
                     actions={(
-                        <Button variant='contained' startIcon={<PersonAddIcon />} onClick={() => navigate('/dashboard/users/add')}
+                        <Button variant='contained' startIcon={<PersonAddIcon />} onClick={addUser}
                             sx={{ fontWeight: 600, px: 3, py: 1.1 }}>
                             {globalize.translate('ButtonAddUser')}
                         </Button>
@@ -218,7 +234,7 @@ const UserProfiles = () => {
                 {/* ── Resumen ── */}
                 <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr 1fr', md: 'repeat(4, 1fr)' }, gap: 1.5, mb: 2.5 }}>
                     <StatTile icon={<GroupIcon />} label={globalize.translate('UsersTotal')} value={stats.total} color='#00a4dc'
-                        active={filter === 'all'} onClick={() => setFilter('all')} />
+                        active={filter === 'all'} onClick={showAll} />
                     <StatTile icon={<AdminPanelSettingsIcon />} label={globalize.translate('UsersFilterAdmins')} value={stats.admins} color='#aa5cc3'
                         active={filter === 'admins'} onClick={toggleFilter('admins')} />
                     <StatTile icon={<WifiTetheringIcon />} label={globalize.translate('UsersActiveToday')} value={stats.today} color='#4caf50' />
@@ -231,7 +247,7 @@ const UserProfiles = () => {
                     <TextField
                         size='small'
                         value={search}
-                        onChange={e => setSearch(e.target.value)}
+                        onChange={onSearch}
                         placeholder={globalize.translate('UsersSearchPlaceholder')}
                         sx={{ flex: '1 1 260px', minWidth: 200 }}
                         slotProps={{
@@ -239,14 +255,14 @@ const UserProfiles = () => {
                                 startAdornment: <InputAdornment position='start'><SearchIcon sx={{ color: '#00a4dc' }} /></InputAdornment>,
                                 endAdornment: search ? (
                                     <InputAdornment position='end'>
-                                        <CloseIcon onClick={() => setSearch('')} sx={{ cursor: 'pointer', fontSize: '1.1rem', color: 'rgba(255,255,255,0.5)' }} />
+                                        <CloseIcon onClick={clearSearch} sx={{ cursor: 'pointer', fontSize: '1.1rem', color: 'rgba(255,255,255,0.5)' }} />
                                     </InputAdornment>
                                 ) : undefined
                             }
                         }}
                     />
 
-                    <TextField select size='small' value={filter} onChange={e => setFilter(e.target.value as Filter)} sx={{ minWidth: 170 }}
+                    <TextField select size='small' value={filter} onChange={onFilterField} sx={{ minWidth: 170 }}
                         label={globalize.translate('Filters')}>
                         <MenuItem value='all'>{globalize.translate('UsersFilterAll')}</MenuItem>
                         <MenuItem value='admins'>{globalize.translate('UsersFilterAdmins')}</MenuItem>
@@ -256,7 +272,7 @@ const UserProfiles = () => {
                         <MenuItem value='profiles'>{globalize.translate('ProfilesFilterProfiles')}</MenuItem>
                     </TextField>
 
-                    <TextField select size='small' value={sort} onChange={e => setSort(e.target.value as UserSort)} sx={{ minWidth: 200 }}
+                    <TextField select size='small' value={sort} onChange={onSortField} sx={{ minWidth: 200 }}
                         label={globalize.translate('LabelSortBy')}>
                         <MenuItem value='name'>{globalize.translate('LabelName')}</MenuItem>
                         <MenuItem value='activity'>{globalize.translate('UsersSortActivity')}</MenuItem>
@@ -264,15 +280,15 @@ const UserProfiles = () => {
                     </TextField>
 
                     <ToggleButtonGroup exclusive size='small' value={view} onChange={onViewChange} sx={{ ...toggleSx, ml: { md: 'auto' } }}>
-                        <ToggleButton value='cards'>
+                        <ToggleButton value='cards' aria-label={globalize.translate('UsersViewCards')}>
                             <Tooltip title={globalize.translate('UsersViewCards')}><ViewModuleIcon fontSize='small' /></Tooltip>
                             <Box component='span' sx={{ display: { xs: 'none', lg: 'inline' } }}>{globalize.translate('UsersViewCards')}</Box>
                         </ToggleButton>
-                        <ToggleButton value='table'>
+                        <ToggleButton value='table' aria-label={globalize.translate('UsersViewTable')}>
                             <Tooltip title={globalize.translate('UsersViewTable')}><TableRowsIcon fontSize='small' /></Tooltip>
                             <Box component='span' sx={{ display: { xs: 'none', lg: 'inline' } }}>{globalize.translate('UsersViewTable')}</Box>
                         </ToggleButton>
-                        <ToggleButton value='profiles'>
+                        <ToggleButton value='profiles' aria-label={globalize.translate('UsersViewProfiles')}>
                             <Tooltip title={globalize.translate('UsersViewProfiles')}><AccountCircleIcon fontSize='small' /></Tooltip>
                             <Box component='span' sx={{ display: { xs: 'none', lg: 'inline' } }}>{globalize.translate('UsersViewProfiles')}</Box>
                         </ToggleButton>
@@ -289,7 +305,7 @@ const UserProfiles = () => {
                     <Paper elevation={0} sx={{ py: 6, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1.5 }}>
                         <PersonSearchIcon sx={{ fontSize: '3rem', color: 'rgba(0,164,220,0.5)' }} />
                         <Typography sx={{ color: 'rgba(255,255,255,0.55)' }}>{globalize.translate('UsersNoResults')}</Typography>
-                        <Button variant='outlined' onClick={() => { setSearch(''); setFilter('all'); }}>{globalize.translate('UsersClearFilters')}</Button>
+                        <Button variant='outlined' onClick={clearFilters}>{globalize.translate('UsersClearFilters')}</Button>
                     </Paper>
                 ) : (
                     <>
