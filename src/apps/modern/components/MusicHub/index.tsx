@@ -88,7 +88,7 @@ const TopSongs: FC<{ api: Api, songs: BaseItemDto[] }> = ({ api, songs }) => {
         startPlaying(songs.slice(from).flatMap(s => (s.Id ? [ s.Id ] : [])), songs[from]?.ServerId);
     }, [ songs ]);
     return (
-        <ol className='mh-songs'>
+        <ol className='mh-songs focuscontainer-x'>
             {songs.map((s, i) => (
                 <li key={s.Id}>
                     <button type='button' data-index={i} onClick={onPlay}>
@@ -248,25 +248,25 @@ const MusicHub: FC<{ parentId: string, name: string }> = ({ parentId, name }) =>
 
             {lately.length > 0 && (
                 <Section title={globalize.translate('MhPlayedLately')}>
-                    <div className='mh-tiles'>{lately.map(i => <QuickTile key={i.Id} api={api} item={i} serverId={serverId} />)}</div>
+                    <div className='mh-tiles focuscontainer-x'>{lately.map(i => <QuickTile key={i.Id} api={api} item={i} serverId={serverId} />)}</div>
                 </Section>
             )}
 
             {ownMixes.length > 0 && (
                 <Section title={globalize.translate('MhMixes')}>
-                    <div className='mh-row'>{ownMixes.map(m => <MixCard key={m.Id} api={api} mix={m} serverId={serverId} />)}</div>
+                    <div className='mh-row focuscontainer-x'>{ownMixes.map(m => <MixCard key={m.Id} api={api} mix={m} serverId={serverId} />)}</div>
                 </Section>
             )}
 
             {!!moods?.length && (
                 <Section title={globalize.translate('MhMoods')}>
-                    <div className='mh-moods'>{moods.map((m, i) => <MoodTile key={m.Key} mood={m} index={i} busy={busy} onPlay={onMood} />)}</div>
+                    <div className='mh-moods focuscontainer-x'>{moods.map((m, i) => <MoodTile key={m.Key} mood={m} index={i} busy={busy} onPlay={onMood} />)}</div>
                 </Section>
             )}
 
             {!!artists?.length && (
                 <Section title={globalize.translate('MhRadioArtists')}>
-                    <div className='mh-row'>{artists.map(a => <ArtistRadio key={a.Id} api={api} artist={a} busy={busy} onStart={onStart} />)}</div>
+                    <div className='mh-row focuscontainer-x'>{artists.map(a => <ArtistRadio key={a.Id} api={api} artist={a} busy={busy} onStart={onStart} />)}</div>
                 </Section>
             )}
 
@@ -279,7 +279,7 @@ const MusicHub: FC<{ parentId: string, name: string }> = ({ parentId, name }) =>
             </Section>
 
             <Section title={globalize.translate('MhYourPlaylists')}>
-                <div className='mh-row'>
+                <div className='mh-row focuscontainer-x'>
                     {!!liked && <LikedSongs compact />}
                     {smartLists?.map(i => <SmartListCard key={i.List.Id} api={api} info={i} serverId={serverId} onEdit={setEditing} />)}
                     {playlists?.map(i => <AlbumCard key={i.Id} api={api} item={i} serverId={serverId} />)}
@@ -290,7 +290,7 @@ const MusicHub: FC<{ parentId: string, name: string }> = ({ parentId, name }) =>
 
             {!!mainGenres?.length && (
                 <Section title={globalize.translate('MhTopGenres')}>
-                    <div className='mh-row mh-genres'>{mainGenres.map(g => <GenreTile key={g.Id} genre={g} parentId={parentId} />)}</div>
+                    <div className='mh-row mh-genres focuscontainer-x'>{mainGenres.map(g => <GenreTile key={g.Id} genre={g} parentId={parentId} />)}</div>
                 </Section>
             )}
         </div>

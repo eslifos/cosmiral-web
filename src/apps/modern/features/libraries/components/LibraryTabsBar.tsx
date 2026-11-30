@@ -138,6 +138,8 @@ const LibraryTabsBar: FC<LibraryTabsBarProps> = ({ fallback = null, floating = f
                 sx={{
                     pointerEvents: 'auto', maxWidth: '100%', display: 'flex', alignItems: 'center', gap: 0.5,
                     px: 1, py: 0.75, overflowX: 'auto', scrollbarWidth: 'none', '&::-webkit-scrollbar': { display: 'none' },
+                    // TV: room for the focus of the remote (the tab grows and gets a border), which the bar clips
+                    'html.layout-tv &': { px: 2, py: 1.25 },
                     background: backgroundCss(settings),
                     backdropFilter: 'blur(24px) saturate(1.5)',
                     WebkitBackdropFilter: 'blur(24px) saturate(1.5)',

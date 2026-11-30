@@ -113,6 +113,15 @@
     }
 }
 
+// TV: the link fills the tile, which clips what is outside it, so the focus of the remote is drawn inside (and
+// the link does not grow past the tile). Two ids, to win over the focus of the TV (html.layout-tv … :not(#jf-tv))
+.mh .mh-tile > a[href]:not(#jf-tv):not(#jf-tile):focus {
+    outline-offset: -4px;
+    transform: none;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.13);
+}
+
 .mh-section {
     margin-bottom: 30px;
 
@@ -129,7 +138,10 @@
     grid-auto-columns: clamp(136px, 15vw, 188px);
     gap: 14px;
     overflow-x: auto;
-    padding-bottom: 8px;
+    // Room inside the scroller for the focus of the remote (it clips what is outside), given back by the margin
+    margin: -8px -8px 0;
+    padding: 8px;
+    scroll-padding-inline: 8px;
     scrollbar-width: thin;
     scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
     scroll-snap-type: x proximity;

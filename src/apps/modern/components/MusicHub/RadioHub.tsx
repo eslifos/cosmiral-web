@@ -68,7 +68,7 @@ export const TimeTravelChips: FC<{ busy: boolean, onStart: (seed: RadioSeed) => 
     const all = useMemo<RadioSeed>(() => ({ kind: 'timetravel', title: globalize.translate('MhRadioTimeTravel') }), []);
     const decades = useMemo(() => DECADES.map(decade => ({ kind: 'timetravel' as const, decade, title: decadeName(decade) })), []);
     return (
-        <div className='rh-chips'>
+        <div className='rh-chips focuscontainer-x'>
             <Chip seed={all} label={globalize.translate('MhRadioAllYears')} busy={busy} onStart={onStart} />
             {decades.map(d => <Chip key={d.decade} seed={d} label={d.title} busy={busy} onStart={onStart} />)}
         </div>
@@ -227,19 +227,19 @@ const RadioHub: FC<{ parentId: string }> = ({ parentId }) => {
 
             {!!artists?.length && (
                 <Section title={globalize.translate('MhRadioArtists')}>
-                    <div className='mh-row'>{artists.map(a => <ArtistRadio key={a.Id} api={api} artist={a} busy={busy} onStart={onStart} />)}</div>
+                    <div className='mh-row focuscontainer-x'>{artists.map(a => <ArtistRadio key={a.Id} api={api} artist={a} busy={busy} onStart={onStart} />)}</div>
                 </Section>
             )}
 
             {!!moods?.length && (
                 <Section title={globalize.translate('MhRadioMoods')}>
-                    <div className='mh-moods'>{moods.map((m, i) => <MoodTile key={m.Key} mood={m} index={i} busy={busy} onPlay={onMood} />)}</div>
+                    <div className='mh-moods focuscontainer-x'>{moods.map((m, i) => <MoodTile key={m.Key} mood={m} index={i} busy={busy} onPlay={onMood} />)}</div>
                 </Section>
             )}
 
             {!!genreSeeds.length && (
                 <Section title={globalize.translate('MhRadioGenres')}>
-                    <div className='rh-chips'>{genreSeeds.map(g => <Chip key={g.genre} seed={g} label={g.title} busy={busy} onStart={onStart} />)}</div>
+                    <div className='rh-chips focuscontainer-x'>{genreSeeds.map(g => <Chip key={g.genre} seed={g} label={g.title} busy={busy} onStart={onStart} />)}</div>
                 </Section>
             )}
         </div>
