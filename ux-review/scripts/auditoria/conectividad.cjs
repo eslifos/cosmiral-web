@@ -37,12 +37,19 @@ const conContenido = (t) => (t || '').replace(/Inicio|Buscar|Más|Próximamente|
     // 2. Abrir la app sin conexión (app ya instalada / service worker).
     {
         const { b, ctx, page } = await abrir(s, disp);
-        await page.goto(BASE + '/web/#/home'); await page.waitForTimeout(8000);
+        // Segunda visita: la primera instala el service worker y la segunda queda controlada por él (como un usuario que vuelve)
+        await page.goto(BASE + '/web/#/home'); await page.waitForTimeout(10000);
+        await page.reload().catch(() => {}); await page.waitForTimeout(10000);
         await ctx.setOffline(true);
         await page.reload().catch(e => { res.recargaOffline = 'falló: ' + e.message.slice(0, 80); });
         await page.waitForTimeout(6000);
         await foto(page, `${disp}-offline-recarga`);
         res.recargaOfflineTexto = await texto(page);
+        // ¿Se llega a Descargas sin conexión? (para eso existen)
+        await page.evaluate(() => { location.hash = '#/downloads'; }).catch(() => {});
+        await page.waitForTimeout(5000);
+        await foto(page, `${disp}-offline-descargas`);
+        res.descargasSinConexionTexto = await texto(page);
         await b.close();
     }
     // 3. El servidor responde con error 500 / 502.
@@ -104,6 +111,7 @@ const conContenido = (t) => (t || '').replace(/Inicio|Buscar|Más|Próximamente|
         blancoAlCaerRed: !conContenido(res.offlineNavegar) && !conContenido(res.offlineClic),
         recuperaAlVolverRed: conContenido(res.recupera),
         abreSinConexion: conContenido(res.recargaOfflineTexto),
+        descargasSinConexion: /Descargas/.test(res.descargasSinConexionTexto || '') && !/No se puede conectar/.test(res.descargasSinConexionTexto || ''),
         mensajeServidor502: conContenido(res.servidor502),
         mensajeServidorApagado: conContenido(res.servidorApagado),
         sesionVencidaVaAlLogin: /login/.test(res.sesion401?.url || ''),
