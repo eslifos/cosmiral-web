@@ -100,7 +100,7 @@ async function rutasDeDetalle({ token, userId }) {
 // Comprobaciones que se ejecutan dentro de la página.
 function revisarPagina(esMovil) {
     const out = [];
-    const nombre = (el) => (el.getAttribute('aria-label') || el.getAttribute('title') || el.innerText || el.getAttribute('alt') || '').trim();
+    const nombre = (el) => (el.getAttribute('aria-label') || el.getAttribute('title') || el.innerText || el.textContent || el.querySelector('img[alt]')?.getAttribute('alt') || el.getAttribute('alt') || '').trim();
     const visible = (el) => {
         const r = el.getBoundingClientRect();
         const s = getComputedStyle(el);
@@ -209,7 +209,8 @@ async function main() {
             await page.screenshot({ path: path.join(SALIDA, 'capturas', archivo), fullPage: true }).catch(() => {});
             const hallazgos = cargo ? await page.evaluate(revisarPagina, /celular|tableta/.test(perfil.grupo)).catch((e) => [{ tipo: 'error-revision', detalle: e.message }]) : [];
             if (ms > 6000) hallazgos.push({ tipo: 'pantalla-lenta', detalle: `Tardó ${(ms / 1000).toFixed(1)} s en quedar lista` });
-            const enLogin = page.url().includes('login') || await page.locator('input[type=password]:visible').count().catch(() => 0) > 0;
+            // Lost session: the app goes to its sign-in (a page with a password field of its own, as an API key, is not)
+            const enLogin = page.url().includes('#/login') || page.url().includes('#/selectserver');
             if (enLogin && !/login|password|userprofile/.test(ruta)) hallazgos.push({ tipo: 'sesion-perdida', detalle: 'Mandó al inicio de sesión' });
 
             resultado.pantallas.push({ dispositivo: disp, ruta, captura: `capturas/${archivo}`, ms, errores: [...new Set(errores)], fallosRed: [...new Set(fallos)], hallazgos });
