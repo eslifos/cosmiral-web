@@ -187,3 +187,14 @@ form {
     margin-top: auto;
     margin-bottom: auto;
 }
+
+// Phones and tablets: the page can be zoomed with two fingers (index.html). Safari on iPhone zooms in by itself on a
+// field with letters smaller than 16 px when it gets the focus; the app's base size is 93 %, so they are raised here
+// (also over the fields of Material UI, whose classes would win otherwise)
+@media (pointer: coarse) {
+    input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]),
+    select,
+    textarea {
+        font-size: max(16px, 1em) !important;
+    }
+}

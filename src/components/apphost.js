@@ -403,10 +403,11 @@ export const appHost = {
     getPushTokenInfo: function () {
         return {};
     },
-    setUserScalable: function (scalable) {
+    // The page can always be zoomed with two fingers (people who see little need it): the photo viewer asks for the
+    // zoom when it opens and "not scalable" when it closes, and both leave the same viewport as index.html
+    setUserScalable: function () {
         if (!browser.tv) {
-            const att = scalable ? 'width=device-width, initial-scale=1, minimum-scale=1, user-scalable=yes' : 'width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no';
-            document.querySelector('meta[name=viewport]').setAttribute('content', att);
+            document.querySelector('meta[name=viewport]')?.setAttribute('content', 'width=device-width, initial-scale=1, viewport-fit=cover');
         }
     },
     screen: () => {
