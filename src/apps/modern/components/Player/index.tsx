@@ -1195,6 +1195,22 @@ const useSongShow = (api: Api, isSong: boolean, itemId?: string | null, cover?: 
 };
 
 /** "Like" next to the title of a song: marks it as a favorite, or takes it off. */
+/** Puts the song that plays in a playlist (the dialog of the lists: one of them or a new one). */
+const AddToListButton: FC<{ item: BaseItemDto }> = ({ item }) => {
+    const onClick = useCallback(() => {
+        if (!item.Id) return;
+        const items = [ item.Id ];
+        void import('components/playlisteditor/playlisteditor').then(({ default: PlaylistEditor }) => new PlaylistEditor().show({ items, serverId: item.ServerId ?? '' }))
+            .catch(() => undefined);
+    }, [ item.Id, item.ServerId ]);
+    const label = globalize.translate('AddToPlaylist');
+    return (
+        <button type='button' className='abp-icon abp-like' onClick={onClick} aria-label={label} title={label}>
+            <svg viewBox='0 0 24 24' aria-hidden='true'><path d='M4 6h11M4 11h11M4 16h7M17 13v7M13.5 16.5h7' /></svg>
+        </button>
+    );
+};
+
 const LikeButton: FC<{ item: BaseItemDto }> = ({ item }) => {
     const { mutate } = useToggleFavoriteMutation();
     const { user } = useApi();
@@ -1450,6 +1466,7 @@ const FullPlayer: FC<FullProps> = ({ view, state, queue, sleepLabel, sleepOn, on
                             {subtitle && <p className='abp-author'>{subtitle}</p>}
                             {partLine && <p className='abp-part'>{partLine}</p>}
                         </div>
+                        {isSong && <AddToListButton item={item} />}
                         {isSong && <LikeButton item={item} />}
                     </div>
 
