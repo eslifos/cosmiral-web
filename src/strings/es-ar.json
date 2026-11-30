@@ -4114,5 +4114,16 @@
     "DislikeRemove": "Quitar «No me gusta»",
     "DislikeDone": "{0} ya no sonará en tus radios ni mezclas",
     "DislikeUndone": "{0} puede volver a sonar en tus radios",
-    "DislikeFailed": "No se pudo guardar. Intenta de nuevo."
+    "DislikeFailed": "No se pudo guardar. Intenta de nuevo.",
+    "HlthMixedTitle": "Álbumes con artistas mezclados",
+    "HlthMixedHelp": "Álbumes que juntan canciones de artistas distintos sin ser una recopilación, como una carpeta «Greatest Hits» con canciones de B.O.B y de Bob Dylan. Sus radios, páginas y portadas salen revueltas.",
+    "HlthMixedChecking": "Revisando los álbumes de música…",
+    "HlthMixedFailed": "No se pudieron revisar los álbumes.",
+    "HlthMixedNone": "Ningún álbum mezcla canciones de artistas distintos.",
+    "HlthMixedCount": "{0} álbumes mezclan artistas",
+    "HlthMixedSongs": "{0} canciones",
+    "HlthMixedMore": "y {0} más",
+    "HlthMixedAll": "Ver los {0}",
+    "HlthMixedFewer": "Ver menos",
+    "HlthMixedFix": "Para corregir uno: pon las canciones de cada artista en su propia carpeta o corrige el «artista del álbum» de sus archivos (con Mp3tag o MusicBrainz Picard) y vuelve a escanear la biblioteca. Si es una recopilación, pon como artista del álbum «Varios artistas»."
 }

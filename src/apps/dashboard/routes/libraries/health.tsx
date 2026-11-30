@@ -36,6 +36,7 @@ import { Link } from 'react-router-dom';
 import { type DamagedScan, useDamagedScan } from 'apps/dashboard/features/libraries/api/useDamagedScan';
 import { type ProbeIssue, type ProbeReason, useLogIssues } from 'apps/dashboard/features/libraries/api/useLogIssues';
 import { BACKUPS_KEY, type VobSubResult, repairVobSub, useVobSubTools } from 'apps/dashboard/features/libraries/api/vobSubRepair';
+import MixedArtistAlbumsCard, { MIXED_ALBUMS_KEY } from 'apps/dashboard/features/libraries/components/MixedArtistAlbumsCard';
 import RepairBackupsCard from 'apps/dashboard/features/libraries/components/RepairBackupsCard';
 import { queryClient } from 'utils/query/queryClient';
 import { Badge } from 'apps/dashboard/features/plugins/components/PluginCosmic';
@@ -81,10 +82,29 @@ const episodeLabel = (i: BaseItemDto) => {
     if (i.Type !== BaseItemKind.Episode) return i.ProductionYear ? `${i.Name} (${i.ProductionYear})` : i.Name || '';
     const s = String(i.ParentIndexNumber ?? 0).padStart(2, '0');
     const e = String(i.IndexNumber ?? 0).padStart(2, '0');
-    return `${i.SeriesName} · S${s}E${e}${i.Name ? ` · ${i.Name}` : ''}`;
+    const name = i.Name ? ' · ' + i.Name : '';
+    return `${i.SeriesName} · S${s}E${e}${name}`;
 };
 
 interface RepairState { state: 'queued' | 'running' | 'done' | 'failed' | 'notneeded'; result?: VobSubResult; error?: string }
+
+const REPAIR_SEVERITY = { running: 'info', done: 'success', notneeded: 'info', failed: 'error', queued: 'info' } as const;
+
+/** How the repair of a video went (nothing while it waits its turn). */
+const RepairNotice: FC<{ repair: RepairState }> = ({ repair }) => {
+    if (repair.state === 'queued') return null;
+    let text: React.ReactNode = globalize.translate('HlthRepairing');
+    if (repair.state === 'done') text = globalize.translate(repair.result?.BackupPath ? 'HlthRepairedBak' : 'HlthRepaired', repair.result?.Size || '');
+    if (repair.state === 'notneeded') text = globalize.translate('HlthRepairNotNeeded');
+    if (repair.state === 'failed') {
+        text = <>{globalize.translate('HlthRepairFailed')} <Box component='span' sx={{ fontFamily: 'monospace', fontSize: '0.7rem', wordBreak: 'break-word' }}>{repair.error || repair.result?.Message}</Box></>;
+    }
+    return (
+        <Alert severity={REPAIR_SEVERITY[repair.state]} icon={repair.state === 'running' ? <CircularProgress size={16} /> : undefined} sx={{ py: 0, fontSize: '0.78rem' }}>
+            {text}
+        </Alert>
+    );
+};
 
 const DamagedCard: FC<{ item: BaseItemDto; issue?: ProbeIssue; ignored: boolean; onToggleIgnore: (id: string) => void; repair?: RepairState; onRepair?: (id: string) => void }> = ({ item, issue, ignored, onToggleIgnore, repair, onRepair }) => {
     const { api } = useApi();
@@ -114,6 +134,7 @@ const DamagedCard: FC<{ item: BaseItemDto; issue?: ProbeIssue; ignored: boolean;
     const toggleIgnore = useCallback(() => onToggleIgnore(item.Id || ''), [ item.Id, onToggleIgnore ]);
     const doRepair = useCallback(() => onRepair?.(item.Id || ''), [ item.Id, onRepair ]);
     const repairBusy = repair?.state === 'running' || repair?.state === 'queued';
+    const canRepair = !!onRepair && repair?.state !== 'done';
 
     return (
         <Paper elevation={0} sx={{
@@ -154,23 +175,16 @@ const DamagedCard: FC<{ item: BaseItemDto; issue?: ProbeIssue; ignored: boolean;
                 </Tooltip>
             </Box>
 
-            {repair && repair.state !== 'queued' && (
-                <Alert severity={({ running: 'info', done: 'success', notneeded: 'info', failed: 'error' } as const)[repair.state]} icon={repair.state === 'running' ? <CircularProgress size={16} /> : undefined} sx={{ py: 0, fontSize: '0.78rem' }}>
-                    {repair.state === 'running' && globalize.translate('HlthRepairing')}
-                    {repair.state === 'done' && globalize.translate(repair.result?.BackupPath ? 'HlthRepairedBak' : 'HlthRepaired', repair.result?.Size || '')}
-                    {repair.state === 'notneeded' && globalize.translate('HlthRepairNotNeeded')}
-                    {repair.state === 'failed' && <>{globalize.translate('HlthRepairFailed')} <Box component='span' sx={{ fontFamily: 'monospace', fontSize: '0.7rem', wordBreak: 'break-word' }}>{repair.error || repair.result?.Message}</Box></>}
-                </Alert>
-            )}
+            {repair && <RepairNotice repair={repair} />}
 
             <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
-                {onRepair && repair?.state !== 'done' && (
+                {canRepair && (
                     <Button size='small' variant='contained' color='warning' onClick={doRepair} disabled={repairBusy}
                         startIcon={repairBusy ? <CircularProgress size={14} color='inherit' /> : <BuildIcon />}>
                         {globalize.translate(repair?.state === 'queued' ? 'HlthInQueue' : 'HlthRepair')}
                     </Button>
                 )}
-                <Button size='small' variant={onRepair && repair?.state !== 'done' ? 'outlined' : 'contained'} onClick={doRetry} disabled={retry.isPending || retry.isSuccess}
+                <Button size='small' variant={canRepair ? 'outlined' : 'contained'} onClick={doRetry} disabled={retry.isPending || retry.isSuccess}
                     startIcon={retry.isPending ? <CircularProgress size={14} color='inherit' /> : <RefreshIcon />}>
                     {globalize.translate(retry.isSuccess ? 'HlthQueued' : 'HlthRetry')}
                 </Button>
@@ -230,6 +244,115 @@ const summarize = (scan: DamagedScan, counts: { damaged: number; ignored: number
     return { damagedCount, healthyPct };
 };
 
+/** Videos the server can repair: a Matroska file with a broken subtitle track, or one it could not say why. */
+const isRepairable = (reason: string, path?: string | null) => [ 'json', 'unknown', 'other' ].includes(reason) && (path || '').toLowerCase().endsWith('.mkv');
+
+interface Counts { damaged: number; json: number; unreadable: number; unknown: number; ignored: number }
+
+/** A figure that filters the list by its reason (choosing it again shows them all). */
+const ReasonTile: FC<{ reason: string; icon: React.ReactNode; labelKey: string; value: number; color: string; filter: string; onReason: (r: string) => void }> = ({ reason, icon, labelKey, value, color, filter, onReason }) => {
+    const onClick = useCallback(() => onReason(filter === reason ? '' : reason), [ filter, reason, onReason ]);
+    return <StatTile icon={icon} label={globalize.translate(labelKey)} value={value} color={color} active={filter === reason} onClick={onClick} />;
+};
+
+const HealthTiles: FC<{ counts: Counts; damagedCount: number; healthyPct: number; reasonFilter: string; onReason: (r: string) => void }> = ({ counts, damagedCount, healthyPct, reasonFilter, onReason }) => {
+    const showAll = useCallback(() => onReason(''), [ onReason ]);
+    return (
+        <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))', gap: 1.5, mb: 2.5 }}>
+            <StatTile icon={<CheckCircleIcon />} label={globalize.translate('HlthHealthy')} value={`${healthyPct}%`} color='#4caf50' active={!reasonFilter} onClick={showAll} />
+            <StatTile icon={<BrokenImageIcon />} label={globalize.translate('HlthDamaged')} value={damagedCount} color='#ef5350' />
+            <ReasonTile reason='json' icon={<SubtitlesOffIcon />} labelKey='HlthReasonJson' value={counts.json} color='#ff9800' filter={reasonFilter} onReason={onReason} />
+            <ReasonTile reason='unreadable' icon={<BrokenImageIcon />} labelKey='HlthReasonUnreadable' value={counts.unreadable} color='#ef5350' filter={reasonFilter} onReason={onReason} />
+            <ReasonTile reason='unknown' icon={<HelpOutlineIcon />} labelKey='HlthReasonUnknown' value={counts.unknown} color='#90a4ae' filter={reasonFilter} onReason={onReason} />
+        </Box>
+    );
+};
+
+interface AutoRepairProps {
+    tools?: { serverSupports?: boolean; version?: string | null } | null;
+    bulk: { done: number; total: number } | null;
+    repairable: number;
+    summary: { done: number; failed: number };
+    keepBackup: boolean;
+    onKeepBackup: (on: boolean) => void;
+    onRepairAll: () => void;
+    onStop: () => void;
+}
+
+/** Repairs on the server all the videos with a broken subtitle track, one at a time. */
+const AutoRepair: FC<AutoRepairProps> = ({ tools, bulk, repairable, summary, keepBackup, onKeepBackup, onRepairAll, onStop }) => {
+    const onBackup = useCallback((_: React.ChangeEvent, on: boolean) => onKeepBackup(on), [ onKeepBackup ]);
+    const working = !!bulk && bulk.done < bulk.total;
+    let body: React.ReactNode;
+    if (!tools) {
+        body = <CircularProgress size={20} />;
+    } else if (!tools.serverSupports) {
+        body = <Alert severity='info'>{globalize.translate('HlthServerOld')}</Alert>;
+    } else if (!tools.version) {
+        body = <Alert severity='warning'>{globalize.translate('HlthToolsMissing')}</Alert>;
+    } else {
+        body = (
+            <Stack spacing={1.5}>
+                <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', alignItems: 'center' }}>
+                    {working ? (
+                        <Button variant='outlined' color='error' onClick={onStop}>{globalize.translate('HlthStop')}</Button>
+                    ) : (
+                        <Button variant='contained' color='warning' startIcon={<BuildIcon />} onClick={onRepairAll} disabled={!repairable}>
+                            {globalize.translate('HlthRepairAll', repairable)}
+                        </Button>
+                    )}
+                    <Box component='label' sx={{ display: 'flex', alignItems: 'center', fontSize: '0.82rem', color: 'rgba(255,255,255,0.75)', cursor: 'pointer' }}>
+                        <Switch size='small' checked={keepBackup} onChange={onBackup} disabled={working} />
+                        {globalize.translate('HlthKeepBackup')}
+                    </Box>
+                    <Typography sx={{ fontSize: '0.72rem', color: TEXT_TERTIARY, ml: 'auto' }}>{tools.version}</Typography>
+                </Box>
+                {bulk && (
+                    <Box>
+                        <LinearProgress variant='determinate' value={(bulk.done / bulk.total) * 100}
+                            sx={{ height: 6, borderRadius: 3, background: 'rgba(255,152,0,0.15)', '& .MuiLinearProgress-bar': { background: '#ff9800', borderRadius: 3 } }} />
+                        <Typography sx={{ fontSize: '0.76rem', color: 'rgba(255,255,255,0.6)', mt: 0.75 }}>
+                            {globalize.translate(working ? 'HlthBulkProgress' : 'HlthBulkDone', bulk.done, bulk.total, summary.done, summary.failed)}
+                        </Typography>
+                    </Box>
+                )}
+                <Typography sx={{ fontSize: '0.74rem', color: 'rgba(255,255,255,0.5)' }}>{globalize.translate(keepBackup ? 'HlthKeepBackupHelp' : 'HlthNoBackupHelp')}</Typography>
+            </Stack>
+        );
+    }
+    return (
+        <SectionCard title={globalize.translate('HlthAutoRepair')} icon={<BuildIcon />} accentColor='#ff9800' description={globalize.translate('HlthAutoRepairHelp')}>
+            {body}
+        </SectionCard>
+    );
+};
+
+const AllGood: FC<{ totalText: string }> = ({ totalText }) => (
+    <Paper elevation={0} sx={{ p: 4, mb: 2.5, textAlign: 'center', borderRadius: '16px', border: '1px solid rgba(76,175,80,0.3)' }}>
+        <CheckCircleIcon sx={{ fontSize: 48, color: '#4caf50' }} />
+        <Typography sx={{ fontWeight: 700, mt: 1 }}>{globalize.translate('HlthAllGood')}</Typography>
+        <Typography sx={{ fontSize: '0.85rem', color: 'rgba(255,255,255,0.55)', mt: 0.5 }}>{globalize.translate('HlthAllGoodHelp', totalText)}</Typography>
+    </Paper>
+);
+
+/** Search in the damaged videos, and show the ignored ones too. */
+const DamagedFilters: FC<{ query: string; onQuery: (q: string) => void; ignoredCount: number; showIgnored: boolean; onShowIgnored: (on: boolean) => void }> = ({ query, onQuery, ignoredCount, showIgnored, onShowIgnored }) => {
+    const onText = useCallback((e: React.ChangeEvent<HTMLInputElement>) => onQuery(e.target.value), [ onQuery ]);
+    const onSwitch = useCallback((_: React.ChangeEvent, on: boolean) => onShowIgnored(on), [ onShowIgnored ]);
+    return (
+        <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', alignItems: 'center', mb: 2 }}>
+            <TextField size='small' placeholder={globalize.translate('HlthSearch')} value={query} onChange={onText} sx={{ flex: '1 1 240px' }}
+                slotProps={{ input: { startAdornment: <InputAdornment position='start'><SearchIcon fontSize='small' /></InputAdornment> } }} />
+            {ignoredCount > 0 && (
+                <Box component='label' sx={{ display: 'flex', alignItems: 'center', fontSize: '0.8rem', color: 'rgba(255,255,255,0.7)', cursor: 'pointer' }}>
+                    <Switch size='small' checked={showIgnored} onChange={onSwitch} />
+                    {globalize.translate('HlthShowIgnored', ignoredCount)}
+                </Box>
+            )}
+        </Box>
+    );
+};
+
 export const Component = () => {
     const { scan, restart: refetch } = useDamagedScan();
     const scanning = !scan.done;
@@ -279,7 +402,6 @@ export const Component = () => {
             setTimeout(() => setListCopied(false), 2500);
         }, () => undefined);
     }, [ scriptPaths ]);
-    const toggleReason = (r: string) => setReasonFilter(cur => (cur === r ? '' : r));
 
     // ── Automatic VobSub repair (runs on the server, one file at a time) ──
     const { api } = useApi();
@@ -336,7 +458,7 @@ export const Component = () => {
     }, [ repairableIds, runQueue, setRepair ]);
 
     const stopAll = useCallback(() => {
-        queueRef.current.forEach(id => setRepair(id, { state: 'failed', error: globalize.translate('HlthRepairStopped') }));
+        for (const id of queueRef.current) setRepair(id, { state: 'failed', error: globalize.translate('HlthRepairStopped') });
         queueRef.current = [];
     }, [ setRepair ]);
 
@@ -344,6 +466,8 @@ export const Component = () => {
         refetch();
         void refetchLogs();
         void refetchTools();
+        // The albums with mixed artists are checked again too (after fixing their files)
+        void queryClient.invalidateQueries({ queryKey: MIXED_ALBUMS_KEY });
     }, [ refetch, refetchLogs, refetchTools ]);
 
     const repairSummary = useMemo(() => {
@@ -373,73 +497,19 @@ export const Component = () => {
                 {scan.failed && <ScanFailed scan={scan} onRetry={onRefresh} />}
                 {scan.failed && !scan.checked ? null : (
                     <>
-                        <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))', gap: 1.5, mb: 2.5 }}>
-                            <StatTile icon={<CheckCircleIcon />} label={globalize.translate('HlthHealthy')} value={`${healthyPct}%`} color='#4caf50' active={!reasonFilter} onClick={() => setReasonFilter('')} />
-                            <StatTile icon={<BrokenImageIcon />} label={globalize.translate('HlthDamaged')} value={damagedCount} color='#ef5350' />
-                            <StatTile icon={<SubtitlesOffIcon />} label={globalize.translate('HlthReasonJson')} value={counts.json} color='#ff9800' active={reasonFilter === 'json'} onClick={() => toggleReason('json')} />
-                            <StatTile icon={<BrokenImageIcon />} label={globalize.translate('HlthReasonUnreadable')} value={counts.unreadable} color='#ef5350' active={reasonFilter === 'unreadable'} onClick={() => toggleReason('unreadable')} />
-                            <StatTile icon={<HelpOutlineIcon />} label={globalize.translate('HlthReasonUnknown')} value={counts.unknown} color='#90a4ae' active={reasonFilter === 'unknown'} onClick={() => toggleReason('unknown')} />
-                        </Box>
+                        <HealthTiles counts={counts} damagedCount={damagedCount} healthyPct={healthyPct} reasonFilter={reasonFilter} onReason={setReasonFilter} />
 
                         {(repairableIds.length > 0 || bulk || repairSummary.done > 0) && (
-                            <SectionCard title={globalize.translate('HlthAutoRepair')} icon={<BuildIcon />} accentColor='#ff9800' description={globalize.translate('HlthAutoRepairHelp')}>
-                                {!tools ? (
-                                    <CircularProgress size={20} />
-                                ) : !tools.serverSupports ? (
-                                    <Alert severity='info'>{globalize.translate('HlthServerOld')}</Alert>
-                                ) : !tools.version ? (
-                                    <Alert severity='warning'>{globalize.translate('HlthToolsMissing')}</Alert>
-                                ) : (
-                                    <Stack spacing={1.5}>
-                                        <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', alignItems: 'center' }}>
-                                            {bulk && bulk.done < bulk.total ? (
-                                                <Button variant='outlined' color='error' onClick={stopAll}>{globalize.translate('HlthStop')}</Button>
-                                            ) : (
-                                                <Button variant='contained' color='warning' startIcon={<BuildIcon />} onClick={repairAll} disabled={!repairableIds.length}>
-                                                    {globalize.translate('HlthRepairAll', repairableIds.length)}
-                                                </Button>
-                                            )}
-                                            <Box component='label' sx={{ display: 'flex', alignItems: 'center', fontSize: '0.82rem', color: 'rgba(255,255,255,0.75)', cursor: 'pointer' }}>
-                                                <Switch size='small' checked={keepBackup} onChange={(_, v) => setKeepBackup(v)} disabled={!!bulk && bulk.done < bulk.total} />
-                                                {globalize.translate('HlthKeepBackup')}
-                                            </Box>
-                                            <Typography sx={{ fontSize: '0.72rem', color: TEXT_TERTIARY, ml: 'auto' }}>{tools.version}</Typography>
-                                        </Box>
-                                        {bulk && (
-                                            <Box>
-                                                <LinearProgress variant='determinate' value={(bulk.done / bulk.total) * 100}
-                                                    sx={{ height: 6, borderRadius: 3, background: 'rgba(255,152,0,0.15)', '& .MuiLinearProgress-bar': { background: '#ff9800', borderRadius: 3 } }} />
-                                                <Typography sx={{ fontSize: '0.76rem', color: 'rgba(255,255,255,0.6)', mt: 0.75 }}>
-                                                    {globalize.translate(bulk.done < bulk.total ? 'HlthBulkProgress' : 'HlthBulkDone', bulk.done, bulk.total, repairSummary.done, repairSummary.failed)}
-                                                </Typography>
-                                            </Box>
-                                        )}
-                                        <Typography sx={{ fontSize: '0.74rem', color: 'rgba(255,255,255,0.5)' }}>{globalize.translate(keepBackup ? 'HlthKeepBackupHelp' : 'HlthNoBackupHelp')}</Typography>
-                                    </Stack>
-                                )}
-                            </SectionCard>
+                            <AutoRepair tools={tools} bulk={bulk} repairable={repairableIds.length} summary={repairSummary} keepBackup={keepBackup} onKeepBackup={setKeepBackup} onRepairAll={repairAll} onStop={stopAll} />
                         )}
 
                         <RepairBackupsCard enabled={canRepairOnServer} />
 
-                        {counts.damaged === 0 && !showIgnored ? (!scanning && (
-                            <Paper elevation={0} sx={{ p: 4, mb: 2.5, textAlign: 'center', borderRadius: '16px', border: '1px solid rgba(76,175,80,0.3)' }}>
-                                <CheckCircleIcon sx={{ fontSize: 48, color: '#4caf50' }} />
-                                <Typography sx={{ fontWeight: 700, mt: 1 }}>{globalize.translate('HlthAllGood')}</Typography>
-                                <Typography sx={{ fontSize: '0.85rem', color: 'rgba(255,255,255,0.55)', mt: 0.5 }}>{globalize.translate('HlthAllGoodHelp', totalText)}</Typography>
-                            </Paper>
-                        )) : (
+                        {counts.damaged === 0 && !showIgnored ? (
+                            !scanning && <AllGood totalText={totalText} />
+                        ) : (
                             <>
-                                <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', alignItems: 'center', mb: 2 }}>
-                                    <TextField size='small' placeholder={globalize.translate('HlthSearch')} value={query} onChange={e => setQuery(e.target.value)} sx={{ flex: '1 1 240px' }}
-                                        slotProps={{ input: { startAdornment: <InputAdornment position='start'><SearchIcon fontSize='small' /></InputAdornment> } }} />
-                                    {counts.ignored > 0 && (
-                                        <Box component='label' sx={{ display: 'flex', alignItems: 'center', fontSize: '0.8rem', color: 'rgba(255,255,255,0.7)', cursor: 'pointer' }}>
-                                            <Switch size='small' checked={showIgnored} onChange={(_, v) => setShowIgnored(v)} />
-                                            {globalize.translate('HlthShowIgnored', counts.ignored)}
-                                        </Box>
-                                    )}
-                                </Box>
+                                <DamagedFilters query={query} onQuery={setQuery} ignoredCount={counts.ignored} showIgnored={showIgnored} onShowIgnored={setShowIgnored} />
                                 <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 360px), 1fr))', gap: 2, mb: 2.5 }}>
                                     {visible.map(r => (
                                         <DamagedCard
@@ -449,7 +519,7 @@ export const Component = () => {
                                             ignored={ignored.includes(r.item.Id || '')}
                                             onToggleIgnore={toggleIgnore}
                                             repair={repairs[r.item.Id || '']}
-                                            onRepair={canRepairOnServer && [ 'json', 'unknown', 'other' ].includes(r.reason) && (r.item.Path || '').toLowerCase().endsWith('.mkv') ? repairOne : undefined}
+                                            onRepair={canRepairOnServer && isRepairable(r.reason, r.item.Path) ? repairOne : undefined}
                                         />
                                     ))}
                                 </Box>
@@ -486,6 +556,7 @@ export const Component = () => {
                         </SectionCard>
                     </>
                 )}
+                <MixedArtistAlbumsCard />
             </Box>
         </Page>
     );

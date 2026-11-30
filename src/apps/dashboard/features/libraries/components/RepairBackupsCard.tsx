@@ -25,6 +25,20 @@ import { queryClient } from 'utils/query/queryClient';
 import { TEXT_TERTIARY } from 'themes/cosmic/textColors';
 
 /** Lists the .bak copies left by repairs and lets the admin delete them. */
+/** Deletes the copy of one video (after asking). */
+const DeleteBackupButton: FC<{ backup: RepairBackup; disabled: boolean; onAsk: (b: RepairBackup) => void }> = ({ backup, disabled, onAsk }) => {
+    const onClick = useCallback(() => onAsk(backup), [ backup, onAsk ]);
+    return (
+        <Tooltip title={globalize.translate('Delete')}>
+            <span>
+                <IconButton aria-label={globalize.translate('Delete')} size='small' sx={{ color: '#ef5350' }} disabled={disabled} onClick={onClick}>
+                    <DeleteIcon fontSize='small' />
+                </IconButton>
+            </span>
+        </Tooltip>
+    );
+};
+
 const RepairBackupsCard: FC<{ enabled: boolean }> = ({ enabled }) => {
     const { api } = useApi();
     const { data: backups, isFetching } = useRepairBackups(enabled);
@@ -45,6 +59,8 @@ const RepairBackupsCard: FC<{ enabled: boolean }> = ({ enabled }) => {
     const toggle = useCallback(() => setOpen(v => !v), []);
     const askAll = useCallback(() => setConfirm({ ids: [], label: globalize.translate('BakDelAllConfirm', backups?.length ?? 0, formatSize(total)) }), [ backups, total ]);
     const cancel = useCallback(() => setConfirm(null), []);
+    const clearFreed = useCallback(() => setFreed(null), []);
+    const askOne = useCallback((b: RepairBackup) => setConfirm({ ids: [ b.ItemId ], label: globalize.translate('BakDelOneConfirm', b.Name || '', formatSize(b.Size)) }), []);
     const doDelete = useCallback(() => {
         if (confirm) remove.mutate(confirm.ids);
         setConfirm(null);
@@ -56,7 +72,7 @@ const RepairBackupsCard: FC<{ enabled: boolean }> = ({ enabled }) => {
         <SectionCard title={globalize.translate('BakFilesTitle')} icon={<InventoryIcon />} accentColor='#aa5cc3' description={globalize.translate('BakFilesHelp')}>
             <Stack spacing={1.5}>
                 {freed !== null && (
-                    <Alert severity='success' onClose={() => setFreed(null)}>{globalize.translate('BakFreed', formatSize(freed))}</Alert>
+                    <Alert severity='success' onClose={clearFreed}>{globalize.translate('BakFreed', formatSize(freed))}</Alert>
                 )}
                 {remove.isError && <Alert severity='error'>{globalize.translate('BakDelError')}</Alert>}
 
@@ -89,14 +105,7 @@ const RepairBackupsCard: FC<{ enabled: boolean }> = ({ enabled }) => {
                                             <Typography sx={{ fontSize: '0.78rem' }}>{formatSize(b.Size)}</Typography>
                                             <Typography sx={{ fontSize: '0.68rem', color: TEXT_TERTIARY }}>{relativeTime(b.DateModified)}</Typography>
                                         </Box>
-                                        <Tooltip title={globalize.translate('Delete')}>
-                                            <span>
-                                                <IconButton aria-label={globalize.translate('Delete')} size='small' sx={{ color: '#ef5350' }} disabled={remove.isPending}
-                                                    onClick={() => setConfirm({ ids: [ b.ItemId ], label: globalize.translate('BakDelOneConfirm', b.Name || '', formatSize(b.Size)) })}>
-                                                    <DeleteIcon fontSize='small' />
-                                                </IconButton>
-                                            </span>
-                                        </Tooltip>
+                                        <DeleteBackupButton backup={b} disabled={remove.isPending} onAsk={askOne} />
                                     </Box>
                                 ))}
                             </Stack>

@@ -82,6 +82,52 @@ const InfoRow = ({ icon, label, value, tooltip, color }: { icon: React.ReactNode
     </Box>
 );
 
+/** What is lost when a library is deleted and how much (its real item count and size), then the folders it stops reading. */
+const deleteText = (name: string, stats: LibraryStats | undefined, locations: string[]) => (stats ?
+    globalize.translate('DangerDeleteLibrary', name, formatNumber(stats.ItemCount), formatSize(stats.TotalSize)) :
+    globalize.translate('DangerDeleteLibraryNoStats', name))
+    + '\n\n' + globalize.translate('MessageTheFollowingLocationWillBeRemovedFromLibrary') + '\n\n'
+    + locations.join('\n');
+
+/** Size, length, last scan and last added of a library ("—" while its figures come). */
+const LibraryDetails = ({ stats, accent }: { stats?: LibraryStats; accent: string }) => {
+    const lastAdded = stats?.LastAddedName ? stats.LastAddedName + ' · ' + formatRelative(stats.LastAddedDate) : '—';
+    const lastAddedFull = stats?.LastAddedName ? stats.LastAddedName + ' — ' + formatFullDate(stats.LastAddedDate) : undefined;
+    return (
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, p: 1.5, borderRadius: '12px', background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)' }}>
+            <InfoRow icon={<StorageIcon />} color={accent} label={globalize.translate('LibTotalSize')} value={stats ? formatSize(stats.TotalSize) : '—'} />
+            {(!stats || stats.TotalRunTimeTicks > 0) && (
+                <InfoRow icon={<ScheduleIcon />} color={accent} label={globalize.translate('LibTotalRuntime')} value={stats ? formatRuntime(stats.TotalRunTimeTicks) : '—'} />
+            )}
+            <InfoRow
+                icon={<HistoryIcon />}
+                color={accent}
+                label={globalize.translate('LibLastScan')}
+                value={stats ? formatRelative(stats.LastScanDate) : '—'}
+                tooltip={formatFullDate(stats?.LastScanDate)}
+            />
+            <InfoRow icon={<NewReleasesIcon />} color={accent} label={globalize.translate('LibLastAdded')} value={lastAdded} tooltip={lastAddedFull} />
+        </Box>
+    );
+};
+
+/** The options of a library worth seeing on its card. */
+const optionChipsOf = (options: VirtualFolderInfo['LibraryOptions']) => {
+    const chips: string[] = [];
+    if (!options) return chips;
+    if (options.EnableRealtimeMonitor) chips.push(globalize.translate('LibRealtime'));
+    if (options.PreferredMetadataLanguage) {
+        const country = options.MetadataCountryCode ? '-' + options.MetadataCountryCode : '';
+        chips.push(options.PreferredMetadataLanguage.toUpperCase() + country);
+    }
+    if (options.MetadataSavers?.includes('Nfo')) chips.push('NFO');
+    if (options.SaveLocalMetadata) chips.push(globalize.translate('LibLocalArtwork'));
+    if (options.EnableTrickplayImageExtraction) chips.push('Trickplay');
+    if (options.EnableChapterImageExtraction) chips.push(globalize.translate('LibChapterImages'));
+    if (options.AutomaticRefreshIntervalDays) chips.push(globalize.translate('LibAutoRefresh', options.AutomaticRefreshIntervalDays));
+    return chips;
+};
+
 const LibraryCard = ({ virtualFolder, stats, isStatsPending }: LibraryCardProps) => {
     const { api, user } = useApi();
     const [ anchorEl, setAnchorEl ] = useState<HTMLElement | null>(null);
@@ -115,22 +161,15 @@ const LibraryCard = ({ virtualFolder, stats, isStatsPending }: LibraryCardProps)
     const scanProgress = scan?.progress ?? null;
     const mainStats = getMainStats(virtualFolder.CollectionType, stats);
 
-    const optionChips = useMemo(() => {
-        const chips: string[] = [];
-        if (options?.EnableRealtimeMonitor) chips.push(globalize.translate('LibRealtime'));
-        if (options?.PreferredMetadataLanguage) {
-            chips.push(`${options.PreferredMetadataLanguage.toUpperCase()}${options.MetadataCountryCode ? '-' + options.MetadataCountryCode : ''}`);
-        }
-        if (options?.MetadataSavers?.includes('Nfo')) chips.push('NFO');
-        if (options?.SaveLocalMetadata) chips.push(globalize.translate('LibLocalArtwork'));
-        if (options?.EnableTrickplayImageExtraction) chips.push('Trickplay');
-        if (options?.EnableChapterImageExtraction) chips.push(globalize.translate('LibChapterImages'));
-        if (options?.AutomaticRefreshIntervalDays) chips.push(globalize.translate('LibAutoRefresh', options.AutomaticRefreshIntervalDays));
-        return chips;
-    }, [ options ]);
+    const optionChips = useMemo(() => optionChipsOf(options), [ options ]);
 
     const closeMenu = useCallback(() => setAnchorEl(null), []);
     const onActionClick = useCallback((e: React.MouseEvent<HTMLButtonElement>) => setAnchorEl(e.currentTarget), []);
+    // The card opens the library: "⋯" only opens its menu
+    const onMoreClick = useCallback((e: React.MouseEvent<HTMLButtonElement>) => {
+        e.stopPropagation();
+        onActionClick(e);
+    }, [ onActionClick ]);
 
     const openRenameDialog = useCallback(() => {
         setAnchorEl(null);
@@ -250,14 +289,7 @@ const LibraryCard = ({ virtualFolder, stats, isStatsPending }: LibraryCardProps)
             <ConfirmDialog
                 open={isConfirmDeleteDialogOpen}
                 title={globalize.translate('HeaderRemoveMediaFolder')}
-                text={
-                    // What is lost and how much (its real item count and size), then the folders it stops reading
-                    (stats ?
-                        globalize.translate('DangerDeleteLibrary', virtualFolder.Name || '', formatNumber(stats.ItemCount), formatSize(stats.TotalSize)) :
-                        globalize.translate('DangerDeleteLibraryNoStats', virtualFolder.Name || '')) + '\n\n'
-                    + globalize.translate('MessageTheFollowingLocationWillBeRemovedFromLibrary') + '\n\n'
-                    + locations.join('\n')
-                }
+                text={deleteText(virtualFolder.Name || '', stats, locations)}
                 confirmButtonText={globalize.translate('DangerDeleteLibraryButton')}
                 confirmButtonColor='error'
                 onConfirm={onConfirmDeleteLibrary}
@@ -299,7 +331,7 @@ const LibraryCard = ({ virtualFolder, stats, isStatsPending }: LibraryCardProps)
                     <IconButton
                         aria-label={globalize.translate('ButtonMore')}
                         size='small'
-                        onClick={(e) => { e.stopPropagation(); onActionClick(e); }}
+                        onClick={onMoreClick}
                         sx={{
                             position: 'absolute', top: 8, right: 8, color: '#fff',
                             background: 'rgba(8,10,22,0.6)', backdropFilter: 'blur(10px)',
@@ -357,26 +389,7 @@ const LibraryCard = ({ virtualFolder, stats, isStatsPending }: LibraryCardProps)
                     </Box>
 
                     {/* ── Details ── */}
-                    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, p: 1.5, borderRadius: '12px', background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)' }}>
-                        <InfoRow icon={<StorageIcon />} color={accent} label={globalize.translate('LibTotalSize')} value={stats ? formatSize(stats.TotalSize) : '—'} />
-                        {(!stats || stats.TotalRunTimeTicks > 0) && (
-                            <InfoRow icon={<ScheduleIcon />} color={accent} label={globalize.translate('LibTotalRuntime')} value={stats ? formatRuntime(stats.TotalRunTimeTicks) : '—'} />
-                        )}
-                        <InfoRow
-                            icon={<HistoryIcon />}
-                            color={accent}
-                            label={globalize.translate('LibLastScan')}
-                            value={stats ? formatRelative(stats.LastScanDate) : '—'}
-                            tooltip={formatFullDate(stats?.LastScanDate)}
-                        />
-                        <InfoRow
-                            icon={<NewReleasesIcon />}
-                            color={accent}
-                            label={globalize.translate('LibLastAdded')}
-                            value={stats?.LastAddedName ? `${stats.LastAddedName} · ${formatRelative(stats.LastAddedDate)}` : '—'}
-                            tooltip={stats?.LastAddedName ? `${stats.LastAddedName} — ${formatFullDate(stats.LastAddedDate)}` : undefined}
-                        />
-                    </Box>
+                    <LibraryDetails stats={stats} accent={accent} />
 
                     {/* ── Locations ── */}
                     <Box>

@@ -4114,5 +4114,16 @@
     "DislikeRemove": "Remove \"I don't like it\"",
     "DislikeDone": "{0} won't play again in your radios and mixes",
     "DislikeUndone": "{0} can play again in your radios",
-    "DislikeFailed": "It couldn't be saved. Try again."
+    "DislikeFailed": "It couldn't be saved. Try again.",
+    "HlthMixedTitle": "Albums with mixed artists",
+    "HlthMixedHelp": "Albums that join songs of different artists without being a compilation, such as a \"Greatest Hits\" folder with songs of B.O.B and of Bob Dylan. Their radios, pages and covers come out mixed.",
+    "HlthMixedChecking": "Checking the music albums…",
+    "HlthMixedFailed": "The albums could not be checked.",
+    "HlthMixedNone": "No album mixes the songs of different artists.",
+    "HlthMixedCount": "{0} albums mix artists",
+    "HlthMixedSongs": "{0} songs",
+    "HlthMixedMore": "and {0} more",
+    "HlthMixedAll": "Show all {0}",
+    "HlthMixedFewer": "Show fewer",
+    "HlthMixedFix": "To fix one: put the songs of each artist in their own folder, or correct the \"album artist\" of their files (with Mp3tag or MusicBrainz Picard), and scan the library again. If it is a compilation, set its album artist to \"Various Artists\"."
 }
