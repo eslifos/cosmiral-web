@@ -11,7 +11,12 @@ fs.mkdirSync(DIR, { recursive: true });
 
 (async () => {
     const s = await login('musica-' + disp);
-    const albums = (await api(s, `/Users/${s.userId}/Items?IncludeItemTypes=MusicAlbum&Recursive=true&Limit=40&SortBy=PlayCount,Random&SortOrder=Descending&Fields=ChildCount`)).Items;
+    // Un álbum al azar con su número de canciones, en dos consultas baratas: pedirlo todo junto (azar + ChildCount
+    // sobre 15,000 álbumes) tardaba de 2 a 20 s, cargaba al servidor y falseaba lo que se mide después
+    const azar = (await api(s, `/Users/${s.userId}/Items?IncludeItemTypes=MusicAlbum&Recursive=true&Limit=40&SortBy=Random`)).Items;
+    const albums = (await api(s, `/Users/${s.userId}/Items?Ids=${azar.map(a => a.Id).join(',')}&Fields=ChildCount`)).Items;
+    // Que el servidor termine lo que esas consultas dejaron en curso antes de medir
+    await new Promise(r => setTimeout(r, 3000));
     const album = albums.find(a => (a.ChildCount || 0) >= 5) || albums[0];
     const artista = (await api(s, `/Artists/AlbumArtists?UserId=${s.userId}&Limit=1&SortBy=PlayCount&SortOrder=Descending`)).Items?.[0];
     const listas = (await api(s, `/Users/${s.userId}/Items?IncludeItemTypes=Playlist&Recursive=true&Limit=5`)).Items || [];
