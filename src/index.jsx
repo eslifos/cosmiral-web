@@ -19,6 +19,8 @@ import { loadCoreDictionary } from 'lib/globalize/loader';
 import getServerAddress from 'lib/jellyfin-apiclient/utils/getServerAddress';
 import { loadCjkFonts } from 'utils/cjkFonts';
 import { watchForUpdate } from 'utils/serviceWorkerUpdate';
+import { prefetchHome } from 'apps/modern/components/QuickHome/prefetch';
+import { setPluginsLoading } from 'components/pluginsReady';
 import { initialize as initializeAutoCast } from 'scripts/autocast';
 import browser from './scripts/browser';
 import keyboardNavigation from './scripts/keyboardNavigation';
@@ -92,6 +94,9 @@ build: ${__JF_BUILD_VERSION__}`);
 
     // The code of the app runs: the guard of index.html leaves the messages of the start to it
     window.cosmicBootStarted?.();
+    // The moment the code of the app runs, for the measures of the start (old browsers without it skip it)
+    // eslint-disable-next-line compat/compat -- optional call: missing on old TVs, then nothing happens
+    performance.mark?.('cosmic-boot-started');
 
     // Nothing waits forever behind the logo: after 15 s a message says what is going on
     const lastServer = ServerConnections.getLastUsedServer();
@@ -120,13 +125,24 @@ build: ${__JF_BUILD_VERSION__}`);
     // Initialize the api client
     if (serverUrl) ServerConnections.initApiClient(serverUrl);
 
+    // The home is asked now with the kept session, while the app loads its words and plugins (it draws sooner)
+    prefetchHome(serverUrl, lastServer, layoutManager.tv);
+
     // Load the custom branding logo (if any) as early as possible
     initCustomLogo(serverUrl);
 
     // Initialize automatic (default) cast target
     initializeAutoCast();
 
-    // Load the translation dictionary
+    // The plugins (players, screensavers, SyncPlay) load once the app is drawn: before, they took the network the
+    // home needs. Playing waits for them (components/pluginsReady)
+    let drawn;
+    const afterDrawn = new Promise(resolve => {
+        drawn = resolve;
+    });
+    const pluginsLoaded = afterDrawn.then(() => loadPlugins());
+    setPluginsLoading(pluginsLoaded);
+
     await loadCoreDictionary();
     // Update localization on user changes
     Events.on(ServerConnections, 'localusersignedin', globalize.updateCurrentCulture);
@@ -148,8 +164,7 @@ build: ${__JF_BUILD_VERSION__}`);
         import('./styles/ios.scss');
     }
 
-    // Load frontend plugins
-    await loadPlugins();
+    pluginsLoaded.catch(err => console.error('[plugins] could not load', err));
 
     // Register API request error handlers
     ServerConnections.getApiClients().forEach(apiClient => {
@@ -182,6 +197,7 @@ build: ${__JF_BUILD_VERSION__}`);
 
     // Render the app
     await renderApp();
+    drawn();
 
     // Load platform specific features
     loadPlatformFeatures();

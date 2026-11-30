@@ -125,6 +125,9 @@ export function updateCurrentCulture() {
     ensureTranslations(currentCulture);
 }
 
+/** Languages whose dictionaries have every key of English (checked by a test): they do not wait for English. */
+export const COMPLETE_LOCALES = /^es([-_]|$)/i;
+
 function ensureTranslations(culture) {
     for (const i in allTranslations) {
         ensureTranslation(allTranslations[i], culture);
@@ -181,7 +184,14 @@ export function loadStrings(options) {
         register(options);
     }
     promises.push(ensureTranslation(allTranslations[optionsName], locale));
-    promises.push(ensureTranslation(allTranslations[optionsName], FALLBACK_CULTURE));
+    const fallback = ensureTranslation(allTranslations[optionsName], FALLBACK_CULTURE);
+    // Spanish has every word of the app (src/strings/es*.json are kept complete): the English one, only a fallback,
+    // comes meanwhile instead of holding the start (on a phone with 4G it took a second and a half)
+    if (optionsName === 'core' && COMPLETE_LOCALES.test(locale)) {
+        fallback.catch(err => console.warn('[globalize] fallback dictionary not loaded', err));
+    } else {
+        promises.push(fallback);
+    }
     return Promise.all(promises);
 }
 

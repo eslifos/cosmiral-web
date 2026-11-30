@@ -14,6 +14,7 @@ import datetime from '../../scripts/datetime';
 import appSettings from '../../scripts/settings/appSettings';
 import itemHelper from '../itemHelper';
 import { pluginManager } from '../pluginManager';
+import { whenPluginsReady } from '../pluginsReady';
 import PlayQueueManager from './playqueuemanager';
 import { createItemsCache, queryKey } from './playbackItemsCache.ts';
 import * as userSettings from '../../scripts/settings/userSettings';
@@ -2245,6 +2246,8 @@ export class PlaybackManager {
         };
 
         self.play = async function (options) {
+            // The app draws before its players are loaded: playing asked in the first moments waits for them
+            await whenPluginsReady();
             normalizePlayOptions(options);
 
             if (self._currentPlayer) {
