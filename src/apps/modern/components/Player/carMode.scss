@@ -1,0 +1,113 @@
+// Car mode: everything big, high contrast, to be used at a glance (see CarMode.tsx)
+.abp-car {
+    position: fixed;
+    inset: 0;
+    z-index: 1300;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 16px;
+    padding: calc(16px + env(safe-area-inset-top, 0px)) 16px calc(20px + env(safe-area-inset-bottom, 0px));
+    overflow: hidden;
+    color: #fff;
+    background: #07070d;
+}
+
+.abp-car-bg {
+    position: absolute;
+    inset: -10%;
+    width: 120%;
+    height: 120%;
+    object-fit: cover;
+    filter: blur(40px) brightness(0.35);
+    pointer-events: none;
+}
+
+.abp-car-top,
+.abp-car-text,
+.abp-car-controls,
+.abp-car-radio {
+    position: relative;
+}
+
+.abp-car-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 1.1rem;
+    font-weight: 800;
+}
+
+.abp-car-close {
+    min-height: 56px;
+    padding: 0 22px;
+    border: 2px solid rgba(255, 255, 255, 0.5);
+    border-radius: 28px;
+    background: rgba(0, 0, 0, 0.35);
+    color: #fff;
+    font: inherit;
+    font-size: 1.05rem;
+}
+
+.abp-car-text {
+    text-align: center;
+
+    h2 {
+        margin: 0;
+        font-size: clamp(1.8rem, 7vw, 3.4rem);
+        font-weight: 900;
+        line-height: 1.1;
+        overflow-wrap: anywhere;
+        display: -webkit-box;
+        -webkit-line-clamp: 3;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+    }
+
+    p {
+        margin: 10px 0 0;
+        font-size: clamp(1.2rem, 4.5vw, 2rem);
+        color: rgba(255, 255, 255, 0.8);
+    }
+}
+
+.abp-car-controls {
+    display: grid;
+    grid-template-columns: 1fr 1.3fr 1fr;
+    gap: 12px;
+
+    button {
+        min-height: clamp(110px, 26vh, 220px);
+        border: 0;
+        border-radius: 28px;
+        background: rgba(255, 255, 255, 0.14);
+        color: #fff;
+        font-size: clamp(2.6rem, 11vw, 5rem);
+        line-height: 1;
+
+        &.is-main {
+            background: #ff7a59;
+            color: #1a0d08;
+        }
+
+        &:disabled {
+            opacity: 0.3;
+        }
+
+        &:focus-visible {
+            outline: 4px solid #fff;
+            outline-offset: 3px;
+        }
+    }
+}
+
+.abp-car-radio {
+    min-height: 72px;
+    border: 2px solid rgba(255, 255, 255, 0.35);
+    border-radius: 36px;
+    background: rgba(0, 0, 0, 0.35);
+    color: #fff;
+    font: inherit;
+    font-size: 1.3rem;
+    font-weight: 800;
+}

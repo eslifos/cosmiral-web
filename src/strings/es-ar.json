@@ -4060,5 +4060,8 @@
     "MhYouMayLike": "Te puede gustar",
     "MhNowPlayingSong": "Sonando ahora",
     "MhOftenPlayed": "De las que más escuchas",
-    "MhYourMusic": "Tu música"
+    "MhYourMusic": "Tu música",
+    "ApCarMode": "Modo auto",
+    "ApCarExit": "Salir",
+    "ApSleepEndSong": "Al terminar la canción"
 }

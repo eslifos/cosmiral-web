@@ -37,6 +37,7 @@ import { OPEN_PLAYER_EVENT } from './events';
 import { StudioChips, StudioPanel, type StudioTab, VideoSlot, useMusicEngine, useSongInfo } from './MusicStudio';
 import { type SongColors, SongVisualizer, SongWave, decodeWave, standInWave, useCoverColors } from './MusicVisual';
 import PlayerShortcutsHelp from './PlayerShortcutsHelp';
+import CarMode from './CarMode';
 import { above } from './focusAbove';
 import QueuePanel, { type QueueEdit } from './QueuePanel';
 import { songVideoMode } from './songVideoMode';
@@ -113,8 +114,8 @@ const SLEEP_STEPS = [ 0, 15, 30, 45, 60, -1 ];
 const WAVE = Array.from({ length: 40 }, (_, i) => ({ id: `w${i}` }));
 
 /** What the sleep button says: off, at the end of the part, or the minutes left. */
-const sleepText = (sleep: number, sleepAt: number | null) => {
-    if (sleep === -1) return globalize.translate('ApSleepEnd');
+const sleepText = (sleep: number, sleepAt: number | null, song = false) => {
+    if (sleep === -1) return globalize.translate(song ? 'ApSleepEndSong' : 'ApSleepEnd');
     if (sleep > 0 && sleepAt) return `${Math.max(1, Math.ceil((sleepAt - Date.now()) / 60000))} min`;
     return globalize.translate('ApSleep');
 };
@@ -1246,12 +1247,13 @@ const addToPlaylist = async (itemIds: string[], serverId: string) => {
 };
 
 /** "⋯": add what plays to a playlist, and close the player (it ends the playback; there is no stop button). */
-const MoreButton: FC<{ item: BaseItemDto, onStop: () => void }> = ({ item, onStop }) => {
+const MoreButton: FC<{ item: BaseItemDto, onStop: () => void, onCar?: () => void }> = ({ item, onStop, onCar }) => {
     const button = useRef<HTMLButtonElement>(null);
     const onClick = useCallback(() => {
         const canList = !!item.Id && (item.MediaType === 'Audio' || item.MediaType === 'Video');
         const items = [
             ...(canList ? [ { id: 'playlist', name: globalize.translate('AddToPlaylist'), icon: 'playlist_add' } ] : []),
+            ...(onCar ? [ { id: 'car', name: globalize.translate('ApCarMode'), icon: 'directions_car' } ] : []),
             { id: 'close', name: globalize.translate('ApClosePlayer'), icon: 'close' }
         ];
         void actionSheet.show({ items, positionTo: button.current }).then(id => {
@@ -1259,9 +1261,13 @@ const MoreButton: FC<{ item: BaseItemDto, onStop: () => void }> = ({ item, onSto
                 onStop();
                 return;
             }
+            if (id === 'car') {
+                onCar?.();
+                return;
+            }
             if (id === 'playlist' && item.Id) void addToPlaylist([ item.Id ], item.ServerId ?? '');
         }).catch(() => undefined);
-    }, [ item, onStop ]);
+    }, [ item, onStop, onCar ]);
     const label = globalize.translate('ApMore');
     return (
         <button ref={button} type='button' className='abp-round abp-more' onClick={onClick} aria-label={label} title={label} aria-haspopup='menu'>
@@ -1393,6 +1399,14 @@ interface FullProps extends Actions, RemoteActions {
 }
 
 /** The full player: cover, waves, position, controls, speed and sleep timer, queue; and the remote control of another device. */
+/** Car mode, for music on a phone, tablet or computer (the TV has its own big screen): no way to open it elsewhere. */
+const useCarMode = (isSong: boolean) => {
+    const [ on, setOn ] = useState(false);
+    const openCar = useCallback(() => setOn(true), []);
+    const close = useCallback(() => setOn(false), []);
+    return { on, close, open: isSong && !layoutManager.tv ? openCar : undefined };
+};
+
 const FullPlayer: FC<FullProps> = ({ view, state, queue, sleepLabel, sleepOn, onClose, onToggleQueue, onSeek, onSpeed, onSleep, onPick, queueEdit, onVolume, onMute, onAudio, onSubtitle, onDisconnect, api, engine, onSeekTo, hasVideo, videoChecked, videoMode, videoHost, onWatch, onSongOnly, onFullscreen, onVideoMode, ...actions }) => {
     const { item, isBook, isVideo, title, subtitle, partLine, cover, background, playing, percent, canPrev, canNext, queueTitle, bookLine } = view;
     useListWithDj(queue, onToggleQueue);
@@ -1404,6 +1418,7 @@ const FullPlayer: FC<FullProps> = ({ view, state, queue, sleepLabel, sleepOn, on
     const studio = isSong ? chosenTab : null;
     const { audio, songWave, colors } = useSongShow(api, isSong, item.Id, cover);
     const onStudioClose = useCallback(() => setStudio(null), []);
+    const car = useCarMode(isSong);
     // Keyboard help: "?" or its button opens it, Escape closes it
     const [ keysOpen, setKeysOpen ] = useState(false);
     const openKeys = useCallback(() => setKeysOpen(true), []);
@@ -1441,7 +1456,7 @@ const FullPlayer: FC<FullProps> = ({ view, state, queue, sleepLabel, sleepOn, on
                         <span aria-hidden='true'>?</span>
                     </button>
                     <PlayerShortcutsHelp open={keysOpen} onClose={closeKeys} />
-                    <MoreButton item={item} onStop={actions.onStop} />
+                    <MoreButton item={item} onStop={actions.onStop} onCar={car.open} />
                     {/* Minimize: back to the small bar, playback goes on */}
                     <button type='button' className='abp-round abp-minimize' onClick={onClose} aria-label={globalize.translate('ApClose')} title={globalize.translate('ApClose')}>
                         <svg viewBox='0 0 24 24' aria-hidden='true'><path d='M6 9l6 6 6-6' /></svg>
@@ -1491,6 +1506,10 @@ const FullPlayer: FC<FullProps> = ({ view, state, queue, sleepLabel, sleepOn, on
                     studio={studio && <StudioPanel api={api} item={item} tab={studio} player={engine} positionMs={state.positionMs} durationMs={state.durationMs} percent={percent} playing={playing} onSeekTo={onSeekTo} onClose={onStudioClose} />}
                 />
             </div>
+            {car.on && (
+                <CarMode api={api} serverId={item.ServerId} title={title} subtitle={subtitle} cover={cover} playing={playing} canPrev={canPrev} canNext={canNext}
+                    onPrev={actions.onPrev} onNext={actions.onNext} onPlayPause={actions.onPlayPause} onClose={car.close} />
+            )}
         </div>
     );
 };
@@ -2014,7 +2033,7 @@ const Player: FC = () => {
                 view={view}
                 state={shown}
                 queue={queue}
-                sleepLabel={sleepText(timer.sleep, timer.sleepAt)}
+                sleepLabel={sleepText(timer.sleep, timer.sleepAt, view.item.Type === 'Audio')}
                 sleepOn={timer.sleep !== 0}
                 onClose={onClose}
                 onToggleQueue={onToggleQueue}

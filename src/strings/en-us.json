@@ -4060,5 +4060,8 @@
     "MhYouMayLike": "You may also like",
     "MhNowPlayingSong": "Playing now",
     "MhOftenPlayed": "One of your most played",
-    "MhYourMusic": "Your music"
+    "MhYourMusic": "Your music",
+    "ApCarMode": "Car mode",
+    "ApCarExit": "Exit",
+    "ApSleepEndSong": "End of this song"
 }

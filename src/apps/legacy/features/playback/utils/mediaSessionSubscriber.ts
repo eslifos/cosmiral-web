@@ -37,9 +37,13 @@ const getArtwork = (item: ItemDto): MediaImage[] => {
     return artwork;
 };
 
+/** How often the position is told while it plays (the lock screen moves its bar on its own in between). */
+const POSITION_EVERY_MS = 5000;
+
 const resetMediaSession = () => {
     if (hasNavigatorSession) {
         navigator.mediaSession.metadata = null;
+        navigator.mediaSession.playbackState = 'none';
     } else if (hasNativeShell) {
         shell.hideMediaSession();
     }
@@ -47,6 +51,8 @@ const resetMediaSession = () => {
 
 /** A PlaybackSubscriber that manages MediaSession state and events. */
 class MediaSessionSubscriber extends PlaybackSubscriber {
+    private positionToldAt = 0;
+
     constructor(playbackManager: PlaybackManager) {
         super(playbackManager);
 
@@ -141,6 +147,10 @@ class MediaSessionSubscriber extends PlaybackSubscriber {
                     artwork: getArtwork(item)
                 });
             }
+            // Playing or paused, and where: the lock screen, the headphones and the watch show the right button
+            // and a bar that can be dragged
+            navigator.mediaSession.playbackState = state.PlayState.IsPaused ? 'paused' : 'playing';
+            this.tellPosition(state, item);
         } else {
             shell.updateMediaSession({
                 action,
@@ -156,6 +166,29 @@ class MediaSessionSubscriber extends PlaybackSubscriber {
                 isPaused: !!state.PlayState.IsPaused
             });
         }
+    }
+
+    /** Where the song is, for the bar of the lock screen. Not every browser has it; a wrong value is skipped. */
+    private tellPosition(state: PlayerState, item: ItemDto) {
+        // eslint-disable-next-line compat/compat -- only called with navigator.mediaSession (hasNavigatorSession)
+        if (!('setPositionState' in navigator.mediaSession)) return;
+        const duration = item.RunTimeTicks ? item.RunTimeTicks / TICKS_PER_MILLISECOND / MILLISECONDS_PER_SECOND : 0;
+        if (!duration) return;
+        const position = Math.min(duration, (state.PlayState.PositionTicks || 0) / TICKS_PER_MILLISECOND / MILLISECONDS_PER_SECOND);
+        try {
+            // eslint-disable-next-line compat/compat -- checked above
+            navigator.mediaSession.setPositionState({ duration, position, playbackRate: state.PlayState.PlaybackRate || 1 });
+            this.positionToldAt = Date.now();
+        } catch (err) {
+            console.debug('[MediaSessionSubscriber] position not told', err);
+        }
+    }
+
+    onPlayerTimeUpdate() {
+        if (!hasNavigatorSession || !this.player || Date.now() - this.positionToldAt < POSITION_EVERY_MS) return;
+        // eslint-disable-next-line compat/compat -- only with navigator.mediaSession (hasNavigatorSession)
+        const state = this.playbackManager.getPlayerState(this.player);
+        if (state.NowPlayingItem) this.tellPosition(state, state.NowPlayingItem);
     }
 
     onPlayerChange() {
