@@ -5,6 +5,7 @@ import classNames from 'classnames';
 
 import { appRouter } from 'components/router/appRouter';
 import { ItemAction } from 'constants/itemAction';
+import globalize from 'lib/globalize';
 import { ItemKind } from 'types/base/models/item-kind';
 import { ItemMediaKind } from 'types/base/models/item-media-kind';
 import type { ItemDto } from 'types/base/models/item-dto';
@@ -81,7 +82,7 @@ const CardOverlayButtons: FC<CardOverlayButtonsProps> = ({
                 <PlayArrowIconButton
                     className={centerPlayButtonClass}
                     action={ItemAction.Play}
-                    title='Play'
+                    title={globalize.translate('Play')}
                 />
             )}
 
@@ -90,7 +91,7 @@ const CardOverlayButtons: FC<CardOverlayButtonsProps> = ({
                     <PlayArrowIconButton
                         className={btnCssClass}
                         action={ItemAction.Play}
-                        title='Play'
+                        title={globalize.translate('Play')}
                     />
                 )}
 

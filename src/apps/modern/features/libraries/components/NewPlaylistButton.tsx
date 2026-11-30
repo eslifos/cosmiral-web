@@ -40,6 +40,7 @@ const NewPlaylistButton: FC<NewPlaylistButtonProps> = ({
             variant='contained'
             size={isTextVisible ? undefined : 'small'}
             startIcon={isTextVisible ? <PlaylistAdd /> : undefined}
+            title={globalize.translate('NewPlaylist')}
             onClick={showPlaylistEditor}
         >
             {isTextVisible ? (

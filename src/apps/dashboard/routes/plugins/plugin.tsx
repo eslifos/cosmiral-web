@@ -49,6 +49,7 @@ import globalize from 'lib/globalize';
 import { getDisplayDateTime } from 'scripts/datetime';
 import { getPluginUrl } from 'utils/dashboard';
 import { TEXT_TERTIARY } from 'themes/cosmic/textColors';
+import { copy as copyText } from 'scripts/clipboard';
 
 interface AlertMessage {
     severity?: 'success' | 'info' | 'warning' | 'error'
@@ -251,10 +252,11 @@ const PluginPage: FC = () => {
 
     const copyId = useCallback(() => {
         if (!pluginId) return;
-        void navigator.clipboard?.writeText(pluginId).then(() => {
+        // Also over plain http, where the browser has no clipboard API
+        copyText(pluginId).then(() => {
             setCopied(true);
             setTimeout(() => setCopied(false), 1500);
-        });
+        }, () => undefined);
     }, [ pluginId ]);
 
     const name = pluginDetails?.name || pluginName;

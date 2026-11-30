@@ -37,6 +37,7 @@ import { getLocaleWithSuffix } from 'utils/dateFnsLocale';
 
 import { PageHeader, SectionCard, StatTile } from '../../components/cosmic';
 import { TEXT_TERTIARY } from 'themes/cosmic/textColors';
+import { copy as copyText } from 'scripts/clipboard';
 
 const DAY = 24 * 3600 * 1000;
 const ACTIVE_DAYS = 7;
@@ -64,10 +65,11 @@ type Sort = 'created' | 'used' | 'name';
 const useCopy = () => {
     const [ copied, setCopied ] = useState<string | null>(null);
     const copy = useCallback((id: string, text: string) => {
-        void navigator.clipboard?.writeText(text).then(() => {
+        // Also over plain http, where the browser has no clipboard API
+        copyText(text).then(() => {
             setCopied(id);
             setTimeout(() => setCopied(c => (c === id ? null : c)), 1500);
-        });
+        }, () => undefined);
     }, []);
     return { copied, copy };
 };

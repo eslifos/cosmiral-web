@@ -87,9 +87,10 @@ const BarChart: FC<BarChartProps> = ({ data, height = 200, formatValue, legend, 
                                         const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
                                         setHover({ index: i, x: r.left + r.width / 2, y: r.top });
                                     }}
-                                    sx={{ flex: 1, height: '100%', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', cursor: 'default', background: active ? 'rgba(255,255,255,0.04)' : 'transparent', borderRadius: '4px' }}
+                                    sx={{ flex: 1, minWidth: 0, height: '100%', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', cursor: 'default', background: active ? 'rgba(255,255,255,0.04)' : 'transparent', borderRadius: '4px' }}
                                 >
-                                    <Box sx={{ width: barWidth, height: `${(total / max) * 100}%`, display: 'flex', flexDirection: 'column-reverse', gap: total > 0 ? '2px' : 0 }}>
+                                    {/* Narrower on a phone: 30 days do not fit at their width */}
+                                    <Box sx={{ width: barWidth, maxWidth: '75%', height: `${(total / max) * 100}%`, display: 'flex', flexDirection: 'column-reverse', gap: total > 0 ? '2px' : 0 }}>
                                         {d.segments.filter(s => s.value > 0).map((s, si, arr) => (
                                             <Box key={s.key} sx={{
                                                 flexGrow: s.value, flexBasis: 0, minHeight: 2, background: s.color,

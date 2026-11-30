@@ -40,6 +40,7 @@ const NewCollectionButton: FC<NewCollectionButtonProps> = ({
             variant='contained'
             size={isTextVisible ? undefined : 'small'}
             startIcon={isTextVisible ? <Add /> : undefined}
+            title={globalize.translate('NewCollection')}
             onClick={showCollectionEditor}
         >
             {isTextVisible ? (

@@ -47,6 +47,7 @@ import globalize from 'lib/globalize';
 import { PageHeader, SectionCard, StatTile } from '../../components/cosmic';
 import { readPref, writePref } from 'utils/syncedPrefs';
 import { TEXT_TERTIARY } from 'themes/cosmic/textColors';
+import { copy as copyText } from 'scripts/clipboard';
 
 const IGNORE_KEY = 'dashboardDamagedIgnored';
 /** Items added less than this ago may simply not be analyzed yet. */
@@ -103,10 +104,11 @@ const DamagedCard: FC<{ item: BaseItemDto; issue?: ProbeIssue; ignored: boolean;
     });
 
     const copy = useCallback(() => {
-        void navigator.clipboard?.writeText(item.Path || '').then(() => {
+        // Also over plain http, where the browser has no clipboard API
+        copyText(item.Path || '').then(() => {
             setCopied(true);
             setTimeout(() => setCopied(false), 1500);
-        });
+        }, () => undefined);
     }, [ item.Path ]);
     const doRetry = useCallback(() => retry.mutate(), [ retry ]);
     const toggleIgnore = useCallback(() => onToggleIgnore(item.Id || ''), [ item.Id, onToggleIgnore ]);
@@ -271,10 +273,11 @@ export const Component = () => {
         .map(r => r.item.Path as string), [ ignored, rows ]);
     const [ listCopied, setListCopied ] = useState(false);
     const copyList = useCallback(() => {
-        void navigator.clipboard?.writeText(scriptPaths.join('\n') + '\n').then(() => {
+        // Also over plain http, where the browser has no clipboard API
+        copyText(scriptPaths.join('\n') + '\n').then(() => {
             setListCopied(true);
             setTimeout(() => setListCopied(false), 2500);
-        });
+        }, () => undefined);
     }, [ scriptPaths ]);
     const toggleReason = (r: string) => setReasonFilter(cur => (cur === r ? '' : r));
 

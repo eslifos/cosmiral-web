@@ -44,6 +44,7 @@ import Page from 'components/Page';
 import toast from 'components/toast/toast';
 import { useIsProfileUser } from 'components/profiles/useProfiles';
 import { useUser } from 'hooks/api/useUser';
+import { get } from 'apps/modern/components/QuickHome/parts';
 import { useApi } from 'hooks/useApi';
 import globalize from 'lib/globalize';
 import { queryClient } from 'utils/query/queryClient';
@@ -164,14 +165,24 @@ const Empty: FC<{ text: string }> = ({ text }) => (
 
 /** Horizontal posters of the most watched series or movies. */
 const PosterRow: FC<{ rows: StatsRank[]; square?: boolean }> = ({ rows, square }) => {
-    const { api } = useApi();
+    const { api, user } = useApi();
+    // Only the covers that exist (an artist with no photo would ask for one in vain)
+    const ids = rows.map(r => (r.ImageId || r.Id) as string).filter(Boolean);
+    const { data: withCover } = useQuery({
+        queryKey: [ 'ProfileCovers', user?.Id, ids ],
+        queryFn: async ({ signal }) => new Set(((await get<{ Items?: { Id?: string, ImageTags?: Record<string, string> }[] }>(api!, `/Items?userId=${user?.Id}&ids=${ids.join(',')}`, signal)).Items ?? [])
+            .filter(i => i.ImageTags?.Primary)
+            .map(i => i.Id)),
+        enabled: !!api && !!user?.Id && ids.length > 0,
+        staleTime: 15 * 60 * 1000
+    });
     if (!rows.length) return <Empty text={globalize.translate('StsEmpty')} />;
     return (
         <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(96px, 1fr))', gap: 1.5 }}>
             {rows.map((r, i) => (
                 <Box key={r.Id || i} component={Link} to={`/details?id=${r.Id}`} sx={{ textDecoration: 'none', color: 'inherit', minWidth: 0, '&:hover img': { transform: 'scale(1.04)', borderColor: 'rgba(0,164,220,0.6)' } }}>
                     <Box sx={{ position: 'relative', aspectRatio: square ? '1 / 1' : '2 / 3', borderRadius: '12px', overflow: 'hidden', background: 'rgba(255,255,255,0.05)' }}>
-                        {api && (r.ImageId || r.Id) && (
+                        {api && withCover?.has((r.ImageId || r.Id) as string) && (
                             <Box component='img' src={getImageApi(api).getItemImageUrlById((r.ImageId || r.Id) as string, ImageType.Primary, { maxHeight: 300 })} alt='' loading='lazy' onError={hideBrokenImage}
                                 sx={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', border: '1px solid transparent', borderRadius: '12px', transition: 'transform 0.2s, border-color 0.2s' }} />
                         )}

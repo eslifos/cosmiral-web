@@ -7,6 +7,7 @@ import { appRouter } from 'components/router/appRouter';
 import itemHelper from 'components/itemHelper';
 import { playbackManager } from 'components/playback/playbackmanager';
 import { ItemAction } from 'constants/itemAction';
+import globalize from 'lib/globalize';
 import PlayedButton from 'elements/emby-playstatebutton/PlayedButton';
 import FavoriteButton from 'elements/emby-ratingbutton/FavoriteButton';
 
@@ -46,7 +47,7 @@ const CardHoverMenu: FC<CardHoverMenuProps> = ({
         >
             <a
                 href={url}
-                aria-label={item.Name || ''}
+                aria-label={item.Name || itemHelper.getDisplayName(item) || ''}
                 className='cardImageContainer'
             ></a>
 
@@ -54,7 +55,7 @@ const CardHoverMenu: FC<CardHoverMenuProps> = ({
                 <PlayArrowIconButton
                     className={centerPlayButtonClass}
                     action={ItemAction.Play}
-                    title='Play'
+                    title={globalize.translate('Play')}
                 />
             )}
 

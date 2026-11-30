@@ -55,11 +55,11 @@ const UniverseTile: FC<{ universe: UniverseSummary }> = ({ universe: u }) => {
                 }
             }}
         >
+            {/* An image, not a CSS background: it loads only near the screen (there can be a hundred universes) */}
             {backdrop && (
-                <Box className='uniTileBg' sx={{
-                    position: 'absolute', inset: 0, backgroundSize: 'cover', backgroundPosition: 'center 25%', transition: 'transform 0.6s ease',
-                    backgroundImage: `url("${getImageApi(api).getItemImageUrlById(backdrop, ImageType.Backdrop, { maxWidth: 900 })}")`
-                }} />
+                <Box className='uniTileBg' component='img' alt='' loading='lazy' decoding='async'
+                    src={getImageApi(api).getItemImageUrlById(backdrop, ImageType.Backdrop, { maxWidth: 640, quality: 80 })}
+                    sx={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center 25%', transition: 'transform 0.6s ease' }} />
             )}
             <Box sx={{ position: 'absolute', inset: 0, background: 'linear-gradient(0deg, rgba(6,8,18,0.95) 0%, rgba(6,8,18,0.55) 45%, rgba(6,8,18,0.1) 100%)' }} />
             <Box sx={{ position: 'absolute', top: 12, right: 12, display: 'flex' }}>

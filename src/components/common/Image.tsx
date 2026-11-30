@@ -63,6 +63,8 @@ const Image: FC<ImageProps> = ({
             <LazyLoadImage
                 key={imgUrl}
                 src={imgUrl}
+                // The cover only: the card says the name (its title and the label of its link)
+                alt=''
                 style={{
                     ...imageStyle,
                     objectFit: containImage ? 'contain' : 'cover',

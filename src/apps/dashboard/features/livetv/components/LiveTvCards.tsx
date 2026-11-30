@@ -45,6 +45,7 @@ import globalize from 'lib/globalize';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
 import { queryClient } from 'utils/query/queryClient';
 import { TEXT_TERTIARY } from 'themes/cosmic/textColors';
+import { copy as copyText } from 'scripts/clipboard';
 
 const TUNER_COLORS: Record<string, string> = { m3u: '#00a4dc', hdhomerun: '#4caf50', hauppauge: '#ff9800', satip: '#aa5cc3' };
 const tunerColor = (type?: string | null) => TUNER_COLORS[(type || '').toLowerCase()] || '#90a4ae';
@@ -114,10 +115,11 @@ export const TunerCard: FC<{ tuner: TunerHostInfo }> = ({ tuner }) => {
     }, [ deleteTuner, tuner.Id ]);
     const copyUrl = useCallback(() => {
         if (!tuner.Url) return;
-        void navigator.clipboard?.writeText(tuner.Url).then(() => {
+        // Also over plain http, where the browser has no clipboard API
+        copyText(tuner.Url).then(() => {
             setCopied(true);
             setTimeout(() => setCopied(false), 1500);
-        });
+        }, () => undefined);
     }, [ tuner.Url ]);
 
     const options = [

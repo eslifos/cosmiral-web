@@ -6,7 +6,6 @@ import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import IconButton from '@mui/material/IconButton';
-import InputAdornment from '@mui/material/InputAdornment';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import ToggleButton from '@mui/material/ToggleButton';
@@ -47,6 +46,7 @@ import { queryClient } from 'utils/query/queryClient';
 import { PageHeader, SectionCard, ToggleRow } from '../../components/cosmic';
 import LimitedHtmlText from '../../components/LimitedHtmlText';
 import { TEXT_TERTIARY } from 'themes/cosmic/textColors';
+import { copy as copyText } from 'scripts/clipboard';
 
 const CONFIG_KEY = 'network';
 /** Settings that only apply after a restart. */
@@ -57,10 +57,11 @@ const fieldSlot = { inputLabel: { shrink: true } };
 const CopyLine: FC<{ label: string; value: string; color: string; icon: React.ReactNode }> = ({ label, value, color, icon }) => {
     const [ copied, setCopied ] = useState(false);
     const copy = useCallback(() => {
-        void navigator.clipboard?.writeText(value).then(() => {
+        // Also over plain http, where the browser has no clipboard API
+        copyText(value).then(() => {
             setCopied(true);
             setTimeout(() => setCopied(false), 1500);
-        });
+        }, () => undefined);
     }, [ value ]);
 
     return (

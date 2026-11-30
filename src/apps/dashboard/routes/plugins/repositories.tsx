@@ -35,6 +35,7 @@ import globalize from 'lib/globalize';
 
 import { PageHeader, StatTile } from '../../components/cosmic';
 import { TEXT_TERTIARY } from 'themes/cosmic/textColors';
+import { copy as copyText } from 'scripts/clipboard';
 
 const OFFICIAL_REPO: RepositoryInfo = { Name: 'Jellyfin Stable', Url: 'https://repo.jellyfin.org/files/plugin/manifest.json', Enabled: true };
 
@@ -56,10 +57,11 @@ const RepositoryCard: FC<{ repository: RepositoryInfo; pluginCount: number; busy
     const toggle = useCallback((_: unknown, v: boolean) => onToggle(repository, v), [ onToggle, repository ]);
     const copy = useCallback(() => {
         if (!repository.Url) return;
-        void navigator.clipboard?.writeText(repository.Url).then(() => {
+        // Also over plain http, where the browser has no clipboard API
+        copyText(repository.Url).then(() => {
             setCopied(true);
             setTimeout(() => setCopied(false), 1500);
-        });
+        }, () => undefined);
     }, [ repository.Url ]);
 
     return (

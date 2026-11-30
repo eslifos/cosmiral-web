@@ -47,6 +47,7 @@ import globalize from 'lib/globalize';
 import { getLocaleWithSuffix } from 'utils/dateFnsLocale';
 
 import { PageHeader, SectionCard, StatTile, ToggleRow } from '../../components/cosmic';
+import { copy as copyText } from 'scripts/clipboard';
 
 const DAY = 24 * 3600 * 1000;
 const STALE_DAYS = 30;
@@ -101,10 +102,11 @@ const BackupCard: FC<{ backup: BackupManifestDto; latest: boolean; currentVersio
     const otherVersion = currentVersion && backup.ServerVersion && backup.ServerVersion !== currentVersion;
 
     const copy = useCallback(() => {
-        void navigator.clipboard?.writeText(backup.Path || '').then(() => {
+        // Also over plain http, where the browser has no clipboard API
+        copyText(backup.Path || '').then(() => {
             setCopied(true);
             setTimeout(() => setCopied(false), 1500);
-        });
+        }, () => undefined);
     }, [ backup.Path ]);
     const restore = useCallback(() => onRestore(backup), [ backup, onRestore ]);
 
