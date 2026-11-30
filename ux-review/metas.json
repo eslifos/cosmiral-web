@@ -1,99 +1,259 @@
 {
   "_comentario": "Metas que verificar.cjs exige en cada prueba. Se combinan en este orden: 'todos' < grupo del dispositivo (celular, tableta, computadora, tv) < nombre del perfil (movil-gama-baja, tv-barata...). Una métrica con punto entra en objetos (controles.aleatorio); '*' significa cada pantalla (*.perf). Operadores: max, min, igual. Explicación de cada meta en ux-review/matriz-dispositivos.md.",
-
   "recorrido": {
     "todos": {
-      "erroresConsola": { "max": 0 },
-      "fallosRed": { "max": 0 },
-      "scrollHorizontal": { "max": 0 },
-      "imagenesRotas": { "max": 0 },
-      "imagenesSinAlt": { "max": 0 },
-      "botonesSinNombre": { "max": 0 },
-      "clavesSinTraducir": { "max": 0 },
-      "textoRoto": { "max": 0 },
-      "sesionPerdida": { "max": 0 },
-      "pantallasLentas": { "max": 0 }
+      "erroresConsola": {
+        "max": 0
+      },
+      "fallosRed": {
+        "max": 0
+      },
+      "scrollHorizontal": {
+        "max": 0
+      },
+      "imagenesRotas": {
+        "max": 0
+      },
+      "imagenesSinAlt": {
+        "max": 0
+      },
+      "botonesSinNombre": {
+        "max": 0
+      },
+      "clavesSinTraducir": {
+        "max": 0
+      },
+      "textoRoto": {
+        "max": 0
+      },
+      "sesionPerdida": {
+        "max": 0
+      },
+      "pantallasLentas": {
+        "max": 0
+      }
     },
-    "movil-gama-baja": { "pantallasLentas": { "max": 3 } },
-    "tv-barata": { "pantallasLentas": { "max": 3 } }
+    "movil-gama-baja": {
+      "pantallasLentas": {
+        "max": 3
+      }
+    },
+    "tv-barata": {
+      "pantallasLentas": {
+        "max": 3
+      }
+    }
   },
-
   "musica": {
     "todos": {
-      "arranqueMs": { "max": 1500 },
-      "siguienteMaxMs": { "max": 600 },
-      "silencioMs": { "max": 100 },
-      "mezclaMs": { "max": 1500 },
-      "controles.aleatorio": { "igual": true },
-      "controles.repetir": { "igual": true },
-      "controles.meGusta": { "igual": true },
-      "controles.agregarLista": { "igual": true },
-      "controles.siguiente": { "igual": true },
-      "controles.detener": { "igual": false }
+      "arranqueMs": {
+        "max": 1500
+      },
+      "siguienteMaxMs": {
+        "max": 600
+      },
+      "silencioMs": {
+        "max": 100
+      },
+      "mezclaMs": {
+        "max": 1500
+      },
+      "controles.aleatorio": {
+        "igual": true
+      },
+      "controles.repetir": {
+        "igual": true
+      },
+      "controles.meGusta": {
+        "igual": true
+      },
+      "controles.agregarLista": {
+        "igual": true
+      },
+      "controles.siguiente": {
+        "igual": true
+      },
+      "controles.detener": {
+        "igual": false
+      }
     },
     "celular": {
-      "arranqueMs": { "max": 2500 },
-      "siguienteMaxMs": { "max": 800 },
-      "controles.siguienteEnMini": { "igual": true }
+      "arranqueMs": {
+        "max": 2500
+      },
+      "siguienteMaxMs": {
+        "max": 800
+      },
+      "controles.siguienteEnMini": {
+        "igual": true
+      }
     },
-    "tableta": { "arranqueMs": { "max": 2500 } },
-    "tv": { "arranqueMs": { "max": 2000 } },
-    "movil-gama-baja": { "arranqueMs": { "max": 3500 }, "siguienteMaxMs": { "max": 1200 }, "mezclaMs": { "max": 2500 } },
-    "tv-barata": { "arranqueMs": { "max": 3000 }, "siguienteMaxMs": { "max": 1000 }, "mezclaMs": { "max": 2500 } }
+    "tableta": {
+      "arranqueMs": {
+        "max": 2500
+      }
+    },
+    "tv": {
+      "arranqueMs": {
+        "max": 2000
+      }
+    },
+    "movil-gama-baja": {
+      "arranqueMs": {
+        "max": 3500
+      },
+      "siguienteMaxMs": {
+        "max": 1200
+      },
+      "mezclaMs": {
+        "max": 2500
+      }
+    },
+    "tv-barata": {
+      "arranqueMs": {
+        "max": 3000
+      },
+      "siguienteMaxMs": {
+        "max": 1000
+      },
+      "mezclaMs": {
+        "max": 2500
+      }
+    }
   },
-
   "tv": {
     "todos": {
-      "sinFoco": { "max": 0 },
-      "fuera": { "max": 0 },
-      "sinMarca": { "max": 0 },
-      "quietoPct": { "max": 12 }
+      "sinFoco": {
+        "max": 0
+      },
+      "fuera": {
+        "max": 0
+      },
+      "sinMarca": {
+        "max": 0
+      },
+      "quietoPct": {
+        "max": 12
+      }
     }
   },
-
   "accesibilidad": {
     "todos": {
-      "criticos": { "max": 0 },
-      "graves": { "max": 0 }
+      "criticos": {
+        "max": 0
+      },
+      "graves": {
+        "max": 0
+      }
     }
   },
-
   "legibilidad": {
-    "todos": { "desbordeHorizontal": { "max": 0 } },
-    "celular": { "letraMinPx": { "min": 11 }, "botonesMenores44": { "max": 0 } },
-    "tableta": { "letraMinPx": { "min": 11 }, "botonesMenores44": { "max": 0 } },
-    "computadora": { "letraMinPx": { "min": 11 } },
-    "tv": { "letraMinPx": { "min": 20 } }
-  },
-
-  "conectividad": {
     "todos": {
-      "blancoAlCaerRed": { "igual": false },
-      "recuperaAlVolverRed": { "igual": true },
-      "abreSinConexion": { "igual": true },
-      "mensajeServidor502": { "igual": true },
-      "mensajeServidorApagado": { "igual": true },
-      "sesionVencidaVaAlLogin": { "igual": true },
-      "redLentaContenidoMs": { "max": 8000 }
+      "desbordeHorizontal": {
+        "max": 0
+      }
     },
-    "tv": { "abreSinConexion": { "ignorar": true, "_nota": "En TV el service worker no se registra a propósito; la app nativa muestra su propia pantalla sin conexión (P12): se comprueba en la tele real." } }
-  },
-
-  "rendimiento": {
     "celular": {
-      "*.perf": { "min": 70 },
-      "*.lcpMs": { "max": 4000 },
-      "*.tbtMs": { "max": 600 },
-      "*.cls": { "max": 0.1 },
-      "*.pesoKB": { "max": 3000 },
-      "*.pruebaVelocidadKB": { "max": 0 }
+      "letraMinPx": {
+        "min": 11
+      },
+      "botonesMenores44": {
+        "max": 0
+      }
+    },
+    "tableta": {
+      "letraMinPx": {
+        "min": 11
+      },
+      "botonesMenores44": {
+        "max": 0
+      }
     },
     "computadora": {
-      "*.perf": { "min": 85 },
-      "*.lcpMs": { "max": 2500 },
-      "*.tbtMs": { "max": 200 },
-      "*.cls": { "max": 0.1 },
-      "*.pruebaVelocidadKB": { "max": 0 }
+      "letraMinPx": {
+        "min": 11
+      }
+    },
+    "tv": {
+      "letraMinPx": {
+        "min": 20
+      }
+    }
+  },
+  "conectividad": {
+    "todos": {
+      "blancoAlCaerRed": {
+        "igual": false
+      },
+      "recuperaAlVolverRed": {
+        "igual": true
+      },
+      "abreSinConexion": {
+        "igual": true
+      },
+      "mensajeServidor502": {
+        "igual": true
+      },
+      "mensajeServidorApagado": {
+        "igual": true
+      },
+      "sesionVencidaVaAlLogin": {
+        "igual": true
+      },
+      "redLentaContenidoMs": {
+        "max": 8000
+      },
+      "descargasSinConexion": {
+        "igual": true
+      }
+    },
+    "tv": {
+      "abreSinConexion": {
+        "ignorar": true,
+        "_nota": "En TV el service worker no se registra a propósito; la app nativa muestra su propia pantalla sin conexión (P12): se comprueba en la tele real."
+      },
+      "descargasSinConexion": {
+        "ignorar": true
+      }
+    }
+  },
+  "rendimiento": {
+    "celular": {
+      "*.perf": {
+        "min": 70
+      },
+      "*.lcpMs": {
+        "max": 4000
+      },
+      "*.tbtMs": {
+        "max": 600
+      },
+      "*.cls": {
+        "max": 0.1
+      },
+      "*.pesoKB": {
+        "max": 3000
+      },
+      "*.pruebaVelocidadKB": {
+        "max": 0
+      }
+    },
+    "computadora": {
+      "*.perf": {
+        "min": 85
+      },
+      "*.lcpMs": {
+        "max": 2500
+      },
+      "*.tbtMs": {
+        "max": 200
+      },
+      "*.cls": {
+        "max": 0.1
+      },
+      "*.pruebaVelocidadKB": {
+        "max": 0
+      }
     }
   }
 }

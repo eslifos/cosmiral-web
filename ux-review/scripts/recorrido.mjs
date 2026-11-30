@@ -157,7 +157,13 @@ async function main() {
     const sesion = await iniciarSesion();
     const detalles = await rutasDeDetalle(sesion);
     const soloRutas = opt('rutas');
-    let rutas = [...RUTAS_USUARIO.map((r) => ({ ruta: r, nombre: r })), ...detalles];
+    // Solo las bibliotecas que el usuario tiene (una ruta de biblioteca inexistente no es algo que el usuario vea)
+    const vistas = await api('/UserViews?userId=' + sesion.userId, {}, sesion.token).then((r) => r.Items || []).catch(() => []);
+    const tipos = new Set(vistas.map((v) => v.CollectionType || 'mixed'));
+    const requiere = { movies: 'movies', tv: 'tvshows', music: 'music', books: 'books', musicvideos: 'musicvideos', homevideos: 'homevideos', boxsets: 'boxsets', playlists: 'playlists' };
+    const omitidas = RUTAS_USUARIO.filter((r) => requiere[r] && !tipos.has(requiere[r]) && !(r === 'playlists'));
+    if (omitidas.length) console.log(`Bibliotecas que no existen en este servidor (se omiten): ${omitidas.join(', ')}`);
+    let rutas = [...RUTAS_USUARIO.filter((r) => !omitidas.includes(r)).map((r) => ({ ruta: r, nombre: r })), ...detalles];
     if (sesion.esAdmin) rutas.push(...RUTAS_ADMIN.map((r) => ({ ruta: r, nombre: r.replace(/\//g, '_') })));
     if (soloRutas) rutas = rutas.filter((r) => soloRutas.some((s) => r.nombre.startsWith(s)));
     const pedidos = opt('solo') || Object.keys(DISPOSITIVOS);

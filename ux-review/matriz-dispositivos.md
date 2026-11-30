@@ -124,7 +124,15 @@ Todo eso se prueba a mano con las listas de la sección 7.
 | TVW | Navegador de una Smart TV (Samsung o LG) entrando a la dirección web | Navegador de la tele | (manual) | C | Sin app: debe al menos poder navegar y reproducir lo básico |
 | CAST | Enviar desde el celular a un Chromecast | Receptor Chromecast | (manual) | B | "Reproducir en", controles desde el celular |
 
-### 2.5 Combinaciones que hay que probar
+### 2.5 Auto
+
+| Código | Aparato | Cómo corre Cosmic | Perfil | Prioridad | Especial |
+|---|---|---|---|---|---|
+| AUTO | Android Auto (auto real o Desktop Head Unit en la computadora) con la app Jellyfin Cosmic en el celular | Servicio de música nativo (`LibraryService`) | (solo manual) | **A** | Pantalla del auto, mandos del volante, voz del Asistente; la app instalada fuera de Play Store requiere activar "Fuentes desconocidas" en los ajustes de desarrollador de Android Auto |
+| AUTOW | Celular en el soporte del auto con el modo auto de la web (iPhone o Android) | Web | (manual + tamaños 844×390, 740×360 y 667×375) | **A** | Horizontal, se usa de un vistazo; la pantalla no debe apagarse |
+| BT | Auto con Bluetooth (sin pantalla) | Controles de la sesión de medios | (solo manual) | B | Anterior, siguiente, pausa y nombre de la canción en la pantalla del auto |
+
+### 2.6 Combinaciones que hay que probar
 
 - **SyncPlay:** dos o más aparatos a la vez (por ejemplo, celular + tele, o dos celulares).
 - **Celular como control de la tele (P18):** un celular y la BRAVIA en la misma cuenta.
@@ -216,116 +224,34 @@ Están en `ux-review/metas.json`. En palabras:
 
 ## 6. Matriz de todas las mejoras
 
-Leyenda de dispositivos: ver la sección 2. **Todos** = AND, ANDb, IOS, IPAD/TAB, WIN, MAC/FF, TVG, CCG. "Auto" indica las áreas de `verificar.cjs` que deben pasar.
+Informe vigente: `informes/2026-11-30-analisis-completo.md`. Los informes anteriores se retiraron el 2026-11-30.
 
-### 6.1 Informe inicial (`2026-11-24-inicial.md`)
-
-| ID | Mejora | Qué comprobar | Auto | Manual obligatorio |
-|---|---|---|---|---|
-| I1 | Elegir el perfil con teclado o control | Las tarjetas de perfil reciben el foco, Enter/OK entra, el foco se ve a 3 m, la primera tarjeta enfocada al abrir | `tv`, `accesibilidad` | TVG, CCG (control físico); WIN (solo teclado); lector de pantalla en IOS (VoiceOver dice el nombre) |
-| I2 | Textos traducibles y "tú" | Ningún texto fijo en español; todo en "tú"; en inglés se ve en inglés | `recorrido` (claves sin traducir) | Cambiar el idioma a English y recorrer inicio de sesión, contraseña olvidada, asistente y búsqueda en WIN e IOS |
-| I3 | Botones de icono con nombre | Cada botón de icono tiene `aria-label`, y tooltip donde el icono no es obvio | `recorrido` (botonesSinNombre = 0), `accesibilidad` | TalkBack (AND) y VoiceOver (IOS) en el panel y el reproductor |
-| I4 | Reducir movimiento | Con "reducir movimiento" no hay animaciones infinitas ni portadas que roten | `recorrido` con `movimiento-reducido` | IOS (Ajustes → Accesibilidad → Movimiento) y AND (Quitar animaciones) |
-| I5 | Contraste de etiquetas | Texto secundario ≥ 4.5:1 sobre el fondo | `accesibilidad` (color-contrast) | TVG con el brillo bajo; AND al sol |
-| I6 | Detalles menores (alt de capítulos, asistente en 360 px) | Miniaturas de capítulos con `alt`; el asistente cabe en 320–360 px | `recorrido` (movil-pequeno), `legibilidad` | Asistente completo en IOSs |
-
-### 6.2 Informe del servidor real (`2026-11-24-servidor.md`)
+Leyenda de dispositivos: ver la sección 2. "Auto" = áreas de `verificar.cjs` que deben pasar.
 
 | ID | Mejora | Qué comprobar | Auto | Manual obligatorio |
 |---|---|---|---|---|
-| S1 | Service worker sin errores | Sin excepción en la consola; el service worker queda "activated" | `recorrido` (erroresConsola = 0) | WIN, AND (DevTools → Application) |
-| S2 | WebSocket | `/socket` responde 101; el control remoto, SyncPlay y el progreso de escaneo se actualizan solos | — | WIN DevTools → Network → WS; prueba con celular y tele a la vez |
-| S3 | Insignias que no tapan pósters | En celular, como máximo calidad + calificación, y el título legible en dos líneas | `legibilidad` (celular), `recorrido` | AND, IOS, IOSs |
-| S4 | Barras con nombres en móvil | Las barras de bibliotecas, pestañas y acciones del detalle dicen qué es cada cosa | `recorrido`, `accesibilidad` | AND, IOS |
-| S5 | Barra flotante sin tapar contenido | Lo último de cada página es visible; el espacio seguro del iPhone se respeta | `recorrido` (capturas), `legibilidad` | IOS (con la barra de inicio del sistema), AND con navegación por gestos |
-| S6 | Preferencias de Inicio sin desborde | 0 px de desborde a 320 px | `legibilidad`, `recorrido` | IOSs |
-| S7 | Inicio Cosmic en TV y portadas cuadradas de audiolibros | En TV el Inicio es el Cosmic; los audiolibros sin recortar | `tv`, `recorrido` (tv) | TVG, CCG |
-| S8 | Imágenes de Próximamente de tamaño adecuado | Las miniaturas piden ≤ 185 px de ancho; respaldo si fallan | `rendimiento`, `recorrido` (imágenes rotas = 0) | ANDb con datos móviles |
-| S9 | Sin HTML crudo en las ayudas | Ningún `<code>` ni `&lt;` visible | `recorrido` (textoRoto) | WIN panel → Redes, General y Reproducción |
-| S10 | Búsqueda útil | Sin texto: recientes y pósters, no nombres al azar | `recorrido` | AND, IOS, TVG |
-| S11 | Números en el idioma de la app | "11.614" o "11 614" según el idioma, no "11,614" | `recorrido` | WIN en es-MX y en-US |
-| S12 | Detalles menores | Botones de filtro de 44 px en móvil, indicador de escaneo con explicación, "0 disponibles" oculto | `legibilidad` | AND, IOS |
+| X1 | Las actualizaciones no atascan la app | Un 404 de un archivo de arranque muestra "Actualizando…" y se recupera; no se borran archivos de la versión anterior; aviso "Hay una versión nueva" | `recorrido` (fallosRed = 0) + prueba con `page.route` 404 | Publicar con la app abierta en AND, IOS, TVG y la PWA instalada |
+| X2 | Arranque ≤ 3 s y celular rápido | Arranque en frío ≤ 3 s (celular) y ≤ 4 s (TV); Lighthouse celular ≥ 70, LCP ≤ 4 s, TBT ≤ 600 ms, CLS ≤ 0.1 | `rendimiento`, `recorrido` (movil-gama-baja, tv-barata) | ANDb y CCG en frío (cronómetro) |
+| X3 | Sesión vencida → inicio de sesión | Cualquier 401 lleva al login (o a "¿Quién está viendo?" en TV) con el aviso y sin bucles | `conectividad` (sesionVencidaVaAlLogin) | Revocar el dispositivo desde el panel con la app abierta en AND, WIN y TVG |
+| X4 | Descargas sin conexión | Sin red, con descargas: abre en Descargas y reproduce; la pantalla de error ofrece "Ir a Descargas" | `conectividad` (abreSinConexion, descargasSinConexion) | AND e IOS: descargar, modo avión, cerrar, abrir y reproducir |
+| A1 | Música rápida | Arranque ≤ 1.5/2.5/2 s; Siguiente ≤ 0.6 s; radio ≤ 1.5 s; silencio ≤ 100 ms | `musica` (todos los perfiles) | ANDb, IOS, CCG; 30 min de radio en AND |
+| A2 | Android Auto con Cosmic que registra lo escuchado | Lo escuchado en el auto aparece en "Escuchado recientemente"; raíz con Para ti, Radio, Tu música, Descargadas y Audiolibros; Me gusta y Radio en la pantalla del auto; arranque sin trabarse; voz | — (nativo) | **AUTO** (DHU o auto real), lista 7.9 |
+| A3 | Modo auto web | Cabe en 844×390, 740×360 y 667×375 sin scroll; portada, tiempo, ±15 s, Me gusta, radios; la pantalla no se apaga | `legibilidad` con el modo auto abierto | **IOS** y AND en el soporte del auto, lista 7.9 |
+| A4 | Accesibilidad | 0 críticos y 0 graves de axe | `accesibilidad` (movil, escritorio, tv) | TalkBack, VoiceOver y NVDA (7.8) |
+| A5 | Letra y tamaño táctil en celular | Letra ≥ 11 px (meta de producto: 12 px); 0 botones menores de 44 px; barra inferior de 5 elementos como máximo | `legibilidad` (movil, movil-pequeno, iphone-se, tablet) | IOSs, AND con la letra del sistema al máximo |
+| A6 | TV: reproductor y detalle | ←/→ con miniatura; ↑ audio y subtítulos; sin PiP ni pantalla completa; foco visible en episodios; IMDb no enfocable; foco siempre visible tras Atrás; títulos en 2 líneas; Universos con imagen; Próximamente legible; sin Descargas en TV | `tv`, `legibilidad` (tv, tv-barata) | TVG, CCG, FTV con el control |
+| A7 | Buscar y Panel rápidos | Buscar visible ≤ 0.5 s y con filas ≤ 1.5 s; Panel ≤ 1.5 s | `recorrido` | AND, TVG |
+| M1 | Estados vacíos útiles | TV en vivo, Listas, Descargas y rutas inexistentes con mensaje y acción | `recorrido` (capturas) | WIN, AND, TVG |
+| M2 | Próximamente en celular | Lista por defecto; semana completa en Calendario | `legibilidad` | AND, IOSs |
+| M3 | Metadatos en español | Sin "Missing" ni "Season 1" | `recorrido` (claves y textos) | WIN |
+| M4 | Radio en lugar de Mix instantáneo | Álbum y canciones con "Iniciar radio" | `musica` | AND, TVG |
+| M5 | Descargas en computadora | Disponibles con HTTPS u ocultas | `conectividad` | WIN, MAC, FF |
+| M6 | Voz solo donde existe | Sin 🎤 en Fire TV | — | FTV |
+| N1–N6 | Ideas nuevas | Según cada idea | Según el área | Según el área |
 
-### 6.3 Auditoría completa (`2026-11-25-auditoria.md`)
+### 6.1 Mejoras nuevas
 
-| ID | Mejora | Qué comprobar | Auto | Manual obligatorio |
-|---|---|---|---|---|
-| C1 | Service worker con código y caché | `dist/serviceworker.js` sin `webpackChunk`; `jf-shell-v1` con archivos; abre sin red | `conectividad` (abreSinConexion) | AND, IOS (instalada como PWA), WIN: modo avión y abrir |
-| C2 | Nunca pantalla en blanco | Aviso de sin conexión, recuperación sola, mensajes en 502 y servidor apagado | `conectividad` | AND (modo avión a mitad de navegación), IOS, TVG (desenchufar el router 30 s) |
-| C3 | Sin prueba de velocidad al abrir | 0 KB de `/Playback/BitrateTest` al abrir; la calidad automática sigue bien al reproducir | `rendimiento` (pruebaVelocidadKB = 0) | ANDb con datos: revisar el consumo en Ajustes → Datos |
-| C4 | Rendimiento en celular | Lighthouse ≥ 70, LCP ≤ 4 s, TBT ≤ 600 ms en Inicio y Películas; bibliotecas virtualizadas | `rendimiento`, `recorrido` (movil-gama-baja) | ANDb real: abrir la app en frío y desplazar Películas sin tirones |
-| A1 | Control remoto predecible | Foco que sigue a la flecha, la portada no rota mientras se navega, Atrás vuelve | `tv` (tv, tv-barata) | TVG, CCG, FTV con el control físico |
-| A2 | Calendario de Próximamente en móvil | La semana completa visible, o vista Lista por defecto | `legibilidad`, `recorrido` | AND, IOSs |
-| A3 | Géneros unificados | Ningún género duplicado entre idiomas | (servidor: pruebas unitarias) | WIN: lista de Géneros de Películas y Música |
-| A4 | Subtítulos sin 504 | Los subtítulos aparecen en ≤ 2 s al activarlos; aviso si se están preparando | `musica`/`player.cjs` (video) | TVG, WIN, IOS con un MKV con subtítulos integrados |
-| A5 | Panel en celular | Encabezados sin cortes; "Borrar todo" en un menú con confirmación | `legibilidad`, `recorrido` (dashboard) | AND, IOS |
-| A6 | Pantallas lentas del servidor | Videos caseros, Actividad y Salud en ≤ 1.5 s | `recorrido` (pantallasLentas = 0) | WIN |
-| M1 | Zoom en el celular | Pellizcar para ampliar funciona; los campos no hacen zoom solos en iOS (letra ≥ 16 px) | `accesibilidad` (meta-viewport) | IOS (crítico), AND |
-| M2 | Accesibilidad (axe) | 0 críticas y graves | `accesibilidad` | TalkBack, VoiceOver, NVDA (sección 7.8) |
-| M3 | Menú "Más" agrupado | Ver / Información / Administrar; sin opciones de administración para usuarios normales ni en TV | `recorrido` | WIN y AND como usuario normal y como administrador; TVG |
-| M4 | Sin barra flotante en el panel de escritorio | La barra no tapa tarjetas del panel | `recorrido` (escritorio, laptop-pequena) | LAP |
-| M5 | Escape y ayuda de atajos | Esc sale por capas; `?` muestra los atajos reales | — | WIN (teclado), TVG (Atrás) |
-| M6 | Descargas en computadoras | Se puede descargar en WIN y MAC con HTTPS; "Descargas" oculta donde no se puede | `conectividad` | WIN, MAC, FF (sin `persist()`), IOS |
-| M7 | Administración (GPU, respaldos, dispositivos) | Detecta la GPU y la prueba, respaldos automáticos, limpieza de dispositivos | (servidor: pruebas unitarias) | WIN en el panel del servidor real |
-| G1 | Biblioteca sin `topParentId` | `#/music` (y movies, tv, books) a secas muestra su Inicio | `recorrido` (con la ruta sin parámetro) | Todos: abrir un enlace directo |
-| G2 | Icono "theater_comedy" | Ningún nombre de icono visible como texto | `recorrido` (textoRoto) | TVG (la fuente tarda más), ANDb |
-| G3 | Arranque del video y cambio de subtítulos | Ver metas manuales | — | TVG, WIN (Chrome y Edge), IOS |
-| G4 | Tráiler 404 | Sin pedidos de tráileres inexistentes | `recorrido` (fallosRed = 0) | TVG |
-| G5 | `alt` y botones sin nombre | 0 en todos los perfiles | `recorrido` | — |
-
-### 6.4 Informe de TV (`2026-11-26-tv.md`)
-
-| ID | Mejora | Qué comprobar | Auto | Manual obligatorio |
-|---|---|---|---|---|
-| T1/P1 | Barra sin trampa de foco | El foco llega siempre al contenido; la barra se cierra al cambiar de pantalla | `tv` | TVG, CCG |
-| T2/P2 | Menú único a la izquierda | Plegado y desplegado con nombres; Atrás → menú → "Presiona Atrás de nuevo para salir" | `tv` | TVG, CCG, FTV, ATV |
-| T3/P3 | Tamaños para 10 pies y sin desenfoques | Letra ≥ 20 px; sin `backdrop-filter`; margen seguro de 48 px | `legibilidad` (tv, tv-barata), `tv` | TVG a 3 m de distancia; CCG (fluidez) |
-| T4/P8 | Búsqueda única con voz | Un solo buscador, teclado grande, voz con el botón del control | `tv`, `legibilidad` (tv) | TVG (micrófono del control), FTV (sin Google: debe ocultar o usar otra voz), CCG |
-| T5/P5 | Detalle para TV | Botones con texto, temporadas y episodios con el control | `tv` | TVG |
-| T6/P4 | Reproductor con el control | OK, ←/→ con miniaturas, ↑ audio y subtítulos, ↓ episodios, Atrás por capas, Omitir intro enfocado | — (nativo) | TVG, CCG, FTV con el control físico |
-| T7 | Rendimiento en aparatos de TV | Fluidez a 60 fps, memoria estable | `recorrido`, `tv` (tv-barata) | CCG, FTV (ver metas manuales) |
-| P6 | Portada que sigue al foco y tráiler | Sin parpadeos al navegar rápido; tráiler a los 3 s; opción para apagarlo | `tv` | TVG, CCG (un solo `<video>`, memoria) |
-| P7 | Tarjetas horizontales con logo | Imágenes pedidas al tamaño de la tarjeta | `tv`, `recorrido` | TVG |
-| P9 | "¿Quién está viendo?" y QR | Perfiles grandes, PIN con el control, QR que inicia sesión desde el celular | `tv` | TVG + AND/IOS (escanear el QR) |
-| P10 | Seguir viendo y canal en Google TV | Aparece en la fila del sistema y abre directo en el reproductor; se borra al cerrar sesión | — | TVG, CCG; en FTV no aplica (debe no fallar) |
-| P11 | Frecuencia, HDMI y HDR | 24p cambia la frecuencia; Dolby/DTS directo a la barra de sonido; HDR solo si la tele lo muestra | — | TVG con barra de sonido o receptor; CCG con tele sin HDR |
-| P12 | Arranque, conexión y ajustes nativos | Logo hasta que carga; "No encontramos el servidor" con Reintentar; ajustes de TV sin opciones de celular | — | TVG, CCG, FTV con el router apagado |
-| P13 | Salvapantallas Cosmic | Aparece en el tiempo configurado y no tapa la música (ver ME1) | — | TVG, CCG |
-| P14 | Perfil infantil | Solo las bibliotecas elegidas; PIN para salir; teclado que no tapa los campos | `tv` | TVG; AND (gestión de perfiles) |
-| P15 | Guía de TV en vivo | Canales y horas, media hora con ←/→ | `tv` | TVG con TV en vivo configurada |
-| P16 | Música a pantalla completa | Atrás la cierra sin detener la música; cola a la derecha; foco visible | `musica` (tv, tv-barata) | TVG, CCG |
-| P17 | Voz con el Asistente | "Reproduce X en Jellyfin Cosmic" reproduce o abre la búsqueda | — | TVG (y celular Android con el Asistente si aplica); FTV: Alexa no aplica, que no se rompa |
-| P18 | Celular como control y teclado | Flechas, OK, Atrás, volumen y escribir desde el celular mueven la tele sin retraso perceptible (≤ 300 ms) | — | AND + TVG, IOS + TVG; con y sin la misma red |
-
-### 6.5 Informe de música (`2026-11-28-musica.md`)
-
-| ID | Mejora | Qué comprobar | Auto | Manual obligatorio |
-|---|---|---|---|---|
-| MU1/MA5 | Listas que sí son listas | Solo listas de audio del usuario; "Me gusta" arriba; portada de collage | `recorrido` (playlists) | AND, IOS, TVG |
-| MU2/MC3 | Música abre en su Inicio | Pestaña por defecto Inicio; secciones con datos reales | `recorrido`, `legibilidad` | Todos |
-| MU3/MA3 | Sin pausas y transiciones | Silencio ≤ 100 ms; las transiciones no se aplican dentro de un álbum; volumen parejo | `musica` | **IOS** (Safari no permite el procesamiento de audio: comprobar que al menos no haya silencio), TVG con barra de sonido, AND con Bluetooth |
-| MU4/MA4 | Arranque rápido | Ver metas de música | `musica` | ANDb, IOS, CCG |
-| MU5/MA1 | Controles completos | Aleatorio, repetir, me gusta, agregar a lista, Siguiente en el mini; sin Detener | `musica` | IOS (mini con la barra del sistema), TVG con el control |
-| MA2 | Cola editable | Reordenar (arrastrar, o ↑/↓ en TV), quitar, reproducir a continuación, guardar como lista | — | AND (arrastrar con el dedo), IOS, WIN, TVG |
-| MU6/MC1 | Motor de radios | Variedad (máx. 1 por artista cada 5), sin repetir en 2 h, sin intros < 60 s, que empiece en ≤ 1.5 s | `musica` (mezclaMs) + pruebas unitarias | Escuchar 30 min la radio del artista en AND |
-| MC2 | Pestaña Radio | Todas las radios se inician y la cola se rellena sola | `musica` | AND, IOS, TVG |
-| MC3 | Mezclas personalizadas | Se generan cada día, con collage y nombres; Inicio ordenado | `recorrido` | WIN, AND |
-| MC4 | Listas inteligentes | Las reglas producen lo esperado y se actualizan | pruebas unitarias | WIN (editor), TVG (solo reproducir) |
-| MU7/MD1 | Página de artista | Populares, radio, discografía por tipo, parecidos | `recorrido`, `legibilidad` | Todos |
-| MD2 | Página de álbum | Discos separados, canción sonando resaltada, menú por canción | `recorrido` | AND, IOS, TVG |
-| MD3 | Minirreproductor fijo y navegación de Música | Mini pegado a la barra, deslizar arriba y abajo | `musica` (celular) | AND, IOS (gestos del sistema que compiten) |
-| MD4 | Pantalla de bloqueo, auriculares y modo auto | Portada y controles en la pantalla de bloqueo, en los auriculares y en el reloj; modo auto | — | **IOS** y AND con la pantalla apagada y auriculares Bluetooth; reloj si hay |
-| MB1 | Tipos de lanzamiento | Álbumes / Sencillos y EP / Recopilaciones bien separados | pruebas unitarias | WIN: revisar 20 artistas al azar |
-| MB2 | Géneros, invitados y biografías | Géneros separados y en español, "Aparece en", biografía en español | pruebas unitarias | WIN |
-| ME1 | Pantalla de ambiente | El salvapantallas no tapa la música y muestra portada y letra | — | TVG, CCG |
-| ME2 | Tu año en música | Datos correctos y tarjetas para compartir | `recorrido` | AND, IOS (compartir) |
-| ME3 | Radio en vivo por internet | Las estaciones suenan y se guardan | — | AND, IOS, TVG |
-| ME4 | Búsqueda por letra | "la canción que dice…" encuentra la canción | — | WIN, TVG con voz |
-| ME5 | Calificación y "no me gusta" | Lo marcado no vuelve a las radios | pruebas unitarias | AND |
-
-### 6.6 Mejoras nuevas
-
-Cada informe nuevo agrega sus mejoras a esta sección con el mismo formato (ID, qué comprobar, auto, manual obligatorio) antes de empezar a hacerlas.
+Cada informe nuevo agrega aquí sus mejoras con el mismo formato antes de empezar a hacerlas.
 
 ---
 
@@ -419,6 +345,19 @@ Haz esto con **TalkBack** (AND), **VoiceOver** (IOS y MAC) y **NVDA** (WIN):
 4. Reproductor: cada control con nombre y estado ("Pausar", "Subtítulos: Español").
 5. Música: el minirreproductor dice qué suena; los cambios de canción se anuncian.
 6. Panel: los interruptores dicen si están activados; los diálogos atrapan el foco y Esc los cierra.
+
+### 7.9 Auto (AUTO, AUTOW y BT)
+
+1. **Android Auto** (con el Desktop Head Unit o un auto real):
+   - Cosmic aparece en la lista de apps de música;
+   - al abrirla, la raíz muestra Para ti, Radio, Tu música, Descargadas y Audiolibros en ≤ 3 s, aunque el servidor esté lento;
+   - sin sesión, dice cómo iniciarla.
+2. **Reproducir** un álbum, una radio y una mezcla; Siguiente y Anterior desde la pantalla y desde el volante; "Me gusta" e "Iniciar radio" desde la pantalla del auto.
+3. **Voz:** "Ok Google, pon <artista> en Jellyfin Cosmic" arranca la radio del artista; "pon música" arranca la Radio de tu biblioteca.
+4. **Registro:** después de escuchar 3 canciones en el auto, aparecen en "Escuchado recientemente" de la web.
+5. **Sin señal** (túnel o zona sin cobertura): las Descargadas siguen sonando; al volver la señal, la radio continúa sola.
+6. **Modo auto de la web** con el celular en horizontal en el soporte: todo cabe; el tiempo y los botones se leen de un vistazo; la pantalla no se apaga; deslizar cambia de canción.
+7. **Bluetooth sin pantalla:** el nombre de la canción aparece en la pantalla del auto; anterior, siguiente y pausa desde el volante.
 
 ---
 

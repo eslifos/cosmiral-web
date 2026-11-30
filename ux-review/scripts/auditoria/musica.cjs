@@ -165,10 +165,19 @@ fs.mkdirSync(DIR, { recursive: true });
 
     // 6. Mezcla instantánea desde el artista
     if (artista) {
+        // Cerrar el reproductor completo (si quedó abierto, tapa la página del artista)
+        for (const sel of [ '[aria-label*="Minimizar" i]:visible', '[aria-label*="Cerrar reproductor" i]:visible', '.abp-minimize:visible' ]) {
+            if (await page.locator(sel).count()) { await page.locator(sel).first().click().catch(() => {}); break; }
+        }
+        await page.keyboard.press('Escape').catch(() => {});
+        await page.waitForTimeout(800);
         await page.goto(BASE + `/web/#/details?id=${artista.Id}`); await page.getByText(artista.Name).first().waitFor({ timeout: 45000 }).catch(() => {}); await page.waitForTimeout(3000); await foto('artista');
         paso('texto del artista', { t: await page.evaluate(() => document.body.innerText.replace(/\s+/g, ' ').slice(0, 400)) });
         const antes = await estado();
-        await clic([ '[title*="Mix" i]', '[aria-label*="Mix" i]', '[title*="Mezcla" i]', 'button:has-text("Mix")', '.btnInstantMix' ], 'mezcla-instantanea');
+        // Radio del artista (o el Mix instantáneo de Jellyfin si no hay radio); se mide desde el clic
+        const tm = await clicRapido([ 'button:has-text("Radio del artista")', '[aria-label*="Radio del artista" i]', '[title*="Radio" i]', '[title*="Mix" i]', '[aria-label*="Mix" i]', '[title*="Mezcla" i]', 'button:has-text("Mix")', '.btnInstantMix' ]);
+        if (!tm) paso('no encontrado: radio o mezcla del artista', {});
+        await foto('mezcla-instantanea');
         const e = await esperarSonido(20000, antes.src);
         m.mezclaMs = e.ms;
         paso('mezcla instantánea', { ms: e.ms ?? 'NO SONÓ', titulo: e.titulo });
