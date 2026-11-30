@@ -29,6 +29,13 @@ export interface DjSettings {
     seconds: number;
 }
 
+/**
+ * The volume of a copy of a song that sounds outside the processing (the mix of the DJ, the bridge between songs), so
+ * it sounds as loud as the song: its volume, its normalization and the lowering of the equalizer. An element cannot
+ * go above 1, so a song raised by its normalization sounds a little lower in the copy, never louder.
+ */
+export const levelOutside = (volume: number, normalization = 1, eq = 1) => Math.max(0, Math.min(1, volume * (normalization || 1) * eq));
+
 export const DJ_MIN_SECONDS = 2;
 export const DJ_MAX_SECONDS = 12;
 
@@ -126,7 +133,10 @@ export const applyEq = (player: object | null) => {
         filter.gain.value = eq.on ? (eq.gains[i] ?? 0) : 0;
     });
     const peak = eq.on ? Math.max(0, ...eq.gains) : 0;
-    current.pre.gain.value = Math.pow(10, -peak / 20);
+    const level = Math.pow(10, -peak / 20);
+    current.pre.gain.value = level;
+    // The bridge between songs sounds outside this chain: it lowers itself as much
+    if (player) (player as { eqLevel?: number }).eqLevel = level;
 };
 
 let analyser: AnalyserNode | null = null;
@@ -221,7 +231,8 @@ export const crossfade = async (player: object | null, seconds: number, next: ()
     const copy = new Audio();
     copy.crossOrigin = element.crossOrigin;
     copy.preload = 'auto';
-    copy.volume = element.volume;
+    // Outside the chain: as loud as the song sounds in it, not louder (it was the jump heard before the change)
+    copy.volume = levelOutside(element.volume, (player as { normalizationGain?: number } | null)?.normalizationGain, current.pre.gain.value);
     copy.src = source;
     try {
         await new Promise<void>((resolve, reject) => {

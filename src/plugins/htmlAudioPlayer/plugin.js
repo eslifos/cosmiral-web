@@ -331,7 +331,8 @@ class HtmlAudioPlayer {
             // rest comes as it plays, much sooner than the player asking for the song again
             if (!self.gainNode || next.readyState < 1) return;
             self._nextSong = null;
-            next.volume = Math.min(1, ended.volume * (self._nextSongLevel ?? 1));
+            // As loud as the song sounds through the processing: its normalization and the lowering of the equalizer
+            next.volume = Math.min(1, ended.volume * (self._nextSongLevel ?? 1) * (self.eqLevel ?? 1));
             next.muted = ended.muted;
             const bridge = { itemId: self._nextSongItemId, elem: next, timer: 0, fade: 0, handing: false, paused: false };
             self._bridge = bridge;
