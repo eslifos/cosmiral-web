@@ -137,12 +137,23 @@ export const renderSimilarArtists = async (page: HTMLElement, item: BaseItemDto,
     return true;
 };
 
-/** The whole biography, folded at the end of the page (the start of it is already under the name). */
+/**
+ * The whole biography, folded at the end of the page (the start of it is already under the name). Each paragraph
+ * takes the focus of the remote (out of the Tab order), so on TV the page scrolls through a long one.
+ */
 export const renderArtistBio = (page: HTMLElement, item: BaseItemDto) => {
     const section = page.querySelector<HTMLElement>('.artistBioSection');
     if (!section) return;
     const text = item.Type === 'MusicArtist' ? item.Overview?.trim() : '';
     section.classList.toggle('hide', !text);
     const body = section.querySelector<HTMLElement>('.artistBio-text');
-    if (body) body.textContent = text ?? '';
+    if (!body) return;
+    body.textContent = '';
+    for (const paragraph of (text ?? '').split(/\n\s*\n/)) {
+        const p = document.createElement('p');
+        p.className = 'focusable';
+        p.tabIndex = -1;
+        p.textContent = paragraph.trim();
+        body.appendChild(p);
+    }
 };

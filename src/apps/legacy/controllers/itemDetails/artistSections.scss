@@ -115,7 +115,9 @@
         min-height: 44px;
         cursor: pointer;
 
-        &:focus-visible {
+        // The remote focuses it from code, which not every WebView marks as focus-visible
+        &:focus-visible,
+        .layout-tv &:focus {
             outline: 3px solid #fff;
         }
     }
@@ -124,6 +126,17 @@
 .artistBio-text {
     white-space: pre-line;
     line-height: 1.6;
+
+    p {
+        margin: 0 0 1em;
+        padding-left: 0.6em;
+        border-left: 3px solid transparent;
+
+        &:focus {
+            outline: none;
+            border-left-color: #fff;
+        }
+    }
 }
 
 // TV: read from the couch
