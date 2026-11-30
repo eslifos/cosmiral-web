@@ -264,6 +264,9 @@ function nav(activeElement, direction, container, focusableElements) {
 
     const maxDistance = Infinity;
     let minDistance = maxDistance;
+    // On a tie, the one most in line with the focus wins: a focused card grows (scale), so it also overlaps the row
+    // above, and the card of that row would win just for coming first
+    let minOffAxis = maxDistance;
     let nearestElement;
 
     for (let i = 0, length = focusable.length; i < length; i++) {
@@ -371,10 +374,12 @@ function nav(activeElement, direction, container, focusableElements) {
         }
 
         const dist = Math.sqrt(distX * distX + distY * distY);
+        const offAxis = direction < 2 ? Math.abs(sourceMidY - midY) : Math.abs(sourceMidX - midX);
 
-        if (dist < minDistance) {
+        if (dist < minDistance || (dist === minDistance && offAxis < minOffAxis)) {
             nearestElement = curr;
             minDistance = dist;
+            minOffAxis = offAxis;
         }
     }
 
