@@ -14,6 +14,15 @@ Formato:
 
 ---
 
+## 2026-11-29 · MD2 · TV Sony BRAVIA (Android TV), app Cosmic, con el control remoto
+- [x] #333 (Paty Cantú): "Álbum · 16 pistas · 58m · 2018" y "Sello: Universal Music Group"; Satellite (P.O.D.): "Sello: Atlantic"
+- [x] Mariposas, #Natural y Miento llevan la marca de las más escuchadas (25, 15 y 11 reproducciones)
+- [x] OK en Miento la reproduce con las siguientes; de vuelta en el álbum, su fila resaltada con el ecualizador en lugar del número
+- [ ] Menú de una canción en la tele ← FALLA: no había forma de abrirlo (la fila es un botón y Android se quedaba la tecla de menú); corregido (e09c12957d, app 9fe46f4e): la tecla de menú lo abre con Reproducir, Reproducir todos desde aquí, Agregar a la cola, Reproducir a continuación, Iniciar radio y Agregar a lista de reproducción
+- [x] Reproducir a continuación sin nada sonando la reproduce (Boom); Agregar a lista abre su diálogo con el foco en la lista; Atrás lo cierra y el foco vuelve a la canción
+- [x] Te puede gustar al final (antes "Más como esto"); artistas "By Giuseppe Verdi - Il Volo & …" separados en Il Volo y Plácido Domingo (servidor 976f771416)
+- Resultado: pasa → MD2 "Hecho (falta AND e iPhone)"
+
 ## 2026-11-29 · Errores de foco vistos al probar MD1 · TV Sony BRAVIA (Android TV), app Cosmic, con el control remoto
 - [x] Inicio de Música: abajo desde Radio de tu biblioteca enfoca Satellite y se ve (antes el borde quedaba recortado y el foco parecía perdido); derecha recorre #333 y Mar De Colores, abajo Tini Tini Tini, izquierda Lay Me Down (b2316e8653)
 - [x] Derecha al final de una fila se queda ahí (antes saltaba a otra sección, fuera de la pantalla); izquierda desde Mezcla diaria 1 abre el menú y Atrás devuelve el foco a la mezcla
