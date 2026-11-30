@@ -14,6 +14,13 @@ Formato:
 
 ---
 
+## 2026-11-29 · Errores de foco vistos al probar MD1 · TV Sony BRAVIA (Android TV), app Cosmic, con el control remoto
+- [x] Inicio de Música: abajo desde Radio de tu biblioteca enfoca Satellite y se ve (antes el borde quedaba recortado y el foco parecía perdido); derecha recorre #333 y Mar De Colores, abajo Tini Tini Tini, izquierda Lay Me Down (b2316e8653)
+- [x] Derecha al final de una fila se queda ahí (antes saltaba a otra sección, fuera de la pantalla); izquierda desde Mezcla diaria 1 abre el menú y Atrás devuelve el foco a la mezcla
+- [x] Pestañas de Música: el borde del foco se ve completo (Radio, Artistas)
+- [x] Artistas del Álbum: Pabllo Vittar → abajo Pacho → izquierda Paces → Pablo Nouvelle → derecha Paces, Pacho → derecha el índice alfabético; ya no sube de fila (c980972790)
+- Resultado: pasa
+
 ## 2026-11-29 · MD1 · TV Sony BRAVIA (Android TV), app Cosmic, con el control remoto
 - [x] Paty Cantú: Populares con 5 canciones y sus reproducciones (25, 15, 11…); "Mostrar más" abre 10 (con "1 reproducción" en singular) y "Mostrar menos" las cierra; el foco se queda en el botón
 - [x] OK en una canción popular (P.O.D., Alive) la reproduce con las siguientes; pausa y Atrás vuelven a la página con la mini barra
