@@ -29,6 +29,13 @@ const BRIDGE_LEAD_SECONDS = 0.3;
 const ALIGNED_SECONDS = 0.04;
 /** The longest the bridge plays alone (the player could not start the next song). */
 const BRIDGE_MAX_MS = 20000;
+/**
+ * A song asked to play takes about this long to sound (measured: 0.12 to 0.14 s in Chrome, desktop and Android): the
+ * bridge starts this much before the end, so the next song sounds as this one stops instead of after a gap.
+ */
+const BRIDGE_EARLY_SECONDS = 0.13;
+/** Close to the end, a timer (finer than "timeupdate", every quarter of a second) starts the bridge. */
+const BRIDGE_SCHEDULE_SECONDS = 1.5;
 
 /** The normalization of a song in the queue: "Auto" is by album with its album and by song in a mix. */
 async function queueNormalization(setting, item) {
@@ -253,6 +260,8 @@ class HtmlAudioPlayer {
 
         /** Stops loading the song that was coming, when it already plays or it is no longer the next one. */
         function releaseNextSong() {
+            clearTimeout(self._bridgeTimer);
+            self._bridgeTimer = 0;
             const next = self._nextSong;
             self._nextSong = null;
             if (next) {
@@ -554,7 +563,23 @@ class HtmlAudioPlayer {
             htmlMediaHelper.onEndedInternal(self, this, onError);
         }
 
+        /**
+         * Near the end of a song with the next one loaded, the bridge is started a moment before the end (see
+         * BRIDGE_EARLY_SECONDS). The timer checks again when it fires: paused, moved back or another song, it waits.
+         */
+        function scheduleBridge(elem) {
+            if (!self._nextSong || self._bridge || self._bridgeTimer || elem.paused || !Number.isFinite(elem.duration)) return;
+            const left = (elem.duration - elem.currentTime) / (elem.playbackRate || 1);
+            if (left <= 0 || left > BRIDGE_SCHEDULE_SECONDS) return;
+            self._bridgeTimer = setTimeout(function () {
+                self._bridgeTimer = 0;
+                const now = (elem.duration - elem.currentTime) / (elem.playbackRate || 1);
+                if (self._mediaElement === elem && !elem.paused && now <= BRIDGE_EARLY_SECONDS + 0.05) startBridge(elem);
+            }, Math.max(0, (left - BRIDGE_EARLY_SECONDS) * 1000));
+        }
+
         function onTimeUpdate() {
+            scheduleBridge(this);
             // Get the player position + the transcoding offset
             const time = this.currentTime;
 
