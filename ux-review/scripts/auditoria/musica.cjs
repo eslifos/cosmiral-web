@@ -61,8 +61,8 @@ fs.mkdirSync(DIR, { recursive: true });
     await page.getByRole('tab', { name: /^Inicio$/ }).or(page.getByRole('button', { name: /^Inicio$/ })).first().click().catch(() => {});
     await page.waitForTimeout(8000); await foto('musica-inicio');
     paso('secciones de Música', { texto: await page.evaluate(() => [...document.querySelectorAll('h1,h2,h3,[role=tab],.sectionTitle,[class*="title" i]')].filter(e => e.getBoundingClientRect().width).map(e => e.innerText.trim()).filter(Boolean).slice(0, 30).join(' | ')) });
-    await page.mouse.wheel(0, 1600); await page.waitForTimeout(1500); await foto('musica-abajo');
-    await page.mouse.wheel(0, 2400); await page.waitForTimeout(1500); await foto('musica-mas-abajo');
+    await page.evaluate(y => (document.scrollingElement || document.body).scrollBy(0, y), 1600); await page.waitForTimeout(1500); await foto('musica-abajo');
+    await page.evaluate(y => (document.scrollingElement || document.body).scrollBy(0, y), 2400); await page.waitForTimeout(1500); await foto('musica-mas-abajo');
 
     // 2. Álbum
     const ta = Date.now();
