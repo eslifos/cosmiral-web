@@ -8,7 +8,7 @@ Los informes anteriores (24 al 28 de noviembre) se retiraron el 2026-11-30 para 
 
 | Mejora | Repositorio | Estado | Commit |
 |---|---|---|---|
-| X1 · Las actualizaciones no atascan la app | jellyfin-web + jellyfin-cosmic (publicación) | Pendiente | |
+| X1 · Las actualizaciones no atascan la app | jellyfin-web + jellyfin-cosmic (publicación) | Hecho en simulación en jellyfin-web; publicación de jellyfin-cosmic: Pendiente en jellyfin-cosmic (celular, iPhone, computadora y tele simulados: un 404 del runtime muestra «Actualizando…» al instante y la app abre sola en 2.5–4.2 s; si sigue fallando, «No se pudo cargar la app» con el foco en Reintentar, que la recupera; sin fallos, ningún aviso; por HTTPS, una versión nueva del service worker espera y ofrece «Hay una versión nueva — Actualizar», no recarga sola y al elegirla recarga con la nueva; recorrido: fallosRed 0 y erroresConsola 0 en celular, computadora y tele; el script de publicación de este servidor ya copia primero lo nuevo, index.html al final y conserva lo viejo 7 días; falta publicar con la app abierta en AND, IOS, TVG y la PWA) | 8fd01ee6bc |
 | X2 · Arranque ≤ 3 s y celular rápido | jellyfin-web | Pendiente | |
 | X3 · Sesión vencida → inicio de sesión | jellyfin-web | Pendiente | |
 | X4 · Descargas sin conexión | jellyfin-web | Pendiente | |
