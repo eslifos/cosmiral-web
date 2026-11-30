@@ -4125,5 +4125,9 @@
     "HlthMixedMore": "y {0} más",
     "HlthMixedAll": "Ver los {0}",
     "HlthMixedFewer": "Ver menos",
-    "HlthMixedFix": "Para corregir uno: pon las canciones de cada artista en su propia carpeta o corrige el «artista del álbum» de sus archivos (con Mp3tag o MusicBrainz Picard) y vuelve a escanear la biblioteca. Si es una recopilación, pon como artista del álbum «Varios artistas»."
+    "HlthMixedFix": "Para corregir uno: pon las canciones de cada artista en su propia carpeta o corrige el «artista del álbum» de sus archivos (con Mp3tag o MusicBrainz Picard) y vuelve a escanear la biblioteca. Si es una recopilación, pon como artista del álbum «Varios artistas».",
+    "UpcDayN": "{0}: {1} estrenos",
+    "UpcPrevWeek": "Semana anterior",
+    "UpcNextWeek": "Semana siguiente",
+    "UpcNothingDay": "Este día no se estrena nada."
 }

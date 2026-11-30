@@ -20,6 +20,7 @@ import Stack from '@mui/material/Stack';
 import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import Typography from '@mui/material/Typography';
+import useMediaQuery from '@mui/material/useMediaQuery';
 import CalendarMonthIcon from '@mui/icons-material/CalendarMonth';
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
@@ -43,6 +44,8 @@ type View = 'calendar' | 'list';
 type Filter = 'all' | 'shows' | 'movies';
 
 const VIEW_KEY = 'upcomingView';
+/** Narrower than this a month does not fit: the list by default, and a calendar of one week. */
+const NARROW = '(max-width: 699.95px)';
 const EP_COLOR = '#3987e5';
 const MOVIE_COLOR = '#d95926';
 const locale = () => globalize.getCurrentDateTimeLocale();
@@ -139,7 +142,8 @@ const entryLine = (e: Entry) => {
     const ep = e.count > 1 ? `E${i.IndexNumber}–${e.lastIndex}` : `E${i.IndexNumber}`;
     const time = i.PremiereDate && !i.PremiereDate.endsWith('T00:00:00.0000000Z') ?
         ` · ${new Date(i.PremiereDate).toLocaleTimeString(locale(), { hour: 'numeric', minute: '2-digit' })}` : '';
-    return `${e.count > 1 ? `${globalize.translate('UpcEps', e.count)} ` : ''}S${i.ParentIndexNumber}·${ep}${time}`;
+    const many = e.count > 1 ? globalize.translate('UpcEps', e.count) + ' ' : '';
+    return `${many}S${i.ParentIndexNumber}·${ep}${time}`;
 };
 
 /** Two letters of a title (words that start with a letter or a digit), for an entry without a picture. */
@@ -216,17 +220,115 @@ const EntryChip: FC<{ e: Entry; compact?: boolean }> = ({ e, compact }) => {
     );
 };
 
+/** A day of the month grid: today lit, the days of other months darker. */
+const cellBackground = (isToday: boolean, inMonth: boolean) => {
+    if (isToday) return 'rgba(0,164,220,0.08)';
+    return inMonth ? 'transparent' : 'rgba(0,0,0,0.25)';
+};
+
+/** The Monday of the week of a day. */
+const mondayOf = (day: Date) => {
+    const d = new Date(day);
+    d.setHours(0, 0, 0, 0);
+    d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+    return d;
+};
+
+const addDays = (day: Date, n: number) => {
+    const d = new Date(day);
+    d.setDate(d.getDate() + n);
+    return d;
+};
+
+/** A day of the week calendar: its initial, its number and a dot per release (blue episodes, orange movies). */
+const WeekDay: FC<{ day: Date; dayKeyOf: string; entries: Entry[]; today: boolean; selected: boolean; onPick: (k: string) => void }> = ({
+    day, dayKeyOf, entries, today, selected, onPick
+}) => {
+    const onClick = useCallback(() => onPick(dayKeyOf), [ dayKeyOf, onPick ]);
+    const long = day.toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' });
+    let border = '1px solid transparent';
+    if (selected) border = '1px solid #00a4dc';
+    else if (today) border = '1px solid rgba(0,164,220,0.5)';
+    return (
+        <Box
+            component='button'
+            type='button'
+            onClick={onClick}
+            aria-pressed={selected}
+            aria-label={globalize.translate('UpcDayN', long, entries.length)}
+            sx={{
+                all: 'unset', boxSizing: 'border-box', cursor: 'pointer', minWidth: 0, minHeight: 72, py: 1, borderRadius: '12px',
+                display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 0.5,
+                background: selected ? 'rgba(0,164,220,0.18)' : 'rgba(255,255,255,0.04)', border,
+                '&:focus-visible': { outline: '3px solid #fff', outlineOffset: 2 }
+            }}
+        >
+            <Typography component='span' aria-hidden='true' sx={{ fontSize: minText('0.72rem'), fontWeight: 700, textTransform: 'uppercase', color: 'rgba(255,255,255,0.6)' }}>
+                {day.toLocaleDateString(locale(), { weekday: 'narrow' })}
+            </Typography>
+            <Typography component='span' aria-hidden='true' sx={{ fontSize: '1.05rem', fontWeight: 800, color: today ? '#00a4dc' : '#fff' }}>{day.getDate()}</Typography>
+            <Box aria-hidden='true' sx={{ display: 'flex', gap: '3px', minHeight: 7 }}>
+                {entries.slice(0, 3).map(e => (
+                    <Box key={e.key} sx={{ width: 7, height: 7, borderRadius: '50%', background: e.item.Type === BaseItemKind.Episode ? EP_COLOR : MOVIE_COLOR }} />
+                ))}
+            </Box>
+        </Box>
+    );
+};
+
+/** Phones: one week at a time, its seven days complete, and the releases of the day chosen below. */
+const WeekCalendar: FC<{ week: Date; onWeek: (monday: Date) => void; byDay: Map<string, CalItem[]>; todayKey: string }> = ({ week, onWeek, byDay, todayKey }) => {
+    const days = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(week, i)), [ week ]);
+    const keys = days.map(dayKey);
+    const [ chosen, setChosen ] = useState<string | null>(null);
+    let selected = keys.find(k => byDay.has(k)) ?? keys[0];
+    if (keys.includes(todayKey)) selected = todayKey;
+    if (chosen && keys.includes(chosen)) selected = chosen;
+    const onPrev = useCallback(() => onWeek(addDays(week, -7)), [ onWeek, week ]);
+    const onNext = useCallback(() => onWeek(addDays(week, 7)), [ onWeek, week ]);
+    const label = `${days[0].toLocaleDateString(locale(), { day: 'numeric', month: 'short' })} – ${days[6].toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' })}`;
+    const entries = groupDay(byDay.get(selected) || []);
+    const selectedDay = days[keys.indexOf(selected)];
+    return (
+        <>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.5 }}>
+                <IconButton onClick={onPrev} aria-label={globalize.translate('UpcPrevWeek')}><ChevronLeftIcon /></IconButton>
+                <Typography aria-live='polite' sx={{ flex: 1, fontSize: '1.05rem', fontWeight: 800, color: '#fff', textAlign: 'center' }}>{label}</Typography>
+                <IconButton onClick={onNext} aria-label={globalize.translate('UpcNextWeek')}><ChevronRightIcon /></IconButton>
+            </Box>
+            <Box role='group' aria-label={label} sx={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 0.5, mb: 2 }}>
+                {days.map((d, i) => (
+                    <WeekDay key={keys[i]} day={d} dayKeyOf={keys[i]} entries={groupDay(byDay.get(keys[i]) || [])} today={keys[i] === todayKey} selected={keys[i] === selected} onPick={setChosen} />
+                ))}
+            </Box>
+            <Typography sx={{ fontSize: '0.78rem', fontWeight: 700, letterSpacing: '1.2px', textTransform: 'uppercase', color: selected === todayKey ? '#00a4dc' : 'rgba(255,255,255,0.6)', mb: 1 }}>
+                {selected === todayKey ? globalize.translate('StsToday') : selectedDay.toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' })}
+            </Typography>
+            {entries.length ? (
+                <Stack spacing={1}>{entries.map(e => <EntryChip key={e.key} e={e} />)}</Stack>
+            ) : (
+                <Typography sx={{ color: 'rgba(255,255,255,0.6)', fontSize: '0.9rem' }}>{globalize.translate('UpcNothingDay')}</Typography>
+            )}
+        </>
+    );
+};
+
 const UpcomingPage: FC = () => {
     const { api, user } = useApi();
     // New episodes get the check as soon as the scan adds them
     useLiveLibraryRefresh();
+    const narrow = useMediaQuery(NARROW, { noSsr: true });
+    // What the person chose; without a choice, the list on a phone (a month does not fit) and the calendar elsewhere
     const [ view, setView ] = useState<View>(() => {
+        let saved: View | null = null;
         try {
-            return (readPref(VIEW_KEY) as View) || 'calendar';
+            saved = readPref(VIEW_KEY) as View | null;
         } catch {
-            return 'calendar';
+            // storage blocked
         }
+        return saved || (window.matchMedia?.(NARROW).matches ? 'list' : 'calendar');
     });
+    const [ week, setWeek ] = useState(() => mondayOf(new Date()));
     const [ filter, setFilter ] = useState<Filter>('all');
     const [ month, setMonth ] = useState(() => {
         const d = new Date();
@@ -250,13 +352,18 @@ const UpcomingPage: FC = () => {
 
     // List view: from today up to 3 months ahead.
     const range = useMemo(() => {
+        if (view === 'calendar' && narrow) {
+            const to = addDays(week, 6);
+            to.setHours(23, 59, 59);
+            return { from: week, to };
+        }
         if (view === 'calendar') return { from: gridStart, to: gridEnd };
         const from = new Date();
         from.setHours(0, 0, 0, 0);
         const to = new Date(from);
         to.setMonth(to.getMonth() + 3);
         return { from, to };
-    }, [ gridEnd, gridStart, view ]);
+    }, [ gridEnd, gridStart, narrow, view, week ]);
 
     const { data: items, isFetching } = useQuery({
         queryKey: [ 'Upcoming', user?.Id, range.from.toISOString(), range.to.toISOString() ],
@@ -334,14 +441,25 @@ const UpcomingPage: FC = () => {
     }), [ filtered ]);
     const isAdmin = !!user?.Policy?.IsAdministrator;
 
-    const setViewSaved = (v: View) => {
+    const onView = useCallback((_: React.MouseEvent<HTMLElement>, v: View | null) => {
+        if (!v) return;
         setView(v);
         try {
             writePref(VIEW_KEY, v);
         } catch {
             // storage blocked
         }
-    };
+    }, []);
+    const onFilter = useCallback((_: React.MouseEvent<HTMLElement>, v: Filter | null) => {
+        if (v) setFilter(v);
+    }, []);
+    const onPrevMonth = useCallback(() => setMonth(m => new Date(m.getFullYear(), m.getMonth() - 1, 1)), []);
+    const onNextMonth = useCallback(() => setMonth(m => new Date(m.getFullYear(), m.getMonth() + 1, 1)), []);
+    // "N more" of a day, and "less"
+    const onToggleDay = useCallback((e: React.MouseEvent<HTMLElement>) => {
+        const day = e.currentTarget.dataset.day ?? null;
+        setExpanded(cur => (cur === day ? null : day));
+    }, []);
 
     const todayKey = dayKey(new Date());
     const cells: Date[] = [];
@@ -361,11 +479,11 @@ const UpcomingPage: FC = () => {
                 <Typography sx={{ fontSize: '0.86rem', color: 'rgba(255,255,255,0.55)', mb: 2 }}>{globalize.translate('UpcSubtitle')}</Typography>
 
                 <Box sx={{ display: 'flex', gap: 1.25, flexWrap: 'wrap', alignItems: 'center', mb: 2 }}>
-                    <ToggleButtonGroup size='small' exclusive value={view} onChange={(_, v: View | null) => v && setViewSaved(v)} sx={touchGroupSx}>
+                    <ToggleButtonGroup size='small' exclusive value={view} onChange={onView} sx={touchGroupSx}>
                         <ToggleButton value='list' sx={{ gap: 0.75, textTransform: 'none' }}><ViewListIcon fontSize='small' />{globalize.translate('UpcList')}</ToggleButton>
                         <ToggleButton value='calendar' sx={{ gap: 0.75, textTransform: 'none' }}><CalendarMonthIcon fontSize='small' />{globalize.translate('UpcCalendar')}</ToggleButton>
                     </ToggleButtonGroup>
-                    <ToggleButtonGroup size='small' exclusive value={filter} onChange={(_, v: Filter | null) => v && setFilter(v)} sx={touchGroupSx}>
+                    <ToggleButtonGroup size='small' exclusive value={filter} onChange={onFilter} sx={touchGroupSx}>
                         <ToggleButton value='all' sx={{ textTransform: 'none' }}>{globalize.translate('All')}</ToggleButton>
                         <ToggleButton value='shows' sx={{ textTransform: 'none' }}>{globalize.translate('Shows')}</ToggleButton>
                         <ToggleButton value='movies' sx={{ textTransform: 'none' }}>{globalize.translate('Movies')}</ToggleButton>
@@ -378,14 +496,15 @@ const UpcomingPage: FC = () => {
                     {counts.available > 0 && chip(`✓ ${globalize.translate('UpcAvailableN', counts.available)}`, '#4caf50')}
                 </Box>
 
-                {view === 'calendar' ? (
+                {view === 'calendar' && narrow && <WeekCalendar week={week} onWeek={setWeek} byDay={byDay} todayKey={todayKey} />}
+                {view === 'calendar' && !narrow && (
                     <>
                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.5 }}>
-                            <IconButton onClick={() => setMonth(m => new Date(m.getFullYear(), m.getMonth() - 1, 1))} aria-label={globalize.translate('Previous')}><ChevronLeftIcon /></IconButton>
+                            <IconButton onClick={onPrevMonth} aria-label={globalize.translate('Previous')}><ChevronLeftIcon /></IconButton>
                             <Typography sx={{ fontSize: '1.3rem', fontWeight: 800, color: '#fff', minWidth: 200, textAlign: 'center', '&::first-letter': { textTransform: 'uppercase' } }}>
                                 {month.toLocaleDateString(locale(), { month: 'long', year: 'numeric' })}
                             </Typography>
-                            <IconButton onClick={() => setMonth(m => new Date(m.getFullYear(), m.getMonth() + 1, 1))} aria-label={globalize.translate('Next')}><ChevronRightIcon /></IconButton>
+                            <IconButton onClick={onNextMonth} aria-label={globalize.translate('Next')}><ChevronRightIcon /></IconButton>
                         </Box>
                         <Paper elevation={0} sx={{ borderRadius: '16px', overflow: 'hidden', overflowX: 'auto' }}>
                             <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(120px, 1fr))', minWidth: 840 }}>
@@ -404,7 +523,7 @@ const UpcomingPage: FC = () => {
                                     return (
                                         <Box key={k} sx={{
                                             minHeight: 130, p: 0.75, borderRight: '1px solid rgba(255,255,255,0.05)', borderBottom: '1px solid rgba(255,255,255,0.05)',
-                                            background: isToday ? 'rgba(0,164,220,0.08)' : inMonth ? 'transparent' : 'rgba(0,0,0,0.25)',
+                                            background: cellBackground(isToday, inMonth),
                                             outline: isToday ? '1px solid rgba(0,164,220,0.6)' : 'none', outlineOffset: -1
                                         }}>
                                             <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mb: 0.5 }}>
@@ -415,7 +534,7 @@ const UpcomingPage: FC = () => {
                                             <Stack spacing={0.5}>
                                                 {shown.map(e => <EntryChip key={e.key} e={e} compact />)}
                                                 {entries.length > 4 && (
-                                                    <Typography component='button' onClick={() => setExpanded(open ? null : k)} sx={{ all: 'unset', cursor: 'pointer', fontSize: minText('0.66rem'), color: '#00a4dc', px: 0.5 }}>
+                                                    <Typography component='button' data-day={k} onClick={onToggleDay} sx={{ all: 'unset', cursor: 'pointer', fontSize: minText('0.66rem'), color: '#00a4dc', px: 0.5 }}>
                                                         {open ? globalize.translate('UpcLess') : globalize.translate('UpcMore', entries.length - 4)}
                                                     </Typography>
                                                 )}
@@ -426,25 +545,25 @@ const UpcomingPage: FC = () => {
                             </Box>
                         </Paper>
                     </>
-                ) : listDays.length === 0 ? (
+                )}
+                {view === 'list' && listDays.length === 0 && (
                     <Paper elevation={0} sx={{ p: 4, textAlign: 'center', borderRadius: '16px' }}>
                         <Typography sx={{ color: 'rgba(255,255,255,0.6)' }}>{globalize.translate('UpcNothing')}</Typography>
                     </Paper>
-                ) : (
-                    listDays.map(k => {
-                        const d = new Date(`${k}T12:00:00`);
-                        return (
-                            <Box key={k} sx={{ mb: 2.5 }}>
-                                <Typography sx={{ fontSize: '0.78rem', fontWeight: 700, letterSpacing: '1.2px', textTransform: 'uppercase', color: k === todayKey ? '#00a4dc' : 'rgba(255,255,255,0.6)', mb: 1 }}>
-                                    {k === todayKey ? globalize.translate('StsToday') : d.toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' })}
-                                </Typography>
-                                <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 300px), 1fr))', gap: 1 }}>
-                                    {groupDay(byDay.get(k) || []).map(e => <EntryChip key={e.key} e={e} />)}
-                                </Box>
-                            </Box>
-                        );
-                    })
                 )}
+                {view === 'list' && listDays.map(k => {
+                    const d = new Date(`${k}T12:00:00`);
+                    return (
+                        <Box key={k} sx={{ mb: 2.5 }}>
+                            <Typography sx={{ fontSize: '0.78rem', fontWeight: 700, letterSpacing: '1.2px', textTransform: 'uppercase', color: k === todayKey ? '#00a4dc' : 'rgba(255,255,255,0.6)', mb: 1 }}>
+                                {k === todayKey ? globalize.translate('StsToday') : d.toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' })}
+                            </Typography>
+                            <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 300px), 1fr))', gap: 1 }}>
+                                {groupDay(byDay.get(k) || []).map(e => <EntryChip key={e.key} e={e} />)}
+                            </Box>
+                        </Box>
+                    );
+                })}
 
                 {isAdmin && !isFetching && !(items || []).some(i => i.Type === BaseItemKind.Episode && !isAvailable(i)) && (
                     <Paper elevation={0} sx={{ p: 2, mt: 2, borderRadius: '16px', border: '1px dashed rgba(0,164,220,0.45)', background: 'rgba(0,164,220,0.06)' }}>

@@ -4125,5 +4125,9 @@
     "HlthMixedMore": "and {0} more",
     "HlthMixedAll": "Show all {0}",
     "HlthMixedFewer": "Show fewer",
-    "HlthMixedFix": "To fix one: put the songs of each artist in their own folder, or correct the \"album artist\" of their files (with Mp3tag or MusicBrainz Picard), and scan the library again. If it is a compilation, set its album artist to \"Various Artists\"."
+    "HlthMixedFix": "To fix one: put the songs of each artist in their own folder, or correct the \"album artist\" of their files (with Mp3tag or MusicBrainz Picard), and scan the library again. If it is a compilation, set its album artist to \"Various Artists\".",
+    "UpcDayN": "{0}: {1} releases",
+    "UpcPrevWeek": "Previous week",
+    "UpcNextWeek": "Next week",
+    "UpcNothingDay": "Nothing comes out this day."
 }
