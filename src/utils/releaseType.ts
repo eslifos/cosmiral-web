@@ -15,6 +15,18 @@ export interface WithReleaseType {
 /** An album not classified yet is an album. */
 export const releaseTypeOf = (item: WithReleaseType): ReleaseType => item.ReleaseType ?? 'Album';
 
+/** Translation key of the name of one kind of release ("Single", "Live album"…). */
+const RELEASE_TYPE_LABELS: Record<ReleaseType, string> = {
+    Album: 'ReleaseTypeAlbum',
+    Single: 'ReleaseTypeSingle',
+    EP: 'ReleaseTypeEp',
+    Compilation: 'ReleaseTypeCompilation',
+    Live: 'ReleaseTypeLive',
+    Remix: 'ReleaseTypeRemix'
+};
+
+export const releaseTypeLabel = (item: WithReleaseType): string => RELEASE_TYPE_LABELS[releaseTypeOf(item)];
+
 export type ReleaseGroupId = 'albums' | 'singles' | 'live' | 'compilations' | 'remixes';
 
 export interface ReleaseGroup {

@@ -4049,5 +4049,15 @@
     "RemoteTvVolumeDown": "Volume down",
     "RemoteTvFailed": "The TV did not respond. Check that the app is open.",
     "RemoteTvScan": "Scan to control with your phone",
-    "RemoteTvScanHint": "Arrows, OK and a keyboard to search, on your phone."
+    "RemoteTvScanHint": "Arrows, OK and a keyboard to search, on your phone.",
+    "ReleaseTypeAlbum": "Album",
+    "ReleaseTypeSingle": "Single",
+    "ReleaseTypeEp": "EP",
+    "ReleaseTypeCompilation": "Compilation",
+    "ReleaseTypeLive": "Live album",
+    "ReleaseTypeRemix": "Remixes",
+    "MhRecordLabel": "Label: {0}",
+    "MhYouMayLike": "You may also like",
+    "MhNowPlayingSong": "Playing now",
+    "MhOftenPlayed": "One of your most played"
 }

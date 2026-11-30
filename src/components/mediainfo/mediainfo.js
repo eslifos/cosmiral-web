@@ -9,6 +9,7 @@ import './mediainfo.scss';
 import '../guide/programs.scss';
 import '../../elements/emby-button/emby-button';
 import * as userSettings from '../../scripts/settings/userSettings';
+import { releaseTypeLabel } from '../../utils/releaseType';
 
 function getTimerIndicator(item) {
     let status;
@@ -110,6 +111,11 @@ export function getMediaInfoHtml(item, options = {}) {
     let count;
 
     const showFolderRuntime = item.Type === 'MusicAlbum' || item.MediaType === 'MusicArtist' || item.Type === 'Playlist' || item.MediaType === 'Playlist' || item.MediaType === 'MusicGenre';
+
+    // The page of an album says what it is first: album, single, EP, live…
+    if (options.release && item.Type === 'MusicAlbum') {
+        miscInfo.push(globalize.translate(releaseTypeLabel(item)));
+    }
 
     if (showFolderRuntime) {
         count = item.SongCount || item.ChildCount;
@@ -258,6 +264,11 @@ export function getMediaInfoHtml(item, options = {}) {
                 console.error('error parsing date:', item.PremiereDate, e);
             }
         }
+    }
+
+    // …and last its record label
+    if (options.release && item.Type === 'MusicAlbum' && item.Studios?.length) {
+        miscInfo.push(escapeHtml(globalize.translate('MhRecordLabel', item.Studios[0].Name)));
     }
 
     if (item.RunTimeTicks && item.Type !== 'Series' && item.Type !== 'Program' && item.Type !== 'Timer' && item.Type !== 'Book' && !showFolderRuntime && options.runtime !== false) {

@@ -38,6 +38,7 @@ import { download } from 'scripts/fileDownloader';
 import { canDownloadItem } from 'apps/modern/features/downloads/support';
 import { getReadableSize } from 'utils/file';
 import { otherVersionsOf } from 'utils/releaseType';
+import { markAlbumTracks } from './albumTracks';
 import { renderArtistBio, renderArtistPopular, renderSimilarArtists } from './artistSections';
 import libraryMenu from 'scripts/libraryMenu';
 import { arrangeTvSections, renderTvEpisodes, setTvPlayLabels } from './cosmicTvDetails';
@@ -1269,7 +1270,8 @@ function renderMiscInfo(page, item) {
         mediaInfo.fillPrimaryMediaInfo(miscInfo, item, {
             interactive: true,
             episodeTitle: false,
-            subtitles: false
+            subtitles: false,
+            release: true
         });
 
         if (miscInfo.innerHTML && item.Type !== 'SeriesTimer') {
@@ -1652,6 +1654,9 @@ function renderSimilarItems(page, item, context) {
                 return;
             }
 
+            // Albums like this one, for the listener
+            similarCollapsible.querySelector('h2').innerText = globalize.translate(item.Type == 'MusicAlbum' ? 'MhYouMayLike' : 'HeaderMoreLikeThis');
+
             similarCollapsible.classList.remove('hide');
             let html = '';
             html += cardBuilder.getCardsHtml({
@@ -1873,6 +1878,9 @@ function renderChildren(page, item) {
         }
         childrenItemsContainer.innerHTML = html;
         imageLoader.lazyChildren(childrenItemsContainer);
+        if (item.Type == 'MusicAlbum') {
+            markAlbumTracks(childrenItemsContainer, result.Items);
+        }
         if (item.Type == 'BoxSet') {
             const collectionItemTypes = [{
                 name: globalize.translate('Movies'),

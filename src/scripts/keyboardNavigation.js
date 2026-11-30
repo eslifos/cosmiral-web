@@ -18,6 +18,8 @@ const KeyNames = {
     38: 'ArrowUp',
     39: 'ArrowRight',
     40: 'ArrowDown',
+    // The menu key of a remote or a keyboard (Android KEYCODE_MENU)
+    93: 'ContextMenu',
 
     // UWP WebView section start --
     // Navigation Up/Down/Left/Right is part of TVJS directionalnavigation-1.0.0.0.js
@@ -151,6 +153,10 @@ export function isInteractiveElement(element) {
 
 export function enable() {
     const hasMediaSession = 'mediaSession' in navigator;
+    // The TV app hands over the menu key of the remote (Android keeps it otherwise)
+    window.addEventListener('cosmicmenu', function () {
+        if (layoutManager.tv) inputManager.handleCommand('menu');
+    });
     window.addEventListener('keydown', function (e) {
         if (e.defaultPrevented) return;
 
@@ -214,6 +220,15 @@ export function enable() {
             case 'Escape':
                 if (layoutManager.tv) {
                     inputManager.handleCommand('back');
+                } else {
+                    capture = false;
+                }
+                break;
+
+            // TV: the menu of what has the focus (a song of a list: play next, add to the queue or to a list…)
+            case 'ContextMenu':
+                if (layoutManager.tv) {
+                    inputManager.handleCommand('menu');
                 } else {
                     capture = false;
                 }

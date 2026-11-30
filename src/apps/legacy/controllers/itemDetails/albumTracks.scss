@@ -1,0 +1,81 @@
+// The song playing now: an equalizer in place of its number, its row lit
+.listItem.is-playing {
+    background: rgba(0, 164, 220, 0.12);
+
+    .listItemBodyText:first-child {
+        color: #4fc3f7;
+    }
+
+    .listItem-indexnumberleft {
+        position: relative;
+        color: transparent;
+    }
+}
+
+.albumTrack-eq {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 2px;
+    height: 1em;
+    margin: auto;
+
+    i {
+        width: 3px;
+        height: 100%;
+        border-radius: 1px;
+        background: #4fc3f7;
+        transform-origin: bottom;
+        animation: albumTrack-eq 0.9s ease-in-out infinite alternate;
+
+        &:nth-child(2) {
+            animation-delay: -0.3s;
+        }
+
+        &:nth-child(3) {
+            animation-delay: -0.6s;
+        }
+    }
+
+    // Paused, or for those who ask for less motion: still bars
+    .is-paused & i {
+        animation-play-state: paused;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        i {
+            animation: none;
+            transform: scaleY(0.6);
+        }
+    }
+}
+
+@keyframes albumTrack-eq {
+    from {
+        transform: scaleY(0.25);
+    }
+
+    to {
+        transform: scaleY(1);
+    }
+}
+
+// Only for screen readers: the equalizer says it with no words
+.albumTrack-now {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+// One of the most played: a small, quiet mark after its name
+.albumTrack-often {
+    margin-left: 0.4em;
+    font-size: 1em;
+    vertical-align: -0.15em;
+    opacity: 0.55;
+}

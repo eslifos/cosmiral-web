@@ -4049,5 +4049,15 @@
     "RemoteTvVolumeDown": "Bajar volumen",
     "RemoteTvFailed": "La tele no respondió. Revisa que la app esté abierta.",
     "RemoteTvScan": "Escanea para controlar con tu celular",
-    "RemoteTvScanHint": "Flechas, OK y un teclado para buscar, en tu celular."
+    "RemoteTvScanHint": "Flechas, OK y un teclado para buscar, en tu celular.",
+    "ReleaseTypeAlbum": "Álbum",
+    "ReleaseTypeSingle": "Sencillo",
+    "ReleaseTypeEp": "EP",
+    "ReleaseTypeCompilation": "Recopilación",
+    "ReleaseTypeLive": "Álbum en vivo",
+    "ReleaseTypeRemix": "Remixes",
+    "MhRecordLabel": "Sello: {0}",
+    "MhYouMayLike": "Te puede gustar",
+    "MhNowPlayingSong": "Sonando ahora",
+    "MhOftenPlayed": "De las que más escuchas"
 }

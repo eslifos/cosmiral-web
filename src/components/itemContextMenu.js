@@ -80,7 +80,7 @@ export async function getCommands(options) {
         }
     }
 
-    if (playbackManager.getCurrentPlayer() !== null) {
+    if (playbackManager.getCurrentPlayer()) {
         if (options.stopPlayback) {
             commands.push({
                 name: globalize.translate('StopPlayback'),
@@ -97,7 +97,9 @@ export async function getCommands(options) {
         }
     }
 
-    if (playbackManager.canQueue(item)) {
+    // A song with nothing playing: "Play next" and "Add to the queue" start it (playbackManager.queue plays when
+    // there is no player), so its menu has them always
+    if (playbackManager.canQueue(item) || (item.MediaType === 'Audio' && !playbackManager.getCurrentPlayer())) {
         if (options.queue !== false) {
             commands.push({
                 name: globalize.translate('AddToPlayQueue'),
@@ -162,13 +164,22 @@ export async function getCommands(options) {
             });
         }
 
-        if (itemHelper.supportsAddingToPlaylist(item) && options.playlist !== false) {
+        if (itemHelper.supportsAddingToPlaylist(item) && options.playlist !== false && item.MediaType !== 'Audio') {
             commands.push({
                 name: globalize.translate('AddToPlaylist'),
                 id: 'addtoplaylist',
                 icon: 'playlist_add'
             });
         }
+    }
+
+    // A song can go to a list on the TV too (its dialog chooses the list with the remote)
+    if (item.MediaType === 'Audio' && itemHelper.supportsAddingToPlaylist(item) && options.playlist !== false) {
+        commands.push({
+            name: globalize.translate('AddToPlaylist'),
+            id: 'addtoplaylist',
+            icon: 'playlist_add'
+        });
     }
 
     // The TV layout has no bar for these: watching with others and playing on another device are here instead
