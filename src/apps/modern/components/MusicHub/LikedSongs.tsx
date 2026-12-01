@@ -65,8 +65,28 @@ const LikedSongs: FC<{ compact?: boolean }> = ({ compact }) => {
     const onShuffle = useCallback(() => play(true), [ play ]);
 
     if (!count) return null;
+    if (compact) {
+        // As the other playlists of the row: a square cover, its name and count; pressing it plays them in order
+        return (
+            <div className='sl-card liked-card'>
+                <button type='button' className='mx-card' onClick={onPlay} disabled={busy}>
+                    <span className='clipForScreenReader'>{globalize.translate('Play')} </span>
+                    <span className='mx-cover'>
+                        <span className='liked-cover' aria-hidden='true'>
+                            <svg viewBox='0 0 24 24'><path d='M12 20.5s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.7c0 5.6-7.5 10.2-7.5 10.2z' /></svg>
+                        </span>
+                    </span>
+                    <span className='mx-title'>{globalize.translate('LikedSongs')}</span>
+                    <span className='mx-artists'>{songCount(count)}</span>
+                </button>
+                <button type='button' className='rh-chip sl-edit' onClick={onShuffle} disabled={busy} aria-label={`${globalize.translate('Shuffle')} ${globalize.translate('LikedSongs')}`}>
+                    🔀 {globalize.translate('Shuffle')}
+                </button>
+            </div>
+        );
+    }
     return (
-        <section className={compact ? 'liked is-compact' : 'liked'} aria-label={globalize.translate('LikedSongs')}>
+        <section className='liked' aria-label={globalize.translate('LikedSongs')}>
             <span className='liked-art' aria-hidden='true'>
                 <svg viewBox='0 0 24 24'><path d='M12 20.5s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.7c0 5.6-7.5 10.2-7.5 10.2z' /></svg>
             </span>

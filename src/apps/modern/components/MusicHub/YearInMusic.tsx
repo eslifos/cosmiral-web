@@ -5,15 +5,14 @@
 import type { Api } from '@jellyfin/sdk';
 import type { BaseItemDto } from '@jellyfin/sdk/lib/generated-client/models/base-item-dto';
 import { useQuery } from '@tanstack/react-query';
-import React, { type FC, useCallback, useEffect, useRef, useState } from 'react';
+import React, { type FC, useCallback, useState } from 'react';
 
-import layoutManager from 'components/layoutManager';
 import toast from 'components/toast/toast';
 import globalize from 'lib/globalize';
 import { formatNumber } from 'utils/localeNumber';
 
-import { get, href } from '../QuickHome/parts';
-import { imageOf } from './hubParts';
+import { get } from '../QuickHome/parts';
+import YearStories from './YearStories';
 
 import './yearInMusic.scss';
 
@@ -42,8 +41,6 @@ export const useMusicYear = (api?: Api, userId?: string) => useQuery({
     enabled: !!api && !!userId,
     staleTime: 30 * 60 * 1000
 });
-
-const playsText = (plays: number) => (plays === 1 ? globalize.translate('MhPlaysOne') : globalize.translate('MhPlays', formatNumber(plays)));
 
 /** The image to share: the year, the minutes, the top artist and song and the five artists, drawn on a canvas. */
 export const drawYearCard = (year: MusicYear, canvas: HTMLCanvasElement) => {
@@ -110,85 +107,18 @@ const shareYear = async (year: MusicYear) => {
     toast(globalize.translate('MhYearSaved'));
 };
 
-const TopList: FC<{ api: Api, title: string, tops: YearTop[], serverId?: string | null, round?: boolean }> = ({ api, title, tops, serverId, round }) => {
-    if (!tops.length) return null;
-    return (
-        <section className='yim-list'>
-            <h3>{title}</h3>
-            <ol>
-                {tops.map((t, i) => {
-                    const image = t.Item ? imageOf(api, t.Item, 96) : null;
-                    const body = (
-                        <>
-                            <span className='yim-n'>{i + 1}</span>
-                            {image ? <img className={round ? 'is-round' : undefined} src={image} alt='' loading='lazy' /> : <span className='yim-noimg' aria-hidden='true'>♪</span>}
-                            <span className='yim-name'>{t.Name}</span>
-                            <small>{playsText(t.Plays)}</small>
-                        </>
-                    );
-                    return <li key={t.Item?.Id ?? t.Name}>{t.Item?.Id ? <a href={href(t.Item, serverId ?? undefined)}>{body}</a> : <span className='yim-row'>{body}</span>}</li>;
-                })}
-            </ol>
-        </section>
-    );
-};
-
-const YearDialog: FC<{ api: Api, year: MusicYear, serverId?: string | null, onClose: () => void }> = ({ api, year, serverId, onClose }) => {
-    const close = useRef<HTMLButtonElement>(null);
-    const [ sharing, setSharing ] = useState(false);
-    useEffect(() => {
-        close.current?.focus();
-        const onKey = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') {
-                e.preventDefault();
-                onClose();
-            }
-        };
-        document.addEventListener('keydown', onKey);
-        return () => document.removeEventListener('keydown', onKey);
-    }, [ onClose ]);
-    const onShare = useCallback(() => {
-        setSharing(true);
-        void shareYear(year).finally(() => setSharing(false));
-    }, [ year ]);
-    const topSong = year.TopSongs[0];
-    return (
-        <div className='yim' role='dialog' aria-modal='true' aria-label={globalize.translate('MhYearTitle', String(year.Year))}>
-            <div className='yim-body'>
-                <header className='yim-head'>
-                    <h2>{globalize.translate('MhYearTitle', String(year.Year))}</h2>
-                    <div className='yim-actions'>
-                        {!layoutManager.tv && <button type='button' className='rh-chip' onClick={onShare} disabled={sharing}>📤 {globalize.translate('Share')}</button>}
-                        <button ref={close} type='button' className='rh-chip' onClick={onClose}>{globalize.translate('ButtonClose')}</button>
-                    </div>
-                </header>
-                <div className='yim-stats'>
-                    <div className='is-big'><b>{formatNumber(year.Minutes)}</b><span>{globalize.translate('MhYearMinutes')}</span></div>
-                    <div><b>{formatNumber(year.Songs)}</b><span>{globalize.translate('MhYearSongs')}</span></div>
-                    <div><b>{formatNumber(year.Artists)}</b><span>{globalize.translate('MhYearArtists')}</span></div>
-                </div>
-                {topSong && (
-                    <p className='yim-hero'>
-                        {globalize.translate('MhYearTopSong')} <b>{topSong.Name}</b> · {playsText(topSong.Plays)}
-                    </p>
-                )}
-                <div className='yim-grid'>
-                    <TopList api={api} title={globalize.translate('MhYearTopArtists')} tops={year.TopArtists} serverId={serverId} round />
-                    <TopList api={api} title={globalize.translate('MhYearTopSongs')} tops={year.TopSongs} serverId={serverId} />
-                    <TopList api={api} title={globalize.translate('MhYearTopAlbums')} tops={year.TopAlbums} serverId={serverId} />
-                    <TopList api={api} title={globalize.translate('MhYearTopGenres')} tops={year.TopGenres} />
-                </div>
-            </div>
-        </div>
-    );
-};
-
 /** The card on the music home; nothing until the listener has played music this year. */
-const YearInMusic: FC<{ api: Api, userId: string, serverId?: string | null }> = ({ api, userId, serverId }) => {
+const YearInMusic: FC<{ api: Api, userId: string, serverId?: string | null }> = ({ api, userId }) => {
     const { data } = useMusicYear(api, userId);
     const [ open, setOpen ] = useState(false);
     const onOpen = useCallback(() => setOpen(true), []);
     const onClose = useCallback(() => setOpen(false), []);
+    const [ sharing, setSharing ] = useState(false);
+    const onShare = useCallback(() => {
+        if (!data) return;
+        setSharing(true);
+        void shareYear(data).finally(() => setSharing(false));
+    }, [ data ]);
     if (!data?.Plays) return null;
     const top = data.TopArtists[0];
     return (
@@ -203,7 +133,7 @@ const YearInMusic: FC<{ api: Api, userId: string, serverId?: string | null }> = 
                     </small>
                 </span>
             </button>
-            {open && <YearDialog api={api} year={data} serverId={serverId} onClose={onClose} />}
+            {open && <YearStories api={api} year={data} sharing={sharing} onShare={onShare} onClose={onClose} />}
         </>
     );
 };

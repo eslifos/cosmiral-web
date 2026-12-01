@@ -1,0 +1,785 @@
+/* stylelint-disable no-descending-specificity -- each story styles its own images and texts, in the order of the stories; none of them meets another */
+// "Your year in music" as stories (see YearStories.tsx): each story has its colors and its own way of coming in
+.ys {
+    --ys-a: #ff5c8a;
+    --ys-b: #9b6bff;
+    --ys-c: #13102a;
+
+    position: fixed;
+    inset: 0;
+    z-index: 1250;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    color: #fff;
+    background: linear-gradient(160deg, var(--ys-a), var(--ys-b) 55%, var(--ys-c));
+    transition: background 0.8s ease;
+    user-select: none;
+
+    &.is-dawn {
+        --ys-a: #ff7a59;
+        --ys-b: #c2378f;
+        --ys-c: #2a1150;
+    }
+
+    &.is-fire {
+        --ys-a: #ffb547;
+        --ys-b: #ff5c3a;
+        --ys-c: #4a0d2a;
+    }
+
+    &.is-sea {
+        --ys-a: #34d1c4;
+        --ys-b: #2f6bff;
+        --ys-c: #0d1240;
+    }
+
+    &.is-lime {
+        --ys-a: #c6f432;
+        --ys-b: #1db954;
+        --ys-c: #06301c;
+    }
+
+    &.is-plum {
+        --ys-a: #ff8ad8;
+        --ys-b: #7b3cff;
+        --ys-c: #1a0b3a;
+    }
+
+    &.is-night {
+        --ys-a: #5b6cff;
+        --ys-b: #24184f;
+        --ys-c: #07070f;
+    }
+
+    &.is-rose {
+        --ys-a: #ff4f7b;
+        --ys-b: #8a2be2;
+        --ys-c: #160822;
+    }
+}
+
+// Shapes of color that drift, and notes that float up
+.ys-backdrop {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.ys-blob {
+    position: absolute;
+    width: 60vmax;
+    height: 60vmax;
+    border-radius: 50%;
+    opacity: 0.55;
+    filter: blur(60px);
+    animation: ys-drift 14s ease-in-out infinite alternate;
+
+    &.is-a {
+        top: -25vmax;
+        left: -20vmax;
+        background: var(--ys-a);
+    }
+
+    &.is-b {
+        right: -25vmax;
+        bottom: -30vmax;
+        background: var(--ys-b);
+        animation-duration: 18s;
+        animation-direction: alternate-reverse;
+    }
+
+    &.is-c {
+        top: 30%;
+        left: 30%;
+        width: 35vmax;
+        height: 35vmax;
+        background: #fff;
+        opacity: 0.12;
+        animation-duration: 11s;
+    }
+}
+
+.ys-notes i {
+    position: absolute;
+    bottom: -10%;
+    font-size: clamp(1.2rem, 3vw, 2.2rem);
+    font-style: normal;
+    opacity: 0;
+    animation: ys-float 9s linear infinite;
+
+    @for $n from 1 through 7 {
+        &:nth-child(#{$n}) {
+            left: $n * 13% - 6%;
+            animation-delay: #{($n - 1) * 1.3}s;
+        }
+    }
+}
+
+// The bars of the stories: the one that shows fills in the time it stays
+.ys-bars {
+    position: relative;
+    display: flex;
+    gap: 5px;
+    padding: max(12px, env(safe-area-inset-top)) 16px 0;
+}
+
+.ys-bar {
+    flex: 1;
+    height: 4px;
+    overflow: hidden;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.3);
+
+    i {
+        display: block;
+        width: 0;
+        height: 100%;
+        border-radius: inherit;
+        background: #fff;
+        animation: ys-fill var(--ys-ms) linear forwards;
+    }
+
+    &.is-done {
+        background: #fff;
+    }
+}
+
+.ys.is-paused .ys-bar i {
+    animation-play-state: paused;
+}
+
+.ys-top,
+.ys-nav {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 16px;
+}
+
+.ys-title {
+    overflow: hidden;
+    font-weight: 800;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.ys-tools {
+    display: flex;
+    flex: none;
+    gap: 8px;
+}
+
+.ys-tool {
+    display: grid;
+    place-items: center;
+    min-width: 44px;
+    height: 44px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 22px;
+    color: #fff;
+    font: inherit;
+    font-size: 1.1rem;
+    font-weight: 800;
+    cursor: pointer;
+    background: rgba(0, 0, 0, 0.28);
+    backdrop-filter: blur(6px);
+
+    &:hover,
+    &:focus-visible {
+        background: rgba(0, 0, 0, 0.5);
+    }
+
+    &:focus-visible {
+        outline: 3px solid #fff;
+        outline-offset: 2px;
+    }
+
+    &:disabled {
+        opacity: 0.35;
+        cursor: default;
+    }
+}
+
+.ys-nav {
+    padding-bottom: max(14px, env(safe-area-inset-bottom));
+}
+
+.ys-count {
+    font-size: 0.85rem;
+    font-weight: 700;
+    opacity: 0.85;
+}
+
+// Where the story shows; tapping its sides moves
+.ys-stage {
+    position: relative;
+    display: grid;
+    flex: 1;
+    min-height: 0;
+    place-items: center;
+    padding: 8px 20px;
+    overflow: hidden;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+
+.ys-story {
+    width: min(720px, 100%);
+    max-height: 100%;
+    animation: ys-story-in 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.ys-center {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    text-align: center;
+}
+
+.ys-lead {
+    margin: 0;
+    font-size: clamp(1.15rem, 3.6vw, 1.7rem);
+    font-weight: 800;
+    letter-spacing: 0.01em;
+    opacity: 0.92;
+}
+
+.ys-label {
+    margin: 0;
+    font-size: clamp(1.1rem, 3.4vw, 1.6rem);
+    font-weight: 700;
+}
+
+.ys-sub {
+    margin: 0;
+    font-size: clamp(1rem, 3vw, 1.3rem);
+    font-weight: 600;
+    opacity: 0.9;
+}
+
+.ys-in {
+    animation: ys-up 0.7s ease both 0.15s;
+
+    &.is-late {
+        animation-delay: 1.3s;
+    }
+}
+
+.ys-pop {
+    animation: ys-pop 0.9s cubic-bezier(0.3, 1.5, 0.5, 1) both 0.35s;
+
+    &.is-late {
+        animation-delay: 0.8s;
+    }
+}
+
+.ys-huge {
+    font-size: clamp(4rem, 19vw, 9.5rem);
+    font-weight: 900;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    text-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+}
+
+// Letters that jump in one after another, then keep moving a little
+.ys-wave {
+    display: inline-block;
+    max-width: 100%;
+    font-weight: 900;
+    line-height: 1.05;
+    overflow-wrap: anywhere;
+
+    span {
+        display: inline-block;
+        white-space: pre;
+        animation:
+            ys-letter 0.6s cubic-bezier(0.3, 1.6, 0.5, 1) both calc(0.25s + var(--i) * 0.06s),
+            ys-bob 2.4s ease-in-out infinite calc(1.2s + var(--i) * 0.12s);
+    }
+}
+
+.ys-year {
+    font-size: clamp(5rem, 26vw, 12rem);
+    text-shadow: 0 12px 50px rgba(0, 0, 0, 0.35);
+}
+
+.ys-genre {
+    font-size: clamp(2.6rem, 11vw, 6rem);
+}
+
+.ys-name {
+    font-size: clamp(1.8rem, 7vw, 3.6rem);
+}
+
+.ys-end-title {
+    font-size: clamp(1.8rem, 7vw, 3.4rem);
+}
+
+// An equalizer that dances under the minutes
+.ys-eq {
+    display: flex;
+    align-items: flex-end;
+    gap: 6px;
+    height: 46px;
+
+    i {
+        width: 9px;
+        height: 100%;
+        border-radius: 5px;
+        background: rgba(255, 255, 255, 0.85);
+        transform-origin: bottom;
+        animation: ys-eq 0.9s ease-in-out infinite alternate;
+
+        @for $n from 1 through 7 {
+            &:nth-child(#{$n}) {
+                animation-delay: #{$n * -0.17}s;
+                animation-duration: #{0.6 + ($n % 3) * 0.2}s;
+            }
+        }
+    }
+}
+
+.ys-bubbles {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 18px;
+}
+
+.ys-bubble {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: clamp(140px, 38vw, 220px);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.16);
+    box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.35), 0 20px 50px rgba(0, 0, 0, 0.25);
+
+    b {
+        font-size: clamp(2rem, 9vw, 3.6rem);
+        font-weight: 900;
+        line-height: 1;
+        font-variant-numeric: tabular-nums;
+    }
+
+    span {
+        font-weight: 700;
+    }
+
+    &.ys-pop {
+        animation:
+            ys-pop 0.9s cubic-bezier(0.3, 1.5, 0.5, 1) both 0.35s,
+            ys-bob 3s ease-in-out infinite 1.4s;
+    }
+
+    &.ys-pop.is-late {
+        animation-delay: 0.8s, 1.9s;
+    }
+}
+
+.ys-chips {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+}
+
+.ys-chip {
+    padding: 8px 16px;
+    border-radius: 999px;
+    font-weight: 800;
+    background: rgba(0, 0, 0, 0.25);
+    animation: ys-up 0.6s ease both calc(1.2s + var(--i) * 0.18s);
+}
+
+// The artist inside a ring of color that turns
+.ys-ring {
+    position: relative;
+    display: grid;
+    width: min(62vw, 34vh, 300px);
+    aspect-ratio: 1;
+    place-items: center;
+
+    &::before {
+        position: absolute;
+        inset: -10px;
+        border-radius: 50%;
+        background: conic-gradient(#fff, var(--ys-a), var(--ys-b), #fff);
+        animation: ys-spin 4s linear infinite;
+        content: '';
+    }
+
+    img,
+    .ys-noimg {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        border: 6px solid var(--ys-c);
+        border-radius: 50%;
+        object-fit: cover;
+    }
+}
+
+// The song as a record that comes out of its cover and turns
+.ys-vinyl {
+    position: relative;
+    width: min(56vw, 32vh, 280px);
+    aspect-ratio: 1;
+    margin-right: min(18vw, 10vh, 90px);
+
+    img,
+    .ys-noimg {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        border-radius: 10px;
+        object-fit: cover;
+        box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
+    }
+}
+
+// The record slides out of the cover (this layer) and turns (the one inside)
+.ys-disc-slide {
+    position: absolute;
+    inset: 4%;
+    animation: ys-disc-out 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both 0.9s;
+}
+
+.ys-disc {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background:
+        radial-gradient(circle, var(--ys-a) 0 14%, #111 15% 17%, transparent 18%),
+        repeating-radial-gradient(circle, #151515 0 2px, #222 3px 4px);
+    animation: ys-spin 2.2s linear infinite;
+}
+
+.ys-noimg {
+    display: grid;
+    place-items: center;
+    font-size: 3rem;
+    background: rgba(255, 255, 255, 0.15);
+}
+
+// A top five coming in row by row
+.ys-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+
+    .ys-lead {
+        text-align: center;
+    }
+
+    ol {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    li {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        padding: 8px 12px;
+        border-radius: 14px;
+        background: rgba(0, 0, 0, 0.22);
+        animation: ys-slide 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.2) both calc(0.4s + var(--i) * 0.28s);
+
+        &.is-first {
+            padding: 12px 14px;
+            background: rgba(255, 255, 255, 0.2);
+
+            img,
+            .ys-noimg {
+                width: 76px;
+                height: 76px;
+            }
+
+            b {
+                font-size: 1.3rem;
+            }
+        }
+    }
+
+    img,
+    .ys-noimg {
+        flex: none;
+        width: 56px;
+        height: 56px;
+        border-radius: 8px;
+        object-fit: cover;
+        font-size: 1.4rem;
+
+        &.is-round {
+            border-radius: 50%;
+        }
+    }
+}
+
+.ys-n {
+    flex: none;
+    width: 1.6em;
+    font-size: 1.5rem;
+    font-weight: 900;
+    text-align: center;
+}
+
+.ys-row-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+
+    b,
+    small {
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+    }
+
+    small {
+        opacity: 0.85;
+    }
+}
+
+// The albums turning over one by one
+.ys-albums {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    width: min(100%, 46vh, 440px);
+    perspective: 900px;
+
+    figure {
+        margin: 0;
+        animation: ys-flip 0.8s cubic-bezier(0.2, 0.9, 0.3, 1.1) both calc(0.4s + var(--i) * 0.3s);
+    }
+
+    img,
+    .ys-noimg {
+        display: block;
+        width: 100%;
+        aspect-ratio: 1;
+        border-radius: 10px;
+        object-fit: cover;
+        box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+    }
+
+    figcaption {
+        margin-top: 6px;
+        overflow: hidden;
+        font-size: 0.9rem;
+        font-weight: 700;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+    }
+}
+
+.ys-summary {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    width: 100%;
+    padding: 16px;
+    border-radius: 20px;
+    text-align: left;
+    background: rgba(0, 0, 0, 0.25);
+    backdrop-filter: blur(8px);
+
+    div {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+    }
+
+    small {
+        font-weight: 700;
+        opacity: 0.8;
+    }
+
+    b {
+        overflow: hidden;
+        font-size: 1.2rem;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+    }
+}
+
+.ys-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+    animation: ys-up 0.7s ease both 1s;
+}
+
+.ys-button {
+    min-height: 46px;
+    padding: 0 20px;
+    border: 0;
+    border-radius: 23px;
+    color: #fff;
+    font: inherit;
+    font-weight: 800;
+    cursor: pointer;
+    background: rgba(0, 0, 0, 0.3);
+
+    &.is-main {
+        color: #1a1020;
+        background: #fff;
+    }
+
+    &:hover,
+    &:focus-visible {
+        filter: brightness(1.12);
+        transform: scale(1.04);
+    }
+
+    &:focus-visible {
+        outline: 3px solid #fff;
+        outline-offset: 3px;
+    }
+
+    &:disabled {
+        opacity: 0.6;
+    }
+}
+
+@keyframes ys-fill {
+    to {
+        width: 100%;
+    }
+}
+
+@keyframes ys-drift {
+    to {
+        transform: translate(12vmax, 8vmax) scale(1.15);
+    }
+}
+
+@keyframes ys-float {
+    0% {
+        opacity: 0;
+        transform: translateY(0) rotate(0);
+    }
+
+    15% {
+        opacity: 0.5;
+    }
+
+    100% {
+        opacity: 0;
+        transform: translateY(-115vh) rotate(40deg);
+    }
+}
+
+@keyframes ys-story-in {
+    from {
+        opacity: 0;
+        transform: scale(0.94) translateY(12px);
+    }
+}
+
+@keyframes ys-up {
+    from {
+        opacity: 0;
+        transform: translateY(18px);
+    }
+}
+
+@keyframes ys-pop {
+    from {
+        opacity: 0;
+        transform: scale(0.3);
+    }
+}
+
+@keyframes ys-letter {
+    from {
+        opacity: 0;
+        transform: translateY(0.6em) scale(0.6) rotate(-8deg);
+    }
+}
+
+@keyframes ys-bob {
+    50% {
+        transform: translateY(-6px);
+    }
+}
+
+@keyframes ys-eq {
+    from {
+        transform: scaleY(0.2);
+    }
+}
+
+@keyframes ys-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@keyframes ys-disc-out {
+    from {
+        transform: translateX(0);
+    }
+
+    to {
+        transform: translateX(32%);
+    }
+}
+
+@keyframes ys-slide {
+    from {
+        opacity: 0;
+        transform: translateX(60px);
+    }
+}
+
+@keyframes ys-flip {
+    from {
+        opacity: 0;
+        transform: rotateY(90deg);
+    }
+}
+
+// Without movement: everything shows at once, still (the bars still fill)
+@media (prefers-reduced-motion: reduce) {
+    .ys-blob,
+    .ys-notes i,
+    .ys-story,
+    .ys-in,
+    .ys-pop,
+    .ys-wave span,
+    .ys-eq i,
+    .ys-chip,
+    .ys-ring::before,
+    .ys-disc,
+    .ys-disc-slide,
+    .ys-list li,
+    .ys-albums figure,
+    .ys-actions,
+    .ys-bubble.ys-pop {
+        animation: none;
+    }
+
+    .ys-disc-slide {
+        transform: translateX(32%);
+    }
+
+    .ys-notes {
+        display: none;
+    }
+}
