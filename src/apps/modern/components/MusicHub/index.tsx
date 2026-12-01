@@ -1,21 +1,22 @@
 /**
- * The start screen of a music library: the radio of the library, what was played lately, the mixes made for the
- * listener, moods, radios of their artists, on repeat, rediscover, new releases, time travel, playlists and genres.
+ * The start screen of a music library, in the order of a music app (see MusicHub below), its items in lists with
+ * their options (MusicRows).
  */
 import type { Api } from '@jellyfin/sdk';
 import type { BaseItemDto } from '@jellyfin/sdk/lib/generated-client/models/base-item-dto';
 import { useQuery } from '@tanstack/react-query';
 import React, { type FC, useCallback, useMemo, useState } from 'react';
 
-import { playbackManager } from 'components/playback/playbackmanager';
-import toast from 'components/toast/toast';
 import { useApi } from 'hooks/useApi';
 import globalize from 'lib/globalize';
+import { shortRelativeTime } from 'utils/relativeTime';
 
 import { GenreTile } from '../HomeFeed/FeedWidgets';
-import { get, href } from '../QuickHome/parts';
+import { get } from '../QuickHome/parts';
 import LikedSongs, { useLikedCount } from './LikedSongs';
-import { Cover, imageOf, type Mood, MoodTile, Section } from './hubParts';
+import { imageOf, type Mood, MoodTile, Section } from './hubParts';
+import { MusicRow, MusicRows, OnThisDayCard, playFrom } from './MusicRows';
+import { onThisDay } from './onThisDay';
 import { type Mix, type MixKind, MixCard, mixName, playMix, useMixes, useMixSongs } from './Mixes';
 import { type RadioSeed, startRadio } from './radio';
 import { ArtistRadio, TimeTravelChips, useRadioArtists } from './RadioHub';
@@ -30,78 +31,33 @@ interface Items {
     Items?: BaseItemDto[];
 }
 
-const player = playbackManager as unknown as { play: (options: { ids: string[], serverId: string }) => Promise<void> };
-
 const artistOf = (item: BaseItemDto) => item.AlbumArtist || item.Artists?.[0] || '';
 
-const startPlaying = (ids: string[], serverId?: string | null) => {
-    if (!ids.length || !serverId) {
-        toast(globalize.translate('MhNothingToPlay'));
-        return;
-    }
-    void player.play({ ids, serverId });
-};
-
-const useMusicItems = (parentId: string, name: string, query: string, enabled = true) => {
+const useMusicItems = (parentId: string, name: string, query: string, enabled = true, staleTime = 5 * 60 * 1000) => {
     const { api, user } = useApi();
     return useQuery({
         queryKey: [ 'MusicHub', user?.Id, parentId, name ],
         queryFn: async ({ signal }) => (await get<Items>(api!, `/Items?userId=${user?.Id}&parentId=${parentId}&recursive=true&enableUserData=true&${query}`, signal)).Items ?? [],
         enabled: !!api && !!user?.Id && enabled,
-        staleTime: 5 * 60 * 1000
+        staleTime
     });
 };
 
-const PlayButton: FC<{ item: BaseItemDto, label?: string }> = ({ item, label }) => {
-    const onPlay = useCallback(() => startPlaying(item.Id ? [ item.Id ] : [], item.ServerId), [ item ]);
-    return (
-        <button type='button' className='mh-play' onClick={onPlay} aria-label={`${globalize.translate('Play')} ${label ?? item.Name ?? ''}`}>
-            <svg viewBox='0 0 24 24' aria-hidden='true'><path d='M8 5v14l11-7z' /></svg>
-        </button>
-    );
+/** The albums of the songs played lately, each one once, with when it played. */
+const latelyAlbums = (played: BaseItemDto[]) => {
+    const seen = new Set<string>();
+    const out: BaseItemDto[] = [];
+    for (const song of played) {
+        const id = song.AlbumId ?? song.Id ?? '';
+        if (seen.has(id)) continue;
+        seen.add(id);
+        out.push(song.AlbumId ? { ...song, Id: song.AlbumId, Name: song.Album, Type: 'MusicAlbum', ImageTags: song.AlbumPrimaryImageTag ? { Primary: song.AlbumPrimaryImageTag } : {} } : song);
+    }
+    return out.slice(0, 8);
 };
 
-const AlbumCard: FC<{ api: Api, item: BaseItemDto, serverId?: string }> = ({ api, item, serverId }) => (
-    <div className='mh-card'>
-        <div className='mh-cover'>
-            <span className='mh-disc' aria-hidden='true' />
-            <a href={href(item, serverId)} aria-label={item.Name ?? ''}><Cover api={api} item={item} /></a>
-            <PlayButton item={item} />
-        </div>
-        <a className='mh-card-title' href={href(item, serverId)}>{item.Name}</a>
-        <span className='mh-card-line'>{artistOf(item)}</span>
-    </div>
-);
-
-const QuickTile: FC<{ api: Api, item: BaseItemDto, serverId?: string }> = ({ api, item, serverId }) => (
-    <div className='mh-tile'>
-        <a href={href(item, serverId)}>
-            <Cover api={api} item={item} />
-            <span>{item.Name}</span>
-        </a>
-        <PlayButton item={item} />
-    </div>
-);
-
-const TopSongs: FC<{ api: Api, songs: BaseItemDto[] }> = ({ api, songs }) => {
-    const onPlay = useCallback((e: React.MouseEvent<HTMLButtonElement>) => {
-        const from = Number(e.currentTarget.dataset.index);
-        startPlaying(songs.slice(from).flatMap(s => (s.Id ? [ s.Id ] : [])), songs[from]?.ServerId);
-    }, [ songs ]);
-    return (
-        <ol className='mh-songs focuscontainer-x'>
-            {songs.map((s, i) => (
-                <li key={s.Id}>
-                    <button type='button' data-index={i} onClick={onPlay}>
-                        <span className='mh-song-n'>{i + 1}</span>
-                        <Cover api={api} item={s} />
-                        <span className='mh-song-text'><b>{s.Name}</b><small>{artistOf(s)}</small></span>
-                    </button>
-                </li>
-            ))}
-        </ol>
-    );
-};
+/** How long a playlist lasts. */
+const minutesOf = (item: BaseItemDto) => (item.RunTimeTicks ? globalize.translate('ValueMinutes', Math.round(item.RunTimeTicks / 600000000)) : '');
 
 /** Two lanes of album covers that drift behind the greeting. */
 const HeroWall: FC<{ api: Api, items?: BaseItemDto[] }> = ({ api, items }) => {
@@ -149,19 +105,23 @@ const MixSongs: FC<{ api: Api, userId: string, mix?: Mix, serverId?: string | nu
     const onPlayAll = useCallback(() => {
         if (mix) playMix(mix, serverId);
     }, [ mix, serverId ]);
+    const playSong = useCallback((song: BaseItemDto) => playFrom(songs ?? [], song, serverId), [ songs, serverId ]);
     if (!mix || !songs?.length) return null;
     return (
         <Section title={mixName(mix)}>
             <button type='button' className='rh-chip mx-play-all' onClick={onPlayAll}>▶ {globalize.translate('HeaderPlayAll')}</button>
-            <TopSongs api={api} songs={songs.slice(0, 8)} />
+            <MusicRows>
+                {songs.slice(0, 8).map(song => <MusicRow key={song.Id} api={api} item={song} serverId={serverId ?? undefined} lines={[ artistOf(song) ]} onPlay={playSong} />)}
+            </MusicRows>
         </Section>
     );
 };
 
 /**
- * The start of a music library, in the order the listener uses it: the greeting with the radio of the library,
- * what was played lately, the mixes made for them, moods, the radios of their artists, what is on repeat, favorites
- * to rediscover, new songs of their artists, time travel, their playlists and their main genres.
+ * The start of a music library, in the order of a music app: the greeting with the radio of the library, the mixes made
+ * for the listener, what was played lately, what came in lately, albums that came out a day like today, the recent
+ * playlists, the stations (moods, artists, decades), more of their main genre, on repeat, to rediscover, new
+ * releases, the history of songs and their main genres. Every item has its options (⋮).
  */
 const MusicHub: FC<{ parentId: string, name: string }> = ({ parentId, name }) => {
     const { api, user, __legacyApiClient__: legacy } = useApi();
@@ -171,10 +131,12 @@ const MusicHub: FC<{ parentId: string, name: string }> = ({ parentId, name }) =>
 
     const { data: played } = useMusicItems(parentId, 'played', 'includeItemTypes=Audio&filters=IsPlayed&sortBy=DatePlayed&sortOrder=Descending&limit=200&fields=Genres');
     const { data: recent } = useMusicItems(parentId, 'recent', `${album}&sortBy=DateCreated&sortOrder=Descending&limit=20`);
-    const { data: liked } = useLikedCount();
-    const { data: mixes } = useMixes(api, user?.Id);
+    // Every album with its date, for "On this day" (only the fields needed; kept for hours)
+    const { data: dated } = useMusicItems(parentId, 'dated', 'includeItemTypes=MusicAlbum&fields=PremiereDate,ProductionYear&enableImageTypes=Primary&imageTypeLimit=1', true, 12 * 60 * 60 * 1000);
+    const { data: liked, isPending: likedPending } = useLikedCount();
+    const { data: mixes, isPending: mixesPending } = useMixes(api, user?.Id);
     const { data: artists } = useRadioArtists(api, user?.Id, parentId);
-    const { data: smartLists } = useSmartLists(api, user?.Id);
+    const { data: smartLists, isPending: smartPending } = useSmartLists(api, user?.Id);
     // The smart list being edited: null closed, 'new' a new one
     const [ editing, setEditing ] = useState<SmartList | 'new' | null>(null);
     const onNewSmart = useCallback(() => setEditing('new'), []);
@@ -198,6 +160,9 @@ const MusicHub: FC<{ parentId: string, name: string }> = ({ parentId, name }) =>
         enabled: !!api && !!user?.Id && played !== undefined,
         staleTime: 15 * 60 * 1000
     });
+    // More of the genre played most: albums of it, a different few each time
+    const topGenre = genreNames[0];
+    const { data: moreOfGenre } = useMusicItems(parentId, `genre-${topGenre ?? ''}`, `${album}&genres=${encodeURIComponent(topGenre ?? '')}&sortBy=Random&limit=8`, !!topGenre);
     const { data: moods } = useQuery({
         queryKey: [ 'MusicHub', 'moods' ],
         queryFn: ({ signal }) => get<Mood[]>(api!, '/MusicHub/Moods', signal),
@@ -205,30 +170,26 @@ const MusicHub: FC<{ parentId: string, name: string }> = ({ parentId, name }) =>
         staleTime: 15 * 60 * 1000
     });
 
-    // The albums of the songs played lately, each one once
-    const lately = useMemo(() => {
-        const seen = new Set<string>();
-        const out: BaseItemDto[] = [];
-        for (const song of played ?? []) {
-            const id = song.AlbumId ?? song.Id ?? '';
-            if (seen.has(id)) continue;
-            seen.add(id);
-            out.push(song.AlbumId ? { ...song, Id: song.AlbumId, Name: song.Album, Type: 'MusicAlbum', ImageTags: song.AlbumPrimaryImageTag ? { Primary: song.AlbumPrimaryImageTag } : {} } : song);
-        }
-        return out.slice(0, 8);
-    }, [ played ]);
+    const lately = useMemo(() => latelyAlbums(played ?? []), [ played ]);
+    const history = useMemo(() => (played ?? []).slice(0, 8), [ played ]);
+    const anniversaries = useMemo(() => onThisDay(dated ?? []).slice(0, 4), [ dated ]);
     const ownMixes = useMemo(() => (mixes ?? []).filter(m => m.Kind === 'Daily' || m.Kind === 'Weekly'), [ mixes ]);
     const mixOf = useCallback((kind: MixKind) => mixes?.find(m => m.Kind === kind), [ mixes ]);
 
     const onStart = useCallback((seed: RadioSeed) => {
         if (!api || !serverId) return;
         setBusy(true);
-        void startRadio(api, seed, serverId).finally(() => setBusy(false));
+        startRadio(api, seed, serverId)
+            .catch(err => console.error('[MusicHub] could not start the radio', err))
+            .finally(() => setBusy(false));
     }, [ api, serverId ]);
     const onLibraryRadio = useCallback(() => onStart({ kind: 'library', title: globalize.translate('MhRadioLibrary') }), [ onStart ]);
     const onMood = useCallback((key: string) => onStart({ kind: 'mood', mood: key, title: globalize.translate(`MhMood_${key}`) }), [ onStart ]);
+    const playHistory = useCallback((song: BaseItemDto) => playFrom(history, song, serverId), [ history, serverId ]);
 
     if (!api || !user?.Id) return null;
+    const ready = played !== undefined && recent !== undefined && !mixesPending;
+    const tab = (index: number) => `#/music?topParentId=${encodeURIComponent(parentId)}&tab=${index}`;
     return (
         <div className='mh'>
             <header className='mh-hero'>
@@ -247,30 +208,75 @@ const MusicHub: FC<{ parentId: string, name: string }> = ({ parentId, name }) =>
                 </div>
             </header>
 
-            {lately.length > 0 && (
-                <Section title={globalize.translate('MhPlayedLately')}>
-                    <div className='mh-tiles focuscontainer-x'>{lately.map(i => <QuickTile key={i.Id} api={api} item={i} serverId={serverId} />)}</div>
+            {/* The first sections wait for what they show: appearing one by one, they pushed down what was read */}
+            {!ready && <div className='mh-wait' aria-busy='true' aria-label={globalize.translate('MhLoading')} role='status' />}
+            {ready && ownMixes.length > 0 && (
+                <Section title={globalize.translate('MhMixesForYou')}>
+                    <div className='mh-row focuscontainer-x'>{ownMixes.map(m => <MixCard key={m.Id} api={api} mix={m} serverId={serverId} />)}</div>
+                </Section>
+            )}
+
+            {ready && lately.length > 0 && (
+                <Section title={globalize.translate('MhRecentlyPlayed')}>
+                    <MusicRows>
+                        {lately.map(i => <MusicRow key={i.Id} api={api} item={i} serverId={serverId} lines={[ artistOf(i), shortRelativeTime(i.UserData?.LastPlayedDate) ]} />)}
+                    </MusicRows>
                 </Section>
             )}
 
             {/* The year of the listener, once they played music this year */}
             <YearInMusic api={api} userId={user.Id} serverId={serverId} />
 
-            {ownMixes.length > 0 && (
-                <Section title={globalize.translate('MhMixes')}>
-                    <div className='mh-row focuscontainer-x'>{ownMixes.map(m => <MixCard key={m.Id} api={api} mix={m} serverId={serverId} />)}</div>
+            {!!recent?.length && (
+                <Section title={globalize.translate('MhRecentlyAdded')} more={tab(0)}>
+                    <MusicRows>
+                        {recent.slice(0, 8).map(i => <MusicRow key={i.Id} api={api} item={i} serverId={serverId} lines={[ artistOf(i) ]} />)}
+                    </MusicRows>
                 </Section>
             )}
 
-            {!!moods?.length && (
-                <Section title={globalize.translate('MhMoods')}>
+            {anniversaries.length > 0 && (
+                <Section title={globalize.translate('MhOnThisDay')}>
+                    <div className='mh-otds focuscontainer-x'>
+                        {anniversaries.map(a => <OnThisDayCard key={a.album.Id} api={api} item={a.album} serverId={serverId} years={a.years} />)}
+                    </div>
+                </Section>
+            )}
+
+            <Section title={globalize.translate('MhRecentPlaylists')} more={tab(4)}>
+                {!!playlists?.length && (
+                    <MusicRows>
+                        {playlists.slice(0, 8).map(i => <MusicRow key={i.Id} api={api} item={i} serverId={serverId} lines={[ minutesOf(i) ]} />)}
+                    </MusicRows>
+                )}
+                {/* Drawn once its cards are known: added later, the browser would keep the row on its last card */}
+                {!likedPending && !smartPending && (
+                    <div className='mh-row mh-row-after focuscontainer-x'>
+                        {!!liked && <LikedSongs compact />}
+                        {smartLists?.map(i => <SmartListCard key={i.List.Id} api={api} info={i} serverId={serverId} onEdit={setEditing} />)}
+                        <NewSmartList onNew={onNewSmart} />
+                    </div>
+                )}
+            </Section>
+            {editing && <SmartListEditor api={api} userId={user.Id} list={editing === 'new' ? undefined : editing} onClose={onCloseSmart} />}
+
+            <Section title={globalize.translate('MhStations')} more={tab(8)}>
+                {!!moods?.length && (
                     <div className='mh-moods focuscontainer-x'>{moods.map((m, i) => <MoodTile key={m.Key} mood={m} index={i} busy={busy} onPlay={onMood} />)}</div>
-                </Section>
-            )}
+                )}
+                {!!artists?.length && (
+                    <div className='mh-row mh-row-after focuscontainer-x'>{artists.map(a => <ArtistRadio key={a.Id} api={api} artist={a} busy={busy} onStart={onStart} />)}</div>
+                )}
+                <div className='mh-row-after'>
+                    <TimeTravelChips busy={busy} onStart={onStart} />
+                </div>
+            </Section>
 
-            {!!artists?.length && (
-                <Section title={globalize.translate('MhRadioArtists')}>
-                    <div className='mh-row focuscontainer-x'>{artists.map(a => <ArtistRadio key={a.Id} api={api} artist={a} busy={busy} onStart={onStart} />)}</div>
+            {!!topGenre && !!moreOfGenre?.length && (
+                <Section title={globalize.translate('MhMoreIn', topGenre)}>
+                    <MusicRows>
+                        {moreOfGenre.map(i => <MusicRow key={i.Id} api={api} item={i} serverId={serverId} lines={[ artistOf(i) ]} />)}
+                    </MusicRows>
                 </Section>
             )}
 
@@ -278,19 +284,13 @@ const MusicHub: FC<{ parentId: string, name: string }> = ({ parentId, name }) =>
             <MixSongs api={api} userId={user.Id} mix={mixOf('Rediscover')} serverId={serverId} />
             <MixSongs api={api} userId={user.Id} mix={mixOf('NewReleases')} serverId={serverId} />
 
-            <Section title={globalize.translate('MhRadioTimeTravel')}>
-                <TimeTravelChips busy={busy} onStart={onStart} />
-            </Section>
-
-            <Section title={globalize.translate('MhYourPlaylists')}>
-                <div className='mh-row focuscontainer-x'>
-                    {!!liked && <LikedSongs compact />}
-                    {smartLists?.map(i => <SmartListCard key={i.List.Id} api={api} info={i} serverId={serverId} onEdit={setEditing} />)}
-                    {playlists?.map(i => <AlbumCard key={i.Id} api={api} item={i} serverId={serverId} />)}
-                    <NewSmartList onNew={onNewSmart} />
-                </div>
-            </Section>
-            {editing && <SmartListEditor api={api} userId={user.Id} list={editing === 'new' ? undefined : editing} onClose={onCloseSmart} />}
+            {history.length > 0 && (
+                <Section title={globalize.translate('MhHistory')}>
+                    <MusicRows>
+                        {history.map(s => <MusicRow key={s.Id} api={api} item={s} serverId={serverId} lines={[ artistOf(s) ]} onPlay={playHistory} />)}
+                    </MusicRows>
+                </Section>
+            )}
 
             {!!mainGenres?.length && (
                 <Section title={globalize.translate('MhTopGenres')}>

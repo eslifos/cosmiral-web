@@ -4060,7 +4060,6 @@
     "MhYouMayLike": "You may also like",
     "MhNowPlayingSong": "Playing now",
     "MhOftenPlayed": "One of your most played",
-    "MhYourMusic": "Your music",
     "ApCarMode": "Car mode",
     "ApCarExit": "Exit",
     "ApSleepEndSong": "End of this song",
@@ -4132,5 +4131,17 @@
     "UpcNothingDay": "Nothing comes out this day.",
     "QhTitlesWord": "titles",
     "UpdateAvailable": "There is a new version of Jellyfin Cosmic",
-    "UpdateNow": "Update"
+    "UpdateNow": "Update",
+    "MhMixesForYou": "Mixes for you",
+    "MhRecentlyPlayed": "Recently played",
+    "MhRecentlyAdded": "Recently added",
+    "MhOnThisDay": "On this day",
+    "MhYearsAgo": "{0} years ago",
+    "MhYearAgo": "1 year ago",
+    "MhRecentPlaylists": "Recent playlists",
+    "MhStations": "Stations",
+    "MhMoreIn": "More in {0}",
+    "MhHistory": "History",
+    "MhSeeAll": "See all",
+    "MhOptionsOf": "Options of {0}"
 }

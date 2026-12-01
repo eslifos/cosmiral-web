@@ -127,11 +127,6 @@ function ScreenSaverManager() {
         hide();
     };
 
-    /** The idle time counts again from now (the screen of the song was closed: it should not come back at once). */
-    this.restartIdle = () => {
-        inputManager.notify();
-    };
-
     const onInterval = () => {
         if (this.isShowing()) {
             return;
@@ -153,9 +148,8 @@ function ScreenSaverManager() {
             return;
         }
 
-        // Music playing: not a screensaver over it, but the screen of the song (the player shows it)
-        if (playbackManager.isPlayingAudio() && !playbackManager.paused()) {
-            window.dispatchEvent(new CustomEvent('cosmicambient'));
+        // Music (playing or paused): nothing covers the screen, the person keeps using the app with it
+        if (playbackManager.isPlayingAudio()) {
             return;
         }
 

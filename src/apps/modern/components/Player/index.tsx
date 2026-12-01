@@ -38,7 +38,6 @@ import { OPEN_PLAYER_EVENT } from './events';
 import { StudioChips, StudioPanel, type StudioTab, VideoSlot, useMusicEngine, useSongInfo } from './MusicStudio';
 import { type SongColors, SongVisualizer, SongWave, decodeWave, standInWave, useCoverColors } from './MusicVisual';
 import PlayerShortcutsHelp from './PlayerShortcutsHelp';
-import AmbientScreen, { useAmbient } from './AmbientScreen';
 import CarMode from './CarMode';
 import { above } from './focusAbove';
 import QueuePanel, { type QueueEdit } from './QueuePanel';
@@ -49,7 +48,6 @@ import { isLiveRadio, type LiveRadioItem } from '../MusicHub/liveStations';
 import { type Speech, type VoiceMeter, openVoiceMeter, simulateSpeech } from './voiceMeter';
 
 import './player.scss';
-import './musicBar.scss';
 
 type Engine = object;
 
@@ -1501,12 +1499,13 @@ const FullPlayer: FC<FullProps> = ({ view, state, queue, sleepLabel, sleepOn, on
                     </div>
 
                     <div className={isSong ? 'abp-info is-song' : 'abp-info'}>
+                        {/* A song: add to a list on the left, like on the right, the name always in the middle */}
+                        {isSong && <AddToListButton item={item} />}
                         <div key={item.Id} className='abp-info-text abp-text-in'>
                             <h2 className='abp-title'>{title}</h2>
                             {subtitle && <p className='abp-author'>{subtitle}</p>}
                             {partLine && <p className='abp-part'>{partLine}</p>}
                         </div>
-                        {isSong && <AddToListButton item={item} />}
                         {isSong && <LikeButton item={item} />}
                     </div>
 
@@ -1820,16 +1819,6 @@ const useSongVideo = (api: Api | undefined, state: State, { act, stopAll, sleep,
     return { video: shownVideo, on, hasVideo: !!info?.HasVideo, videoChecked: !!info, element, host, progress, songOnly, onEnded, onError, onProgress, seek, onFullscreen, toggle, watch, onMode, clearVideo };
 };
 
-/** The screen of the song, drawn over everything, while the screensaver asks for it and a song (not its video) plays. */
-const useAmbientScreen = (api: Api | undefined, view: View | null, positionMs: number, playingVideo: boolean) => {
-    const on = useAmbient(view?.item.Type === 'Audio' && !playingVideo);
-    if (!on || !view?.item.Id || !api) return null;
-    return createPortal(
-        <AmbientScreen api={api} itemId={view.item.Id} title={view.title} subtitle={view.subtitle} cover={coverOf(api.basePath, view.item, 800)} positionMs={positionMs} playing={view.playing} />,
-        document.body
-    );
-};
-
 const Player: FC = () => {
     const { api } = useApi();
     const location = useLocation();
@@ -2056,15 +2045,13 @@ const Player: FC = () => {
     } : state;
     const shownActions: Actions = playingVideo ? { ...actions, onPlayPause: songVideo.toggle } : actions;
     const view = api ? describe(api.basePath, shown, book) : null;
-    // The screen of the song while nobody touches anything (the screensaver asks for it while music plays)
-    const ambient = useAmbientScreen(api, view, shown.positionMs, !!playingVideo);
     // Something was just asked to play: its bar shows at once, while it starts (over what played before)
     const starting = pendingBar(pending, api, open, location.pathname);
     // The video screen has its own controls
     if (!view || !kind || !api || location.pathname === '/video') return starting;
 
     // Drawn straight in the page body: inside the app a parent box would clip the fixed full player
-    return ambient ?? starting ?? createPortal(
+    return starting ?? createPortal(
         open ? (
             <FullPlayer
                 view={view}

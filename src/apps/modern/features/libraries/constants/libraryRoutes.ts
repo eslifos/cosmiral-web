@@ -147,6 +147,7 @@ export const LibraryRoutes: LibraryRoute[] = [
     {
         path: '/music',
         type: CollectionType.Music,
+        // Like a music app: home, radio, the artists and the playlists (albums, songs and genres open from them)
         views: [
             {
                 index: 1,
@@ -160,39 +161,14 @@ export const LibraryRoutes: LibraryRoute[] = [
                 view: LibraryTab.Radio
             },
             {
-                index: 0,
-                label: 'Albums',
-                view: LibraryTab.Albums
-            },
-            {
                 index: 2,
-                label: 'HeaderAlbumArtists',
-                view: LibraryTab.AlbumArtists
-            },
-            {
-                index: 3,
                 label: 'Artists',
-                view: LibraryTab.Artists
+                view: LibraryTab.AlbumArtists
             },
             {
                 index: 4,
                 label: 'Playlists',
                 view: LibraryTab.Playlists
-            },
-            {
-                index: 5,
-                label: 'Songs',
-                view: LibraryTab.Songs
-            },
-            {
-                index: 6,
-                label: 'Genres',
-                view: LibraryTab.Genres
-            },
-            {
-                index: 7,
-                label: 'Collections',
-                view: LibraryTab.Collections
             }
         ]
     },

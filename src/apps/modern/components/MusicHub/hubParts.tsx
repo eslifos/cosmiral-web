@@ -31,8 +31,8 @@ export const imageOf = (api: Api, item: BaseItemDto, width = 320) => {
     return undefined;
 };
 
-/** A section comes in when it reaches the screen. */
-export const Section: FC<{ title: string, children: ReactNode }> = ({ title, children }) => {
+/** A section comes in when it reaches the screen; with `more`, its title leads to everything it has. */
+export const Section: FC<{ title: string, more?: string, children: ReactNode }> = ({ title, more, children }) => {
     const box = useRef<HTMLElement>(null);
     const [ shown, setShown ] = useState(false);
     useEffect(() => {
@@ -52,7 +52,13 @@ export const Section: FC<{ title: string, children: ReactNode }> = ({ title, chi
     }, []);
     return (
         <section ref={box} className={shown ? 'mh-section mh-reveal is-in' : 'mh-section mh-reveal'}>
-            <h2>{title}</h2>
+            {more ? (
+                <a className='mh-section-head' href={more}>
+                    <h2>{title}</h2>
+                    <span className='mh-section-more' aria-hidden='true'>›</span>
+                    <span className='mh-sr'>{globalize.translate('MhSeeAll')}</span>
+                </a>
+            ) : <h2>{title}</h2>}
             {children}
         </section>
     );

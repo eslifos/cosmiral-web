@@ -1684,20 +1684,25 @@ html.abp-open body {
     }
 }
 
-// The progress of a song: a wave up to where it goes, a thin line after
+// The progress of a song: a wave from start to end, colored up to where it goes (the colored part follows the same wave)
 .abp-seek-line {
+    --abp-wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='12'%3E%3Cpath d='M0 6Q7 -2 14 6T28 6' fill='none' stroke='%23000' stroke-width='3'/%3E%3C/svg%3E");
+
     position: relative;
     height: 24px;
 
     &::before {
         content: '';
         position: absolute;
-        top: 11px;
+        top: 6px;
         right: 9px;
         left: 9px;
-        height: 2px;
-        border-radius: 2px;
+        height: 12px;
         background: rgba(255, 255, 255, 0.24);
+        mask-image: var(--abp-wave);
+        mask-repeat: repeat-x;
+        mask-size: 28px 12px;
+        animation: abpSquiggle 1.1s linear infinite paused;
     }
 
     input {
@@ -1723,12 +1728,14 @@ html.abp-open body {
     width: calc((100% - 18px) * var(--abp-done, 0));
     height: 12px;
     background: linear-gradient(90deg, var(--abp-song-a, #ff5c8a), var(--abp-song-b, #9b6bff));
-    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='12'%3E%3Cpath d='M0 6Q7 -2 14 6T28 6' fill='none' stroke='%23000' stroke-width='3'/%3E%3C/svg%3E");
+    mask-image: var(--abp-wave);
     mask-repeat: repeat-x;
     mask-size: 28px 12px;
     animation: abpSquiggle 1.1s linear infinite paused;
 }
 
+// Both waves move together while it plays, so the colored one always lies on the other
+.abp-seek-line.is-playing::before,
 .abp-seek-line.is-playing .abp-squiggle {
     animation-play-state: running;
 }
@@ -1814,6 +1821,7 @@ html.abp-open body {
 
     .abp-fact.is-beating span,
     .abp-aura i,
+    .abp-seek-line::before,
     .abp-squiggle {
         animation: none;
     }
@@ -1926,15 +1934,18 @@ html.abp-open body {
 
 // A song always keeps the room of a two line title, so a short or long one does not move the rest
 .abp-info.is-song {
-    display: flex;
+    // The same room on both sides of the name (one button each): it stays centered
+    display: grid;
+    grid-template-columns: 48px minmax(0, 1fr) 48px;
     align-items: center;
-    justify-content: center;
+    justify-items: center;
     width: 100%;
     min-height: calc((clamp(1.3rem, 3.2vw, 2rem) * 2.3) + 1.7rem);
 
     .abp-info-text {
         min-width: 0;
         max-width: 100%;
+        text-align: center;
     }
 
     .abp-author {

@@ -9,12 +9,6 @@
 import { type RefObject, useCallback, useEffect, useLayoutEffect, useState } from 'react';
 
 const SPACE_VAR = '--jf-bottom-bar-space';
-/**
- * Where the top of each bar is, from the bottom of the screen, and how wide it is (--jf-nav-top: the small player
- * sits right above it on phones; --jf-nav-width: on computers it leaves that much room for it, see musicBar.scss).
- */
-const topVar = (id: string) => `--jf-${id}-top`;
-const widthVar = (id: string) => `--jf-${id}-width`;
 const HIDDEN_CLASS = 'jf-bottom-bar-hidden';
 /** Room between the end of the page and the top of the highest bar. */
 const MARGIN = 16;
@@ -47,10 +41,7 @@ export const useBottomSpace = (id: string, ref: RefObject<HTMLElement | null>, a
         const measure = () => {
             if (frozen) return;
             // Its height plus its distance from the bottom (which includes the safe area)
-            const top = el.offsetHeight + (Number.parseFloat(getComputedStyle(el).bottom) || 0);
-            parts.set(id, top);
-            document.documentElement.style.setProperty(topVar(id), `${Math.ceil(top)}px`);
-            document.documentElement.style.setProperty(widthVar(id), `${Math.ceil(el.offsetWidth)}px`);
+            parts.set(id, el.offsetHeight + (Number.parseFloat(getComputedStyle(el).bottom) || 0));
             apply();
         };
         measure();
@@ -63,8 +54,6 @@ export const useBottomSpace = (id: string, ref: RefObject<HTMLElement | null>, a
             observer?.disconnect();
             window.removeEventListener('resize', measure);
             parts.delete(id);
-            document.documentElement.style.removeProperty(topVar(id));
-            document.documentElement.style.removeProperty(widthVar(id));
             apply();
         };
     }, [ id, ref, active ]);

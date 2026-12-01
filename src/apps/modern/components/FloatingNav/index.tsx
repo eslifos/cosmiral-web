@@ -9,7 +9,7 @@
  * tablets it steps aside while scrolling down.
  * Uses `createPortal` to escape any CSS `transform` stacking context from the parent.
  */
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import globalize from 'lib/globalize';
 import Box from '@mui/material/Box';
@@ -37,8 +37,6 @@ import { barBtnSx } from './barStyles';
 import { hiddenBarSx, useBottomSpace, useHideOnScroll } from './bottomSpace';
 import ScrollRail, { narrowBarPlacement } from './ScrollRail';
 import { isSettingsSubPath } from './settingsPaths';
-import MusicNavButtons from './MusicNavButtons';
-import { useMusicPlace } from './musicPlace';
 import { ambientAnimation } from 'utils/reducedMotion';
 
 /**
@@ -114,18 +112,6 @@ const FloatingNav = () => {
     const { hidden, show } = useHideOnScroll(shown && touchSized && !searchOpen);
     useBottomSpace('nav', barRef, shown);
 
-    // In Music: on phones the bar of Music with the small player on it; on computers the small player becomes a bar
-    // across the bottom and this one sits at its right end (musicBar.scss)
-    const music = useMusicPlace(location.pathname, searchParams);
-    const musicPhone = shown && narrow && music.inMusic;
-    const musicDesk = shown && !touchSized && music.inMusic;
-    useEffect(() => {
-        const root = document.documentElement;
-        root.classList.toggle('jf-music-phone', musicPhone);
-        root.classList.toggle('jf-music-desk', musicDesk);
-        return () => root.classList.remove('jf-music-phone', 'jf-music-desk');
-    }, [ musicPhone, musicDesk ]);
-
     const goToSettings = useCallback(() => {
         const userId = searchParams.get('userId');
         navigate(userId ? `/mypreferencesmenu?userId=${encodeURIComponent(userId)}` : '/mypreferencesmenu');
@@ -157,63 +143,59 @@ const FloatingNav = () => {
             sx={[ barSx, hiddenBarSx(hidden), barPlacement ] as SxProps<Theme>}
         >
             <ScrollRail enabled={narrow}>
-                {musicPhone ? (
-                    <MusicNavButtons place={music} narrow={narrow} searchOpen={searchOpen} onSearch={openSearch} />
-                ) : (<>
-                    {/* Back to settings menu — only on settings sub-pages */}
-                    {showSettingsBack && (
-                        <>
-                            <Tooltip title={globalize.translate('Settings')} placement='top'>
-                                <IconButton
-                                    onClick={goToSettings}
-                                    aria-label={globalize.translate('ButtonBack')}
-                                    sx={barBtnSx(false, narrow)}
-                                >
-                                    <ArrowBackRoundedIcon />
-                                </IconButton>
-                            </Tooltip>
-                            <BarDivider />
-                        </>
-                    )}
-
-                    {/* Home */}
-                    <Tooltip title={globalize.translate('Home')} placement='top'>
-                        <IconButton onClick={goHome} aria-label={globalize.translate('Home')} aria-current={isActive('/home') ? 'page' : undefined} sx={barBtnSx(isActive('/home'), narrow)}>
-                            <HomeRoundedIcon />
-                        </IconButton>
-                    </Tooltip>
-
-                    {/* Coming up */}
-                    <Tooltip title={globalize.translate('UpcTitle')} placement='top'>
-                        <IconButton
-                            onClick={goUpcoming}
-                            aria-label={globalize.translate('UpcTitle')}
-                            aria-current={isActive('/upcoming') ? 'page' : undefined} sx={barBtnSx(isActive('/upcoming'), narrow)}
-                        >
-                            <CalendarMonthRoundedIcon />
-                        </IconButton>
-                    </Tooltip>
-
-                    {/* Downloads (phones and tablets) */}
-                    {downloadsAvailable() && (
-                        <Tooltip title={globalize.translate('DlPageTitle')} placement='top'>
+                {/* Back to settings menu — only on settings sub-pages */}
+                {showSettingsBack && (
+                    <>
+                        <Tooltip title={globalize.translate('Settings')} placement='top'>
                             <IconButton
-                                onClick={goDownloads}
-                                aria-label={globalize.translate('DlPageTitle')}
-                                aria-current={isActive('/downloads') ? 'page' : undefined} sx={barBtnSx(isActive('/downloads'), narrow)}
+                                onClick={goToSettings}
+                                aria-label={globalize.translate('ButtonBack')}
+                                sx={barBtnSx(false, narrow)}
                             >
-                                <DownloadForOfflineRoundedIcon />
+                                <ArrowBackRoundedIcon />
                             </IconButton>
                         </Tooltip>
-                    )}
+                        <BarDivider />
+                    </>
+                )}
 
-                    {/* Search */}
-                    <Tooltip title={globalize.translate('Search')} placement='top'>
-                        <IconButton onClick={openSearch} aria-label={globalize.translate('Search')} sx={barBtnSx(searchOpen, narrow)}>
-                            <SearchRoundedIcon />
+                {/* Home */}
+                <Tooltip title={globalize.translate('Home')} placement='top'>
+                    <IconButton onClick={goHome} aria-label={globalize.translate('Home')} aria-current={isActive('/home') ? 'page' : undefined} sx={barBtnSx(isActive('/home'), narrow)}>
+                        <HomeRoundedIcon />
+                    </IconButton>
+                </Tooltip>
+
+                {/* Coming up */}
+                <Tooltip title={globalize.translate('UpcTitle')} placement='top'>
+                    <IconButton
+                        onClick={goUpcoming}
+                        aria-label={globalize.translate('UpcTitle')}
+                        aria-current={isActive('/upcoming') ? 'page' : undefined} sx={barBtnSx(isActive('/upcoming'), narrow)}
+                    >
+                        <CalendarMonthRoundedIcon />
+                    </IconButton>
+                </Tooltip>
+
+                {/* Downloads (phones and tablets) */}
+                {downloadsAvailable() && (
+                    <Tooltip title={globalize.translate('DlPageTitle')} placement='top'>
+                        <IconButton
+                            onClick={goDownloads}
+                            aria-label={globalize.translate('DlPageTitle')}
+                            aria-current={isActive('/downloads') ? 'page' : undefined} sx={barBtnSx(isActive('/downloads'), narrow)}
+                        >
+                            <DownloadForOfflineRoundedIcon />
                         </IconButton>
                     </Tooltip>
-                </>)}
+                )}
+
+                {/* Search */}
+                <Tooltip title={globalize.translate('Search')} placement='top'>
+                    <IconButton onClick={openSearch} aria-label={globalize.translate('Search')} sx={barBtnSx(searchOpen, narrow)}>
+                        <SearchRoundedIcon />
+                    </IconButton>
+                </Tooltip>
 
                 {/* Portal — escapa el transform del FloatingNav para position:fixed correcto */}
                 {createPortal(
@@ -221,17 +203,15 @@ const FloatingNav = () => {
                     document.body
                 )}
 
-                {!musicPhone && (<>
-                    <BarDivider />
-                    {/* Watch together + cast */}
-                    <Box className='jfBarGroup' sx={toolsSx(narrow)}>
-                        <SyncPlayButton />
-                        <RemotePlayButton />
-                    </Box>
+                <BarDivider />
+                {/* Watch together + cast */}
+                <Box className='jfBarGroup' sx={toolsSx(narrow)}>
+                    <SyncPlayButton />
+                    <RemotePlayButton />
+                </Box>
 
-                    {/* Scans and tasks (administrators): always there, lit while something runs */}
-                    <LibraryScanIndicator compact={narrow} />
-                </>)}
+                {/* Scans and tasks (administrators): always there, lit while something runs */}
+                <LibraryScanIndicator compact={narrow} />
 
                 {/* Profile */}
                 {isLoggedIn && (
