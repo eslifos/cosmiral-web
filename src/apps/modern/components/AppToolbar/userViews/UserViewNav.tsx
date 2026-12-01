@@ -20,6 +20,7 @@ import { useApi } from 'hooks/useApi';
 import useCurrentTab from 'hooks/useCurrentTab';
 import { useWebConfig } from 'hooks/useWebConfig';
 import globalize from 'lib/globalize';
+import { isExternalUrl } from 'scripts/externalLinks';
 
 import UserViewsMenu from './UserViewsMenu';
 
@@ -78,7 +79,8 @@ const UserViewNav = () => {
     } = useUserViews({ userId: user?.Id });
 
     const navItems = useMemo(() => [
-        ...(menuLinks || []),
+        // A link to another site is not shown: the app sends no one out of it
+        ...(menuLinks || []).filter(link => !isExternalUrl(link.url)),
         ...(userViews?.Items || [])
     ], [ menuLinks, userViews ]);
 

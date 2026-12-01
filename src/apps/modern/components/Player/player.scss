@@ -1180,6 +1180,19 @@ html.abp-open body {
     color: #fff;
     border-color: transparent;
     background: linear-gradient(135deg, var(--abp-rose), var(--abp-plum));
+
+    &:disabled {
+        opacity: 0.75;
+        cursor: progress;
+    }
+}
+
+// "Official video · directed by … · year" (found on IMVDb), under the chips
+.abp-video-credit {
+    flex-basis: 100%;
+    text-align: center;
+    font-size: 0.8em;
+    color: var(--abp-muted, rgba(255, 255, 255, 0.7));
 }
 
 .abp-studio {

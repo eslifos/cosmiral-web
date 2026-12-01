@@ -1,4 +1,6 @@
 // TODO: This seems like a good candidate for deprecation
+import { blocksExternalUrl } from './externalLinks';
+
 export default {
     enableFullscreen: function() {
         if (window.NativeShell?.enableFullscreen) {
@@ -21,6 +23,8 @@ export default {
         }
     },
     openUrl: function(url, target) {
+        // Another site: the app sends no one out of it (the dashboard of the administrator still can)
+        if (blocksExternalUrl(url)) return;
         if (window.NativeShell?.openUrl) {
             window.NativeShell.openUrl(url, target);
         } else {

@@ -1,7 +1,6 @@
 import FormControl from '@mui/material/FormControl';
 import FormHelperText from '@mui/material/FormHelperText';
 import InputLabel from '@mui/material/InputLabel';
-import Link from '@mui/material/Link';
 import MenuItem from '@mui/material/MenuItem';
 import Select, { SelectChangeEvent } from '@mui/material/Select';
 import Stack from '@mui/material/Stack';
@@ -47,15 +46,6 @@ export function LocalizationPreferences({ onChange, values }: Readonly<Localizat
                     </Select>
                     <FormHelperText component={Stack} id='display-settings-language-description'>
                         <span>{globalize.translate('LabelDisplayLanguageHelp')}</span>
-                        { appHost.supports(AppFeature.ExternalLinks) && (
-                            <Link
-                                href='https://github.com/jellyfin/jellyfin'
-                                rel='noopener noreferrer'
-                                target='_blank'
-                            >
-                                {globalize.translate('LearnHowYouCanContribute')}
-                            </Link>
-                        ) }
                     </FormHelperText>
                 </FormControl>
             ) }

@@ -452,7 +452,8 @@ function renderHeroBadges(page, item, apiClient) {
         const chips = [];
         if (b.ImdbRating && /^tt\d+$/.test(b.ImdbId || '')) {
             const votes = b.ImdbVotes ? ' <small>' + escapeHtml(new Intl.NumberFormat(globalize.getCurrentLocale(), { notation: 'compact' }).format(b.ImdbVotes)) + '</small>' : '';
-            chips.push('<a class="cosmicChip cosmicChip-imdb" href="https://www.imdb.com/title/' + b.ImdbId + '/" target="_blank" rel="noopener noreferrer"><b>IMDb</b> ' + b.ImdbRating.toFixed(1) + votes + '</a>');
+            // Only the rating: the app does not send anyone to other sites
+            chips.push('<span class="cosmicChip cosmicChip-imdb"><b>IMDb</b> ' + b.ImdbRating.toFixed(1) + votes + '</span>');
         }
         if (b.Resolution) chips.push('<span class="cosmicChip cosmicChip-res">' + escapeHtml(b.Resolution) + (b.Hdr ? ' <b>' + escapeHtml(b.Hdr) + '</b>' : '') + '</span>');
         if (b.Audio) chips.push('<span class="cosmicChip">' + escapeHtml(b.Audio) + '</span>');
@@ -955,12 +956,8 @@ function reloadFromItem(instance, page, params, item, user) {
     const itemBirthLocation = page.querySelector('#itemBirthLocation');
 
     if (item.Type == 'Person' && item.ProductionLocations && item.ProductionLocations.length) {
-        let location = item.ProductionLocations[0];
-        if (!layoutManager.tv && appHost.supports(AppFeature.ExternalLinks)) {
-            location = `<a is="emby-linkbutton" class="button-link textlink" target="_blank" href="https://www.openstreetmap.org/search?query=${encodeURIComponent(location)}">${escapeHtml(location)}</a>`;
-        } else {
-            location = escapeHtml(location);
-        }
+        // The place as text: no map on another site
+        const location = escapeHtml(item.ProductionLocations[0]);
         itemBirthLocation.classList.remove('hide');
         itemBirthLocation.innerHTML = globalize.translate('BirthPlaceValue', location);
     } else {
@@ -1028,43 +1025,12 @@ function showRecordingFields(instance, page, item, user) {
     }
 }
 
-function renderLinks(page, item) {
+/** The links to other sites (the home page of a movie, IMDb, TMDb…) are not shown: the app sends no one out of it. */
+function renderLinks(page) {
     const externalLinksElem = page.querySelector('.itemExternalLinks');
-
-    const links = [];
-
-    if (!layoutManager.tv && item.HomePageUrl) {
-        try {
-            const parsedUrl = new URL(item.HomePageUrl);
-            links.push(`<a is="emby-linkbutton" class="button-link" href="${parsedUrl.href}" target="_blank">${globalize.translate('ButtonWebsite')}</a>`);
-        } catch {
-            console.error('[renderLinks] Failed to parse home page URL', item.HomePageUrl);
-        }
-    }
-
-    if (item.ExternalUrls) {
-        for (const url of item.ExternalUrls) {
-            try {
-                const parsedUrl = new URL(url.Url);
-                links.push(`<a is="emby-linkbutton" class="button-link" href="${parsedUrl.href}" target="_blank">${escapeHtml(url.Name)}</a>`);
-            } catch {
-                console.error('[renderLinks] Failed to parse external URL', url.Url);
-            }
-        }
-    }
-
-    const html = [];
-    if (links.length) {
-        html.push(links.join(', '));
-    }
-
-    externalLinksElem.innerHTML = html.join(', ');
-
-    if (html.length) {
-        externalLinksElem.classList.remove('hide');
-    } else {
-        externalLinksElem.classList.add('hide');
-    }
+    if (!externalLinksElem) return;
+    externalLinksElem.innerHTML = '';
+    externalLinksElem.classList.add('hide');
 }
 
 function renderDetailImage(apiClient, elem, item, loader) {
@@ -1355,7 +1321,7 @@ function renderDetails(page, instance, item, apiClient, context) {
 
     // Don't allow redirection to other websites from the TV layout
     if (!layoutManager.tv && appHost.supports(AppFeature.ExternalLinks)) {
-        renderLinks(page, item);
+        renderLinks(page);
     }
 
     renderTags(page, item);

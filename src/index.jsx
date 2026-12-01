@@ -27,6 +27,7 @@ import browser from './scripts/browser';
 import keyboardNavigation from './scripts/keyboardNavigation';
 import { installKeyboardField } from './scripts/keyboardField';
 import { installTvModals } from './scripts/tvModals';
+import { keepUsersInApp } from './scripts/externalLinks';
 import { getPlugins } from './scripts/settings/webSettings';
 import taskButton from './scripts/taskbutton';
 import { pageClassOn, serverAddress } from './utils/dashboard';
@@ -69,6 +70,8 @@ const RESOURCE_TIMING_ENTRIES = 1500;
 async function init() {
     // First of all, inside an app's web view: no service worker in the way of the next opening
     if (isInAppWebView()) removeServiceWorker();
+    // No link takes anyone to another site
+    keepUsersInApp();
 
     // The words of the app are asked first of all: the start waits for them before greeting the server
     const dictionaryLoaded = loadCoreDictionary();

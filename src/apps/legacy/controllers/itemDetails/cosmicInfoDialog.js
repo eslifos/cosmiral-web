@@ -239,7 +239,7 @@ function fillImdb(dlg, item) {
         }
         const votes = b.ImdbVotes ? ` (${new Intl.NumberFormat(globalize.getCurrentLocale()).format(b.ImdbVotes)} ${t('InfoVotes')})` : '';
         const separator = slot.parentElement.textContent.trim() ? ' &nbsp; ' : '';
-        slot.innerHTML = `${separator}<a href="https://www.imdb.com/title/${b.ImdbId}/" target="_blank" rel="noopener noreferrer" class="cInfo-imdbLink"><b>IMDb</b> ${b.ImdbRating.toFixed(1)}</a>${escapeHtml(votes)}`;
+        slot.innerHTML = `${separator}<span class="cInfo-imdbLink"><b>IMDb</b> ${b.ImdbRating.toFixed(1)}</span>${escapeHtml(votes)}`;
     }).catch(() => {
         if (!slot.parentElement.textContent.trim()) slot.closest('.cInfo-row')?.remove();
     });

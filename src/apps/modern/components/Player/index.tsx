@@ -36,7 +36,7 @@ import { useBottomSpace } from '../FloatingNav/bottomSpace';
 import { djStore, stopTransition } from './audioEngine';
 import { OPEN_PLAYER_EVENT } from './events';
 import { showLyricSearch } from './LyricOptions';
-import { StudioChips, StudioPanel, type StudioTab, VideoSlot, useMusicEngine, useSongInfo } from './MusicStudio';
+import { type OnlineVideo, StudioChips, StudioPanel, type StudioTab, VideoSlot, useMusicEngine, useSongInfo } from './MusicStudio';
 import { type SongColors, SongVisualizer, SongWave, decodeWave, standInWave, useCoverColors } from './MusicVisual';
 import PlayerShortcutsHelp from './PlayerShortcutsHelp';
 import CarMode from './CarMode';
@@ -1437,9 +1437,22 @@ const StageVideo: FC<{ host: HTMLElement, playing: boolean, onPlayPause: () => v
     </>
 );
 
+/** "Official video · directed by Diane Martel · 2013", for a video found online. */
+const videoCredit = (video: OnlineVideo | null) => {
+    if (!video) return null;
+    const parts = [ globalize.translate('MhOfficialVideo') ];
+    if (video.Director) parts.push(globalize.translate('MhDirectedBy', video.Director));
+    if (video.Year) parts.push(String(video.Year));
+    return parts.join(' · ');
+};
+
 interface VideoChipsProps {
     hasVideo: boolean;
     videoChecked: boolean;
+    /** The official video found online, when it is that one. */
+    onlineVideo: OnlineVideo | null;
+    /** The server is downloading the video asked for. */
+    preparing: boolean;
     videoMode: boolean;
     showing: boolean;
     onWatch: () => void;
@@ -1447,10 +1460,21 @@ interface VideoChipsProps {
     onVideoMode: () => void;
 }
 
+/** The words of the button of the video: back to the song, wait for its download, or watch it. */
+const videoChipLabel = (showing: boolean, preparing: boolean) => {
+    if (showing) return 'MhSongOnly';
+    return preparing ? 'MhVideoPreparing' : 'MhWatchVideo';
+};
+
 /** Watch the video of this song or go back to its audio, and the choice of always preferring videos. */
-const VideoChips: FC<VideoChipsProps> = ({ hasVideo, videoChecked, videoMode, showing, onWatch, onSongOnly, onVideoMode }) => (
+const VideoChips: FC<VideoChipsProps> = ({ hasVideo, videoChecked, onlineVideo, preparing, videoMode, showing, onWatch, onSongOnly, onVideoMode }) => (
     <>
-        {hasVideo && <button type='button' className='abp-chip abp-chip-video' onClick={showing ? onSongOnly : onWatch}>{showing ? '🎵' : '🎬'} {globalize.translate(showing ? 'MhSongOnly' : 'MhWatchVideo')}</button>}
+        {hasVideo && (
+            <button type='button' className='abp-chip abp-chip-video' onClick={showing ? onSongOnly : onWatch} disabled={preparing && !showing} title={videoCredit(onlineVideo) ?? undefined}>
+                {showing ? '🎵' : '🎬'} {globalize.translate(videoChipLabel(showing, preparing))}
+            </button>
+        )}
+        {hasVideo && onlineVideo && <span className='abp-video-credit'>{videoCredit(onlineVideo)}</span>}
         <button type='button' className={videoMode ? 'abp-chip is-on' : 'abp-chip'} aria-pressed={videoMode} onClick={onVideoMode}>📺 {globalize.translate(videoMode && videoChecked && !hasVideo ? 'MhNoSongVideo' : 'MhPreferVideos')}</button>
     </>
 );
@@ -1475,6 +1499,8 @@ interface FullProps extends Actions, RemoteActions {
     hasVideo: boolean;
     /** The server already answered whether this song has a video. */
     videoChecked: boolean;
+    onlineVideo: OnlineVideo | null;
+    videoPreparing: boolean;
     videoMode: boolean;
     /** The box of the video while it plays in place of the cover. */
     videoHost: HTMLElement | null;
@@ -1493,7 +1519,7 @@ const useCarMode = (isSong: boolean) => {
     return { on, close, open: isSong && !layoutManager.tv ? openCar : undefined };
 };
 
-const FullPlayer: FC<FullProps> = ({ view, state, queue, sleepLabel, sleepOn, onClose, onToggleQueue, onSeek, onSpeed, onSleep, onPick, queueEdit, onVolume, onMute, onAudio, onSubtitle, onDisconnect, api, engine, onSeekTo, hasVideo, videoChecked, videoMode, videoHost, onWatch, onSongOnly, onFullscreen, onVideoMode, ...actions }) => {
+const FullPlayer: FC<FullProps> = ({ view, state, queue, sleepLabel, sleepOn, onClose, onToggleQueue, onSeek, onSpeed, onSleep, onPick, queueEdit, onVolume, onMute, onAudio, onSubtitle, onDisconnect, api, engine, onSeekTo, hasVideo, videoChecked, onlineVideo, videoPreparing, videoMode, videoHost, onWatch, onSongOnly, onFullscreen, onVideoMode, ...actions }) => {
     const { item, isBook, isVideo, title, subtitle, partLine, cover, background, playing, percent, canPrev, canNext, queueTitle, bookLine } = view;
     useListWithDj(queue, onToggleQueue);
     useUpStaysInColumn();
@@ -1579,7 +1605,7 @@ const FullPlayer: FC<FullProps> = ({ view, state, queue, sleepLabel, sleepOn, on
 
                     <div ref={extras} className='abp-extras'>
                         {isBook && !state.remote && <button type='button' className={state.rate === 1 ? 'abp-chip' : 'abp-chip is-on'} onClick={onSpeed}>⚡ {state.rate}×</button>}
-                        {isSong && !state.remote && <VideoChips hasVideo={hasVideo} videoChecked={videoChecked} videoMode={videoMode} showing={!!videoHost} onWatch={onWatch} onSongOnly={onSongOnly} onVideoMode={onVideoMode} />}
+                        {isSong && !state.remote && <VideoChips hasVideo={hasVideo} videoChecked={videoChecked} onlineVideo={onlineVideo} preparing={videoPreparing} videoMode={videoMode} showing={!!videoHost} onWatch={onWatch} onSongOnly={onSongOnly} onVideoMode={onVideoMode} />}
                         {isSong && <StudioChips tab={studio} remote={state.remote} onTab={setStudio} />}
                         <button type='button' className={sleepOn ? 'abp-chip is-on' : 'abp-chip'} onClick={onSleep}>🌙 {sleepLabel}</button>
                     </div>
@@ -1676,10 +1702,13 @@ const useSongVideo = (api: Api | undefined, state: State, { act, stopAll, sleep,
     const on = useSyncExternalStore(songVideoMode.subscribe, songVideoMode.get);
     const itemId = item?.Id ?? null;
     const isSong = item?.Type === 'Audio' && !remote;
-    const { data: info } = useSongInfo(api, isSong ? itemId : null);
-    // Known before the next song starts, so its audio does not sound first
+    // A video asked for by hand that the server is still downloading: it starts when ready
+    const [ requested, setRequested ] = useState<string | null>(null);
+    const { data: info } = useSongInfo(api, isSong ? itemId : null, on || (!!itemId && requested === itemId));
+    // Known (and its official video downloaded) before the next song starts, so its audio does not sound first
     const upcoming = playlist[index + 1];
-    useSongInfo(api, on && isSong && upcoming?.Type === 'Audio' ? upcoming.Id : null);
+    useSongInfo(api, on && isSong && upcoming?.Type === 'Audio' ? upcoming.Id : null, true);
+    const ready = !!info?.HasVideo && info.VideoReady !== false;
 
     const [ video, setVideo ] = useState<string | null>(null);
     const [ progress, setProgress ] = useState({ playing: true, positionMs: 0, durationMs: 0 });
@@ -1702,7 +1731,8 @@ const useSongVideo = (api: Api | undefined, state: State, { act, stopAll, sleep,
     // A phone stops videos while the app is in the background: no video starts then, the song plays
     const [ visible, setVisible ] = useState(() => !appHidden());
     const hasNext = index < playlist.length - 1;
-    const wanted = on && isSong && visible && !!info?.HasVideo && declined.current !== itemId;
+    // An official video still downloading does not hold the song: it plays, and the video comes with the next one
+    const wanted = on && isSong && visible && ready && declined.current !== itemId;
     /** Where the video starts: where the song is, coming back to the app or after a while of audio. */
     const startAt = useRef(0);
 
@@ -1871,8 +1901,26 @@ const useSongVideo = (api: Api | undefined, state: State, { act, stopAll, sleep,
         else current.pause();
     }, []);
     const watch = useCallback(() => {
-        if (itemId) start(itemId);
-    }, [ itemId, start ]);
+        if (!itemId) return;
+        if (ready) {
+            start(itemId);
+            return;
+        }
+        // The server downloads it first: the song goes on meanwhile
+        setRequested(itemId);
+        toast(globalize.translate('MhVideoPreparing'));
+    }, [ itemId, ready, start ]);
+    useEffect(() => {
+        if (!requested) return;
+        if (requested !== itemId) {
+            setRequested(null);
+            return;
+        }
+        if (!ready || !visible) return;
+        setRequested(null);
+        declined.current = null;
+        start(requested);
+    }, [ requested, itemId, ready, visible, start ]);
     const onMode = useCallback(() => {
         declined.current = null;
         songVideoMode.set(!on);
@@ -1880,7 +1928,7 @@ const useSongVideo = (api: Api | undefined, state: State, { act, stopAll, sleep,
     }, [ on, video, songOnly ]);
     const clearVideo = useCallback(() => setVideo(null), []);
 
-    return { video: shownVideo, on, hasVideo: !!info?.HasVideo, videoChecked: !!info, element, host, progress, songOnly, onEnded, onError, onProgress, seek, onFullscreen, toggle, watch, onMode, clearVideo };
+    return { video: shownVideo, on, hasVideo: !!info?.HasVideo, videoChecked: !!info && !info.VideoSearching, onlineVideo: info?.OnlineVideo ?? null, preparing: !!itemId && requested === itemId, element, host, progress, songOnly, onEnded, onError, onProgress, seek, onFullscreen, toggle, watch, onMode, clearVideo };
 };
 
 const Player: FC = () => {
@@ -2135,6 +2183,8 @@ const Player: FC = () => {
                 onSeekTo={onSeekTo}
                 hasVideo={songVideo.hasVideo}
                 videoChecked={songVideo.videoChecked}
+                onlineVideo={songVideo.onlineVideo}
+                videoPreparing={songVideo.preparing}
                 videoMode={songVideo.on}
                 videoHost={playingVideo ? songVideo.host : null}
                 onWatch={songVideo.watch}

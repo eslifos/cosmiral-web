@@ -55,10 +55,25 @@ interface Analysis {
     Audio?: AudioFeatures | null;
 }
 
+/** The official video of a song, found on IMVDb and downloaded by the server. */
+export interface OnlineVideo {
+    Title?: string | null;
+    Director?: string | null;
+    Year?: number | null;
+}
+
 interface SongInfo {
     HasVideo: boolean;
     Analysis?: Analysis | null;
+    /** The video plays at once (stored next to the song, or already downloaded). */
+    VideoReady?: boolean;
+    /** Its official video is still being looked for. */
+    VideoSearching?: boolean;
+    OnlineVideo?: OnlineVideo | null;
 }
+
+/** How often the player asks again while a video is looked for or downloaded. */
+const VIDEO_CHECK_MS = 10 * 1000;
 
 interface LyricLine {
     Text: string;
@@ -107,12 +122,22 @@ const addSimilar = (api: Api, item: BaseItemDto, player: object | null) => {
     return addingSimilar;
 };
 
-export const useSongInfo = (api?: Api, itemId?: string | null) => useQuery({
-    queryKey: [ 'MusicHub', 'song', itemId ],
-    queryFn: ({ signal }) => get<SongInfo>(api!, `/MusicHub/Songs/${itemId}`, signal),
+/**
+ * What the player knows of a song. `prepare`: the user wants its video, so the server downloads its official one; it
+ * is asked again while the video is looked for or downloaded.
+ */
+export const useSongInfo = (api?: Api, itemId?: string | null, prepare = false) => useQuery({
+    queryKey: [ 'MusicHub', 'song', itemId, prepare ],
+    queryFn: ({ signal }) => get<SongInfo>(api!, `/MusicHub/Songs/${itemId}${prepare ? '?prepare=true' : ''}`, signal),
     enabled: !!api && !!itemId,
     staleTime: 10 * 60 * 1000,
-    retry: false
+    retry: false,
+    refetchInterval: query => {
+        const info = query.state.data;
+        const waiting = info?.VideoSearching || (prepare && info?.HasVideo && !info.VideoReady);
+        // 0: not asked again (TanStack takes 0 as off)
+        return waiting ? VIDEO_CHECK_MS : 0;
+    }
 });
 
 const TABS: { key: StudioTab, icon: string, label: string, local: boolean }[] = [
