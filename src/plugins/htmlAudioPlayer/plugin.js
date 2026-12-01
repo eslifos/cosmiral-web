@@ -4,6 +4,7 @@ import { MediaError } from 'types/mediaError';
 
 import browser from '../../scripts/browser';
 import { appHost } from '../../components/apphost';
+import { appRouter } from '../../components/router/appRouter';
 import * as htmlMediaHelper from '../../components/htmlMediaHelper';
 import profileBuilder from '../../scripts/browserDeviceProfile';
 import { getTransitions, normalizationFor, playsWithoutGap } from '../../scripts/musicTransitions';
@@ -247,6 +248,8 @@ class HtmlAudioPlayer {
 
                         const hls = new Hls({
                             manifestLoadingTimeOut: 20000,
+                            // Its worker as a file (copied by the build): the one hls.js builds breaks once minified
+                            workerPath: `${appRouter.baseUrl()}/libraries/hls.worker.js`,
                             xhrSetup: function (xhr) {
                                 xhr.withCredentials = includeCorsCredentials;
                             }

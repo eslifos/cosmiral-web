@@ -13,6 +13,7 @@ import { type RefObject, useEffect, useState } from 'react';
 
 import layoutManager from 'components/layoutManager';
 import { playbackManager } from 'components/playback/playbackmanager';
+import { isStartingPlayback, onStartingPlayback } from 'components/playback/tvPlaybackStart';
 import globalize from 'lib/globalize';
 import * as userSettings from 'scripts/settings/userSettings';
 import Events from 'utils/events';
@@ -184,8 +185,9 @@ export const useHeroTrailer = (api: Api, videoRef: RefObject<HTMLVideoElement>, 
             video.load();
         };
         const start = async () => {
-            // Not while another video plays or the page is not on screen
-            if (document.visibilityState !== 'visible' || playbackManager.isPlaying() || !video.getClientRects().length) return;
+            // Not while another video plays or starts (the TV has one decoder), nor if the page is not on screen
+            if (document.visibilityState !== 'visible' || playbackManager.isPlaying() || isStartingPlayback()
+                || document.querySelector('.videoPlayerContainer') || !video.getClientRects().length) return;
             try {
                 const info = await trailerOf(api, itemId);
                 if (cancelled || !info?.Key) return;
@@ -216,6 +218,7 @@ export const useHeroTrailer = (api: Api, videoRef: RefObject<HTMLVideoElement>, 
         window.addEventListener('keydown', arm, true);
         document.addEventListener('visibilitychange', arm);
         Events.on(playbackManager, 'playbackstart', onPlaybackStart);
+        const offStarting = onStartingPlayback(stop);
         arm();
         return () => {
             cancelled = true;
@@ -227,6 +230,7 @@ export const useHeroTrailer = (api: Api, videoRef: RefObject<HTMLVideoElement>, 
             window.removeEventListener('keydown', arm, true);
             document.removeEventListener('visibilitychange', arm);
             Events.off(playbackManager, 'playbackstart', onPlaybackStart);
+            offStarting();
         };
     }, [ api, videoRef, itemId, enabled ]);
     return enabled && playing;

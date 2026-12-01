@@ -23,6 +23,7 @@ import listView from 'components/listview/listview';
 import loading from 'components/loading/loading';
 import ItemDetailsMetadataList from 'components/itemDetails/ItemDetailsMetadataList';
 import { getEditionKey, getSourceHeight, playbackManager } from 'components/playback/playbackmanager';
+import { whenPluginsReady } from 'components/pluginsReady';
 import { appRouter } from 'components/router/appRouter';
 import itemShortcuts from 'components/shortcuts';
 import { AppFeature } from 'constants/appFeature';
@@ -645,6 +646,15 @@ function reloadPlayButtons(page, item) {
         hideAll(page, 'btnReplay');
         hideAll(page, 'btnInstantMix');
         hideAll(page, 'btnShuffle');
+        // The players load after the start of the app: a page opened at once (a link, the channel of the TV) had no
+        // Play then. Once they are there it asks again; the focus goes to Play if it was still on the first buttons.
+        whenPluginsReady().then(() => {
+            if (!page.isConnected || !playbackManager.canPlay(item)) return;
+            reloadPlayButtons(page, item);
+            hideAll(page, 'mainDetailButtons', true);
+            const focused = document.activeElement;
+            if (!focused || focused === document.body || focused.classList.contains('btnPlayTrailer')) autoFocus(page);
+        });
     }
 
     return canPlay;

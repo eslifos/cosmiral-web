@@ -530,6 +530,9 @@ export class HtmlVideoPlayer {
                     maxBufferLength: maxBufferLength,
                     maxMaxBufferLength: maxBufferLength,
                     videoPreference: { preferHDR: true },
+                    // Its worker as a file (copied by the build): the one hls.js builds from its own code breaks once
+                    // minified ("e is not defined")
+                    workerPath: `${appRouter.baseUrl()}/libraries/hls.worker.js`,
                     xhrSetup(xhr) {
                         xhr.withCredentials = includeCorsCredentials;
                     }

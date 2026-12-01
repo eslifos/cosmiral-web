@@ -1343,6 +1343,60 @@ const useUpStaysInColumn = () => {
     }, []);
 };
 
+/** The control of `root` nearest to where `rect` was (the one with the focus, gone). */
+const nearestControl = (root: HTMLElement, rect: DOMRect | null) => {
+    const controls = [ ...root.querySelectorAll<HTMLElement>(FOCUSABLE) ].filter(el => el.offsetParent !== null);
+    if (!rect || !controls.length) return null;
+    const x = rect.left + rect.width / 2;
+    const y = rect.top + rect.height / 2;
+    const distance = (el: HTMLElement) => {
+        const r = el.getBoundingClientRect();
+        return Math.hypot(r.left + r.width / 2 - x, r.top + r.height / 2 - y);
+    };
+    return controls.reduce((best, el) => (distance(el) < distance(best) ? el : best), controls[0]);
+};
+
+/**
+ * TV: the remote stays in the full player while it is open. The page under it took the focus (a details page puts it
+ * on its Play when what plays changes), and a focused song of the list went when it started to play, leaving the
+ * focus nowhere: it comes back where it was in the player, or to the nearest control.
+ */
+const useTvFocusInside = (rootRef: React.RefObject<HTMLDivElement>) => {
+    useEffect(() => {
+        const root = rootRef.current;
+        if (!layoutManager.tv || !root) return;
+        let last: HTMLElement | null = null;
+        let lastRect: DOMRect | null = null;
+        const back = () => {
+            if (!root.isConnected) return;
+            const kept = last?.isConnected && root.contains(last) && last.offsetParent !== null ? last : null;
+            const target = kept ?? nearestControl(root, lastRect) ?? root.querySelector<HTMLElement>('[data-tv-autofocus]');
+            target?.focus({ preventScroll: true });
+        };
+        const onFocusIn = (e: FocusEvent) => {
+            const target = e.target as HTMLElement;
+            if (root.contains(target)) {
+                last = target;
+                lastRect = target.getBoundingClientRect();
+                return;
+            }
+            // A menu or a window opened from the player (⋯, the search of lyrics) is over it: the focus is its own
+            if (target.closest('.dialogContainer, .MuiDialog-root, .MuiPopover-root, .MuiModal-root')) return;
+            back();
+        };
+        // A removed element leaves the focus on the body without any event
+        const observer = new MutationObserver(() => {
+            if (last && (document.activeElement === document.body || !document.activeElement)) back();
+        });
+        document.addEventListener('focusin', onFocusIn, true);
+        observer.observe(root, { childList: true, subtree: true });
+        return () => {
+            document.removeEventListener('focusin', onFocusIn, true);
+            observer.disconnect();
+        };
+    }, [ rootRef ]);
+};
+
 /** Turning the DJ on opens the list, so the songs it adds can be seen. */
 const useListWithDj = (queue: boolean, onToggleQueue: () => void) => {
     const djOn = useSyncExternalStore(djStore.subscribe, () => djStore.get().on);
@@ -1474,6 +1528,7 @@ const FullPlayer: FC<FullProps> = ({ view, state, queue, sleepLabel, sleepOn, on
     // A finger down closes it, as one up on the small bar opens it
     const rootRef = useRef<HTMLDivElement>(null);
     useSwipeDownToClose(rootRef, onClose);
+    useTvFocusInside(rootRef);
     const queuePanel = <QueuePanel title={queueTitle} playlist={state.playlist.length ? state.playlist : [ item ]} index={state.index} playing={playing} onPick={onPick} edit={state.playlist.length ? queueEdit : null} />;
     return (
         <div ref={rootRef} className='abp' role='dialog' aria-modal='true' aria-label={title} data-tv-modal style={songStyle(isSong, colors)}>

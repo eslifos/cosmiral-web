@@ -883,3 +883,26 @@ $muted: rgba(255, 255, 255, 0.62);
     color: $accent;
     background: rgba($accent, 0.18);
 }
+
+// TV: where the focus of the remote is must be seen from the sofa (a ring of the accent, not only a lighter button)
+.layout-tv #videoOsdPage {
+    .videoOsdBottom .buttons .paper-icon-button-light:focus,
+    .videoOsdBottom .buttons .btnPause:focus {
+        box-shadow: 0 0 0 0.18em $accent, 0 0 1.2em rgba($accent, 0.65);
+        transform: scale(1.18);
+    }
+
+    .videoOsdBottom .buttons .paper-icon-button-light:focus {
+        background: rgba($accent, 0.3);
+    }
+
+    .cosmicOsdDetailsToggle:focus {
+        outline: 0.15em solid $accent;
+        background: rgba($accent, 0.14);
+    }
+
+    .osdPositionSlider:focus::-webkit-slider-thumb {
+        transform: scale(1.7);
+        box-shadow: 0 0 0 0.35em rgba($accent, 0.45);
+    }
+}

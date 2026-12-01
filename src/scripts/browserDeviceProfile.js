@@ -23,6 +23,16 @@ function canPlayHevc(videoTestElement, options) {
         || videoTestElement.canPlayType('video/mp4; codecs="hev1.1.0.L120"').replace(/no/, ''));
 }
 
+/**
+ * The WebView of the Android apps (phone and TV). It says it plays HEVC in MSE, but on a TV like the BRAVIA (WebView
+ * 138, MediaTek decoder) the HLS of the server never starts: the decoder fails ("DECODE ERROR FATAL") with what
+ * the WebView hands it, while the native player of the app plays the same file. Those apps have that native player,
+ * and HEVC goes to it.
+ */
+function isAndroidWebView() {
+    return browser.android && /; wv\)/i.test(navigator.userAgent);
+}
+
 function canPlayAv1(videoTestElement) {
     if (browser.tizenVersion >= 5.5 || browser.web0sVersion >= 5) {
         return true;
@@ -702,7 +712,7 @@ export default function (options) {
     }
 
     if (canPlayHevc(videoTestElement, options)
-        && (browser.edgeChromium || browser.safari || browser.tizen || browser.web0s || (browser.chrome && (!browser.android || browser.versionMajor >= 105)) || (browser.opera && !browser.mobile) || (browser.firefox && browser.versionMajor >= 134))) {
+        && (browser.edgeChromium || browser.safari || browser.tizen || browser.web0s || (browser.chrome && (!browser.android || (browser.versionMajor >= 105 && !isAndroidWebView()))) || (browser.opera && !browser.mobile) || (browser.firefox && browser.versionMajor >= 134))) {
         // Chromium used to support HEVC on Android but not via MSE
         hlsInFmp4VideoCodecs.push('hevc');
     }

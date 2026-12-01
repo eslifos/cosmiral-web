@@ -222,7 +222,11 @@ const uaMatch = function (ua) {
     }
 
     let version;
-    if (versionMatch && versionMatch.length > 2) {
+    // The WebView of Android (the apps for phone and TV) says "Version/4.0" besides its real "Chrome/138": the version of
+    // Chrome counts, else the web takes it for an old Chrome (no HEVC in HLS) and sends HEVC to the native player
+    if (browser === 'chrome' && /; wv\)/.test(ua)) {
+        version = match[2];
+    } else if (versionMatch && versionMatch.length > 2) {
         version = versionMatch[2];
     }
 

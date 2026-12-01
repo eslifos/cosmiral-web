@@ -19,6 +19,18 @@ const STARTING_SELECTOR = '.docspinner.mdlSpinnerActive, .videoPlayerContainer-o
 
 let startedAt = 0;
 let cancelled = false;
+const startListeners = new Set<() => void>();
+
+/**
+ * Called each time a video starts on the TV, before it asks for its stream. The TV has a single video decoder: the
+ * trailer behind the banner of the home lets it go then, or the video never starts (MediaCodec "no enough imgrz").
+ */
+export const onStartingPlayback = (listener: () => void) => {
+    startListeners.add(listener);
+    return () => {
+        startListeners.delete(listener);
+    };
+};
 
 /** Whether the remote is held now: a start under way, still loading over the screen it was started from. */
 export const isStartingPlayback = () => {
@@ -36,6 +48,9 @@ export const startingPlayback = () => {
     if (!layoutManager.tv) return;
     startedAt = Date.now();
     cancelled = false;
+    startListeners.forEach(listener => {
+        listener();
+    });
 };
 
 /** Back while it starts: the video goes as soon as its screen opens; the keys stay held until then. */

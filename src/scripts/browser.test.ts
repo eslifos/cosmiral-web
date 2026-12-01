@@ -30,6 +30,13 @@ describe('Browser', () => {
         expect(browser.tv).toBe(true);
     });
 
+    it('should take the Chrome version of the Android WebView, not its "Version/4.0"', () => {
+        const browser = detectBrowser('Mozilla/5.0 (Linux; Android 9; BRAVIA 4K GB ATV3 Build/PTT1.190515.001.S54; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/138.0.7204.179 Mobile Safari/537.36');
+        expect(browser.chrome).toBe(true);
+        expect(browser.android).toBe(true);
+        expect(browser.versionMajor).toBe(138);
+    });
+
     it('should identify Xbox devices', () => {
         const browser = detectBrowser('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36 Edg/142.0.0.0 WebView2 Xbox');
         expect(browser.xboxOne).toBe(true);

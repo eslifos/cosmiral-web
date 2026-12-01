@@ -21,7 +21,7 @@ import * as userSettings from '../../scripts/settings/userSettings';
 import loading from '../loading/loading';
 import { appHost } from '../apphost';
 import { showPlaybackError } from './playbackErrorDialog';
-import { needsVideoTranscoding } from './transcodeReasons';
+import { needsVideoTranscoding, transcodeReasons } from './transcodeReasons';
 import { startingPlayback } from './tvPlaybackStart';
 import { includesAny } from '../../utils/container.ts';
 import { getItems } from '../../utils/jellyfin-apiclient/getItems.ts';
@@ -2904,7 +2904,7 @@ export class PlaybackManager {
                     // the native player of the app, which plays it as it is (it decodes more formats)
                     const fallback = getNativeFallback(player, item, playOptions, mediaSource);
                     if (fallback) {
-                        console.debug(`[playbackManager] ${item.Id} needs transcoding here: playing it with ${fallback.name}`);
+                        console.info(`[playbackManager] ${item.Id} needs transcoding here (${transcodeReasons(mediaSource).join(', ')}): playing it with ${fallback.name}`);
                         return playAfterBitrateDetect(maxBitrate, item, { ...playOptions, items: listItems, nativeFallback: true }, onPlaybackStartedFn, prevSource);
                     }
 
@@ -3317,9 +3317,18 @@ export class PlaybackManager {
                 && p.canPlayMediaType(item.MediaType) && !!p.canPlayItem?.(item, fallbackOptions)) ?? null;
         }
 
+        /** The video player of the Android app (ExoPlayer), when the app has one besides the web player. */
+        function isAppVideoPlayer(p) {
+            return p.id === 'exoplayer' && p.isLocalPlayer;
+        }
+
         function getPlayer(item, playOptions, forceLocalPlayers) {
             const serverItem = isServerItem(item);
             return getAutomaticPlayers(self, forceLocalPlayers).filter(function (p) {
+                // The integrated player of the Android app (phone and TV) only as the fallback of the web player: the
+                // web player, with its details and controls, plays everything it can, also when the app is set to its
+                // own player (the official app does so by default)
+                if (isAppVideoPlayer(p) && !playOptions?.nativeFallback) return false;
                 if (p.canPlayMediaType(item.MediaType)) {
                     if (serverItem) {
                         if (p.canPlayItem) {

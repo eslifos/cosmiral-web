@@ -301,7 +301,8 @@ export default function (view) {
 
     function startOsdHideTimer() {
         stopOsdHideTimer();
-        osdHideTimeout = setTimeout(hideOsd, 3e3);
+        // The TV gives the remote more time: hidden, its arrows move the video instead of the focus
+        osdHideTimeout = setTimeout(hideOsd, layoutManager.tv ? 6e3 : 3e3);
     }
 
     function stopOsdHideTimer() {
@@ -384,7 +385,9 @@ export default function (view) {
 
     function resetIdle() {
         // Restart hide timer if OSD is currently visible and there is no opened dialog
-        if (currentVisibleMenu && !mouseIsDown && !getOpenedDialog() && !cosmicOsd.isBusy()) {
+        // Paused, the controls stay: the remote keeps moving among them, and what is paused is seen
+        const paused = !!currentPlayer && playbackManager.paused(currentPlayer);
+        if (currentVisibleMenu && !mouseIsDown && !getOpenedDialog() && !cosmicOsd.isBusy() && !paused) {
             startOsdHideTimer();
         } else {
             stopOsdHideTimer();
@@ -537,6 +540,8 @@ export default function (view) {
     function onPlayPauseStateChanged() {
         if (isEnabled) {
             updatePlayPauseState(this.paused());
+            // Paused, the controls stay; playing again, they hide after a while
+            resetIdle();
         }
     }
 
