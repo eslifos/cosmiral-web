@@ -204,7 +204,7 @@ const fetchLibraryItems = (
     parentId: ParentId,
     itemType: BaseItemKind[],
     libraryViewSettings: LibraryViewSettings,
-    options?: AxiosRequestConfig
+    { options, mediaTypes }: { options?: AxiosRequestConfig, mediaTypes?: MediaType[] } = {}
 ) => getLibraryApi(api).getItems(
     {
         userId,
@@ -220,6 +220,7 @@ const fetchLibraryItems = (
         sortBy: libraryViewSettings.SortBy,
         sortOrder: [libraryViewSettings.SortOrder],
         includeItemTypes: itemType,
+        mediaTypes,
         startIndex: libraryViewSettings.StartIndex
     },
     {
@@ -384,7 +385,7 @@ const fetchGetItemsViewByType = async (
                     );
                     break;
                 }
-                response = await fetchLibraryItems(api, user.Id, viewType, parentId, itemType, libraryViewSettings, options);
+                response = await fetchLibraryItems(api, user.Id, viewType, parentId, itemType, libraryViewSettings, { options, mediaTypes });
                 break;
             case LibraryTab.SeriesTimers:
                 response = await getLiveTvApi(api).getSeriesTimers(
@@ -398,7 +399,7 @@ const fetchGetItemsViewByType = async (
                 );
                 break;
             default: {
-                response = await fetchLibraryItems(api, user.Id, viewType, parentId, itemType, libraryViewSettings, options);
+                response = await fetchLibraryItems(api, user.Id, viewType, parentId, itemType, libraryViewSettings, { options, mediaTypes });
                 break;
             }
         }

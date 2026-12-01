@@ -4143,5 +4143,13 @@
     "MhMoreIn": "Más en {0}",
     "MhHistory": "Historial",
     "MhSeeAll": "Ver todo",
-    "MhOptionsOf": "Opciones de {0}"
+    "MhOptionsOf": "Opciones de {0}",
+    "MhSmartListsTitle": "Listas inteligentes",
+    "MhRecommendedPlaylists": "Listas recomendadas",
+    "MhByOwner": "De {0}",
+    "MhFindLyrics": "Buscar letra",
+    "MhLyricsSaved": "Letra guardada",
+    "MhGoesWellWith": "Combina con",
+    "MhGoesWellWithNote": "Canciones que siguen el ambiente después de esta: ritmo, sonido, tonalidad y géneros. Elige una para que suene después.",
+    "MhPlaysNext": "{0} suena después"
 }

@@ -317,6 +317,15 @@ export async function getCommands(options) {
         });
     }
 
+    // Looking for the lyrics of a song online (LRCLIB), also in the menus of music, where nothing else is managed
+    if (item.MediaType === 'Audio' && item.Type === 'Audio' && user?.Policy?.IsAdministrator && item.Id) {
+        commands.push({
+            name: globalize.translate('MhFindLyrics'),
+            id: 'findlyrics',
+            icon: 'lyrics'
+        });
+    }
+
     if (manage && itemHelper.canEditLyrics(user, item)) {
         commands.push({
             name: globalize.translate('EditLyrics'),
@@ -567,6 +576,11 @@ function executeCommand(item, id, options) {
             case 'editsubtitles':
                 import('./subtitleeditor/subtitleeditor').then(({ default: subtitleEditor }) => {
                     subtitleEditor.show(itemId, serverId).then(getResolveFunction(resolve, id, true), getResolveFunction(resolve, id));
+                });
+                break;
+            case 'findlyrics':
+                import('../apps/modern/components/Player/LyricOptions').then(({ showLyricSearch }) => {
+                    showLyricSearch(item, serverId).then(getResolveFunction(resolve, id), getResolveFunction(resolve, id));
                 });
                 break;
             case 'editlyrics':

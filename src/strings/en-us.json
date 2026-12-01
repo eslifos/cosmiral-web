@@ -4143,5 +4143,13 @@
     "MhMoreIn": "More in {0}",
     "MhHistory": "History",
     "MhSeeAll": "See all",
-    "MhOptionsOf": "Options of {0}"
+    "MhOptionsOf": "Options of {0}",
+    "MhSmartListsTitle": "Smart lists",
+    "MhRecommendedPlaylists": "Recommended playlists",
+    "MhByOwner": "By {0}",
+    "MhFindLyrics": "Find lyrics",
+    "MhLyricsSaved": "Lyrics saved",
+    "MhGoesWellWith": "Goes well with",
+    "MhGoesWellWithNote": "Songs that keep the ambiance after this one: tempo, sound, key and genres. Choose one to play it next.",
+    "MhPlaysNext": "{0} plays next"
 }

@@ -1,6 +1,6 @@
 /**
  * What the page of a music artist adds: its popular songs on the server (with their plays, 5 that open to 10),
- * similar artists (from the songs that sound like its popular ones) and its biography, folded.
+ * similar artists (from the songs that sound like its popular ones). Its biography is the one under its name.
  */
 import type { BaseItemDto } from '@jellyfin/sdk/lib/generated-client/models/base-item-dto';
 
@@ -135,25 +135,4 @@ export const renderSimilarArtists = async (page: HTMLElement, item: BaseItemDto,
     imageLoader.lazyChildren(content);
     section.classList.remove('hide');
     return true;
-};
-
-/**
- * The whole biography, folded at the end of the page (the start of it is already under the name). Each paragraph
- * takes the focus of the remote (out of the Tab order), so on TV the page scrolls through a long one.
- */
-export const renderArtistBio = (page: HTMLElement, item: BaseItemDto) => {
-    const section = page.querySelector<HTMLElement>('.artistBioSection');
-    if (!section) return;
-    const text = item.Type === 'MusicArtist' ? item.Overview?.trim() : '';
-    section.classList.toggle('hide', !text);
-    const body = section.querySelector<HTMLElement>('.artistBio-text');
-    if (!body) return;
-    body.textContent = '';
-    for (const paragraph of (text ?? '').split(/\n\s*\n/)) {
-        const p = document.createElement('p');
-        p.className = 'focusable';
-        p.tabIndex = -1;
-        p.textContent = paragraph.trim();
-        body.appendChild(p);
-    }
 };

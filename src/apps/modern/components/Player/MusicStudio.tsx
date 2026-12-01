@@ -4,7 +4,7 @@
  */
 import type { Api } from '@jellyfin/sdk';
 import type { BaseItemDto } from '@jellyfin/sdk/lib/generated-client/models/base-item-dto';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import React, { type ChangeEvent, type FC, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 
 import { playbackManager } from 'components/playback/playbackmanager';
@@ -17,6 +17,7 @@ import { get } from '../QuickHome/parts';
 import {
     DJ_MAX_SECONDS, DJ_MIN_SECONDS, EQ_BANDS, EQ_PRESETS, EQ_RANGE, applyEq, canProcess, crossfade, djStore, eqStore, stopTransition
 } from './audioEngine';
+import { LyricOptions, lyricsKey } from './LyricOptions';
 import { SongWave, centerInside, decodeWave } from './MusicVisual';
 
 const TICKS_PER_MS = 10000;
@@ -71,18 +72,9 @@ interface SongLyrics {
     CanChange: boolean;
 }
 
-interface LyricOption {
-    Id: number;
-    Title: string;
-    Artist: string;
-    Album?: string | null;
-    Seconds?: number | null;
-    Synced: boolean;
-    Preview: string;
-}
-
 const queueSongs = playbackManager as unknown as {
     queue: (options: { ids: string[], serverId: string }, player?: object) => Promise<void>;
+    queueNext: (options: { ids: string[], serverId: string }, player?: object) => Promise<void>;
     getPlaylist: (player?: object) => Promise<BaseItemDto[]>;
 };
 
@@ -146,51 +138,7 @@ export const StudioChips: FC<{ tab: StudioTab | null, remote: boolean, onTab: (t
     );
 };
 
-const lyricsKey = (itemId: string) => [ 'MusicHub', 'lyrics', itemId ];
-
-const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
-
-/** Other lyrics that could belong to the song, for when the one found is not right. */
-const LyricOptions: FC<{ api: Api, itemId: string, onClose: () => void }> = ({ api, itemId, onClose }) => {
-    const client = useQueryClient();
-    const [ saving, setSaving ] = useState(false);
-    const { data, isLoading, isError } = useQuery({
-        queryKey: [ 'MusicHub', 'lyricOptions', itemId ],
-        queryFn: ({ signal }) => get<LyricOption[]>(api, `/MusicHub/Songs/${itemId}/Lyrics/Options`, signal),
-        staleTime: 5 * 60 * 1000,
-        retry: false
-    });
-    const onPick = useCallback((e: React.MouseEvent<HTMLButtonElement>) => {
-        setSaving(true);
-        api.axiosInstance.post<SongLyrics>(
-            `${api.basePath}/MusicHub/Songs/${itemId}/Lyrics/Options/${e.currentTarget.dataset.id}`,
-            null,
-            { headers: { Authorization: api.authorizationHeader } }
-        ).then(({ data: chosen }) => {
-            client.setQueryData(lyricsKey(itemId), chosen);
-            onClose();
-        }).catch(() => toast(globalize.translate('MhLyricsError'))).finally(() => setSaving(false));
-    }, [ api, client, itemId, onClose ]);
-
-    return (
-        <div className='abp-lyric-options'>
-            <button type='button' className='abp-chip' onClick={onClose}>← {globalize.translate('MhBackToLyrics')}</button>
-            {isLoading && <p className='abp-studio-empty'>{globalize.translate('MhLyricsSearching')}</p>}
-            {isError && <p className='abp-studio-empty'>{globalize.translate('MhLyricsError')}</p>}
-            {data?.length === 0 && <p className='abp-studio-empty'>{globalize.translate('MhNoOtherLyrics')}</p>}
-            {data?.map(o => (
-                <button key={o.Id} type='button' className='abp-lyric-option' data-id={o.Id} disabled={saving} onClick={onPick}>
-                    <b>{o.Title}</b>
-                    <small>{[ o.Artist, o.Album, o.Seconds ? clock(o.Seconds) : null ].filter(Boolean).join(' · ')}</small>
-                    {o.Preview && <em>{o.Preview}</em>}
-                    <span className={o.Synced ? 'is-synced' : ''}>{globalize.translate(o.Synced ? 'MhLyricsSynced' : 'MhLyricsPlain')}</span>
-                </button>
-            ))}
-        </div>
-    );
-};
-
-const Lyrics: FC<{ api: Api, itemId: string, positionMs: number, onSeekTo: (ms: number) => void }> = ({ api, itemId, positionMs, onSeekTo }) => {
+const Lyrics: FC<{ api: Api, item: BaseItemDto, itemId: string, positionMs: number, onSeekTo: (ms: number) => void }> = ({ api, item, itemId, positionMs, onSeekTo }) => {
     const [ choosing, setChoosing ] = useState(false);
     const { data, isLoading } = useQuery({
         queryKey: lyricsKey(itemId),
@@ -219,7 +167,7 @@ const Lyrics: FC<{ api: Api, itemId: string, positionMs: number, onSeekTo: (ms: 
     const onBack = useCallback(() => setChoosing(false), []);
 
     if (isLoading) return <p className='abp-studio-empty'>{globalize.translate('MhLyricsSearching')}</p>;
-    if (choosing) return <LyricOptions api={api} itemId={itemId} onClose={onBack} />;
+    if (choosing) return <LyricOptions api={api} itemId={itemId} title={item.Name} artist={item.Artists?.[0] ?? item.AlbumArtist} onClose={onBack} />;
     return (
         <>
             {lines.length > 0 ? (
@@ -235,7 +183,7 @@ const Lyrics: FC<{ api: Api, itemId: string, positionMs: number, onSeekTo: (ms: 
             ) : <p className='abp-studio-empty'>{globalize.translate(data?.Instrumental ? 'MhInstrumental' : 'MhNoLyrics')}</p>}
             <div className='abp-lyrics-foot'>
                 {data?.FromLrclib && <small>{globalize.translate('MhLyricsSource')}</small>}
-                {data?.CanChange && <button type='button' className='abp-chip' onClick={onChoose}>🔎 {globalize.translate('MhOtherLyrics')}</button>}
+                {data?.CanChange && <button type='button' className='abp-chip' onClick={onChoose}>🔎 {globalize.translate(lines.length ? 'MhOtherLyrics' : 'MhFindLyrics')}</button>}
             </div>
         </>
     );
@@ -326,7 +274,50 @@ const keyName = (audio: AudioFeatures) => {
     return `${notes[audio.KeyRoot] ?? ''} ${globalize.translate(audio.Minor ? 'MhKeyMinor' : 'MhKeyMajor')}`;
 };
 
-const AnalysisPanel: FC<{ info?: SongInfo, durationMs: number, percent: number, playing: boolean, onSeekTo: (ms: number) => void }> = ({ info, durationMs, percent, playing, onSeekTo }) => {
+interface SongMatch {
+    Item: BaseItemDto;
+    Percent: number;
+}
+
+/**
+ * The songs that go well after this one (the tempo, the sound, the key and the genres follow): an artist that plays
+ * several styles has songs that do and songs that do not. Pressing one plays it next.
+ */
+const Matches: FC<{ api: Api, item: BaseItemDto, player: object | null }> = ({ api, item, player }) => {
+    const { data } = useQuery({
+        queryKey: [ 'MusicHub', 'matches', item.Id ],
+        queryFn: ({ signal }) => get<SongMatch[]>(api, `/MusicHub/Songs/${item.Id}/Matches?limit=8`, signal),
+        enabled: !!item.Id,
+        staleTime: 30 * 60 * 1000,
+        retry: false
+    });
+    const onNext = useCallback((e: React.MouseEvent<HTMLButtonElement>) => {
+        const id = e.currentTarget.dataset.id;
+        const name = e.currentTarget.dataset.name ?? '';
+        if (!id || !item.ServerId) return;
+        queueSongs.queueNext({ ids: [ id ], serverId: item.ServerId }, player ?? undefined)
+            .then(() => toast(globalize.translate('MhPlaysNext', name)))
+            .catch(() => undefined);
+    }, [ item.ServerId, player ]);
+    if (!data?.length) return null;
+    return (
+        <section className='abp-matches' aria-label={globalize.translate('MhGoesWellWith')}>
+            <h3>{globalize.translate('MhGoesWellWith')}</h3>
+            <p className='abp-analysis-note'>{globalize.translate('MhGoesWellWithNote')}</p>
+            {data.map(m => (
+                <button key={m.Item.Id} type='button' className='abp-match' data-id={m.Item.Id} data-name={m.Item.Name} onClick={onNext}>
+                    <span className='abp-match-text'>
+                        <b>{m.Item.Name}</b>
+                        <small>{m.Item.Artists?.[0] ?? m.Item.AlbumArtist}</small>
+                    </span>
+                    <span className='abp-match-fit'>{m.Percent}%</span>
+                </button>
+            ))}
+        </section>
+    );
+};
+
+const AnalysisPanel: FC<{ info?: SongInfo, durationMs: number, percent: number, playing: boolean, onSeekTo: (ms: number) => void, children?: React.ReactNode }> = ({ info, durationMs, percent, playing, onSeekTo, children }) => {
     const a = info?.Analysis;
     const audio = a?.Audio;
     const wave = useMemo(() => decodeWave(audio?.Waveform), [ audio?.Waveform ]);
@@ -362,6 +353,7 @@ const AnalysisPanel: FC<{ info?: SongInfo, durationMs: number, percent: number, 
             {a.Genres.length > 0 && <div className='abp-tags'>{a.Genres.map(g => <span key={g}>{g}</span>)}</div>}
             {a.Year ? <p className='abp-analysis-note'>{a.Year}</p> : null}
             <p className='abp-analysis-note'>{globalize.translate(audio ? 'MhAudioNote' : 'MhAnalysisNote')}</p>
+            {children}
         </div>
     );
 };
@@ -378,10 +370,14 @@ export const StudioPanel: FC<{
                 <button type='button' onClick={onClose} aria-label={globalize.translate('ApClose')}>✕</button>
             </div>
             <div className='abp-studio-body'>
-                {tab === 'lyrics' && item.Id && <Lyrics key={item.Id} api={api} itemId={item.Id} positionMs={positionMs} onSeekTo={onSeekTo} />}
+                {tab === 'lyrics' && item.Id && <Lyrics key={item.Id} api={api} item={item} itemId={item.Id} positionMs={positionMs} onSeekTo={onSeekTo} />}
                 {tab === 'eq' && <Equalizer player={player} />}
                 {tab === 'dj' && <DjPanel api={api} item={item} player={player} />}
-                {tab === 'analysis' && <AnalysisPanel info={info} durationMs={durationMs} percent={percent} playing={playing} onSeekTo={onSeekTo} />}
+                {tab === 'analysis' && (
+                    <AnalysisPanel info={info} durationMs={durationMs} percent={percent} playing={playing} onSeekTo={onSeekTo}>
+                        <Matches api={api} item={item} player={player} />
+                    </AnalysisPanel>
+                )}
             </div>
         </aside>
     );

@@ -31,6 +31,12 @@ interface Items {
     Items?: BaseItemDto[];
 }
 
+/** The playlists of songs of the user, and the ones of other people they can play (MusicHub/Playlists). */
+interface MusicPlaylists {
+    Mine: BaseItemDto[];
+    Recommended: { Item: BaseItemDto, OwnerName: string }[];
+}
+
 const artistOf = (item: BaseItemDto) => item.AlbumArtist || item.Artists?.[0] || '';
 
 const useMusicItems = (parentId: string, name: string, query: string, enabled = true, staleTime = 5 * 60 * 1000) => {
@@ -141,13 +147,15 @@ const MusicHub: FC<{ parentId: string, name: string }> = ({ parentId, name }) =>
     const [ editing, setEditing ] = useState<SmartList | 'new' | null>(null);
     const onNewSmart = useCallback(() => setEditing('new'), []);
     const onCloseSmart = useCallback(() => setEditing(null), []);
-    // The playlists of songs of the user, the ones changed last first (they are not inside the library)
-    const { data: playlists } = useQuery({
+    // The playlists of songs: the ones of the user (changed last first) and the ones other people share or made public
+    const { data: playlistsOf } = useQuery({
         queryKey: [ 'MusicHub', user?.Id, 'playlists' ],
-        queryFn: async ({ signal }) => (await get<Items>(api!, `/Items?userId=${user?.Id}&recursive=true&includeItemTypes=Playlist&mediaTypes=Audio&sortBy=DateLastContentAdded,SortName&sortOrder=Descending&limit=20`, signal)).Items ?? [],
+        queryFn: ({ signal }) => get<MusicPlaylists>(api!, '/MusicHub/Playlists?limit=12', signal),
         enabled: !!api && !!user?.Id,
         staleTime: 5 * 60 * 1000
     });
+    const playlists = playlistsOf?.Mine;
+    const recommended = playlistsOf?.Recommended;
     // The genres played most; with nothing played, some genres of the library
     const genreNames = useMemo(() => topGenreNames(played ?? [], 12), [ played ]);
     const { data: mainGenres } = useQuery({
@@ -243,21 +251,32 @@ const MusicHub: FC<{ parentId: string, name: string }> = ({ parentId, name }) =>
                 </Section>
             )}
 
-            <Section title={globalize.translate('MhRecentPlaylists')} more={tab(4)}>
-                {!!playlists?.length && (
+            {!!playlists?.length && (
+                <Section title={globalize.translate('MhRecentPlaylists')} more={tab(4)}>
                     <MusicRows>
                         {playlists.slice(0, 8).map(i => <MusicRow key={i.Id} api={api} item={i} serverId={serverId} lines={[ minutesOf(i) ]} />)}
                     </MusicRows>
-                )}
-                {/* Drawn once its cards are known: added later, the browser would keep the row on its last card */}
-                {!likedPending && !smartPending && (
-                    <div className='mh-row mh-row-after focuscontainer-x'>
+                </Section>
+            )}
+
+            {/* Drawn once its cards are known: added later, the browser would keep the row on its last card */}
+            {!likedPending && !smartPending && (
+                <Section title={globalize.translate('MhSmartListsTitle')}>
+                    <div className='mh-row focuscontainer-x'>
                         {!!liked && <LikedSongs compact />}
                         {smartLists?.map(i => <SmartListCard key={i.List.Id} api={api} info={i} serverId={serverId} onEdit={setEditing} />)}
                         <NewSmartList onNew={onNewSmart} />
                     </div>
-                )}
-            </Section>
+                </Section>
+            )}
+
+            {!!recommended?.length && (
+                <Section title={globalize.translate('MhRecommendedPlaylists')}>
+                    <MusicRows>
+                        {recommended.slice(0, 8).map(r => <MusicRow key={r.Item.Id} api={api} item={r.Item} serverId={serverId} lines={[ r.OwnerName ? globalize.translate('MhByOwner', r.OwnerName) : '', minutesOf(r.Item) ]} />)}
+                    </MusicRows>
+                </Section>
+            )}
             {editing && <SmartListEditor api={api} userId={user.Id} list={editing === 'new' ? undefined : editing} onClose={onCloseSmart} />}
 
             <Section title={globalize.translate('MhStations')} more={tab(8)}>

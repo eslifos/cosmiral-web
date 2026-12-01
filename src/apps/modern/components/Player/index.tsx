@@ -35,6 +35,7 @@ import Events from 'utils/events';
 import { useBottomSpace } from '../FloatingNav/bottomSpace';
 import { djStore, stopTransition } from './audioEngine';
 import { OPEN_PLAYER_EVENT } from './events';
+import { showLyricSearch } from './LyricOptions';
 import { StudioChips, StudioPanel, type StudioTab, VideoSlot, useMusicEngine, useSongInfo } from './MusicStudio';
 import { type SongColors, SongVisualizer, SongWave, decodeWave, standInWave, useCoverColors } from './MusicVisual';
 import PlayerShortcutsHelp from './PlayerShortcutsHelp';
@@ -1267,10 +1268,14 @@ const dislikeCommand = (item: BaseItemDto) => (isDisliked(item) ?
 /** "⋯": add what plays to a playlist, mark it as "I don't like it", and close the player (it ends the playback). */
 const MoreButton: FC<{ item: BaseItemDto, onStop: () => void, onCar?: () => void }> = ({ item, onStop, onCar }) => {
     const button = useRef<HTMLButtonElement>(null);
+    const { user } = useApi();
+    // The lyrics of a song are looked for and changed by an administrator only
+    const canFindLyrics = !!user?.Policy?.IsAdministrator && item.MediaType === 'Audio' && !!item.Id;
     const onClick = useCallback(() => {
         const canList = !!item.Id && (item.MediaType === 'Audio' || item.MediaType === 'Video');
         const items = [
             ...(canList ? [ { id: 'playlist', name: globalize.translate('AddToPlaylist'), icon: 'playlist_add' } ] : []),
+            ...(canFindLyrics ? [ { id: 'lyrics', name: globalize.translate('MhFindLyrics'), icon: 'lyrics' } ] : []),
             ...(canDislike(item) ? [ dislikeCommand(item) ] : []),
             ...(onCar ? [ { id: 'car', name: globalize.translate('ApCarMode'), icon: 'directions_car' } ] : []),
             { id: 'close', name: globalize.translate('ApClosePlayer'), icon: 'close' }
@@ -1288,9 +1293,13 @@ const MoreButton: FC<{ item: BaseItemDto, onStop: () => void, onCar?: () => void
                 void setDisliked(item, !isDisliked(item));
                 return;
             }
+            if (id === 'lyrics') {
+                void showLyricSearch(item, item.ServerId ?? '');
+                return;
+            }
             if (id === 'playlist' && item.Id) void addToPlaylist([ item.Id ], item.ServerId ?? '');
         }).catch(() => undefined);
-    }, [ item, onStop, onCar ]);
+    }, [ item, onStop, onCar, canFindLyrics ]);
     const label = globalize.translate('ApMore');
     return (
         <button ref={button} type='button' className='abp-round abp-more' onClick={onClick} aria-label={label} title={label} aria-haspopup='menu'>

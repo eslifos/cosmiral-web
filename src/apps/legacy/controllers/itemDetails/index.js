@@ -39,7 +39,7 @@ import { canDownloadItem } from 'apps/modern/features/downloads/support';
 import { getReadableSize } from 'utils/file';
 import { otherVersionsOf } from 'utils/releaseType';
 import { markAlbumTracks } from './albumTracks';
-import { renderArtistBio, renderArtistPopular, renderSimilarArtists } from './artistSections';
+import { renderArtistPopular, renderSimilarArtists } from './artistSections';
 import libraryMenu from 'scripts/libraryMenu';
 import { arrangeTvSections, renderTvEpisodes, setTvPlayLabels } from './cosmicTvDetails';
 import * as userSettings from 'scripts/settings/userSettings';
@@ -1618,7 +1618,6 @@ function renderItemCollections(page, item, apiClient, context) {
  * without plays nor analysis), the similar items of Jellyfin.
  */
 function renderArtistAndSimilar(page, item, context) {
-    renderArtistBio(page, item);
     renderArtistPopular(page, item)
         .then(popular => renderSimilarArtists(page, item, popular))
         .then(done => {
