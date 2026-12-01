@@ -571,11 +571,8 @@ $muted: rgba(255, 255, 255, 0.62);
     line-height: 1.35;
 
     .material-icons {
-        color: $accent;
-    }
-
-    .material-icons {
         flex-shrink: 0;
+        color: $accent;
     }
 
     span:not(.material-icons) {

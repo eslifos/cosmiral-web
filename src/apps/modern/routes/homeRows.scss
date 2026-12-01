@@ -1,3 +1,4 @@
+/* stylelint-disable no-descending-specificity -- a sheet that overrides the styles of the app: its order is the one that wins, not the specificity */
 // Netflix-style rows for the home screen (Continue watching, Next up, Latest…).
 // Only applies on the home page; the cards keep the cosmic glass look.
 
@@ -14,11 +15,6 @@ $accent: #00a4dc;
 }
 
 .homePage .sections {
-    .verticalSection {
-        position: relative;
-        margin-bottom: 1.4em;
-    }
-
     // ---------- Row titles ----------
     .sectionTitleContainer-cards {
         margin-bottom: 0.2em;
@@ -139,7 +135,6 @@ $accent: #00a4dc;
         color: #fff;
         background: rgba(8, 10, 22, 0.72);
         backdrop-filter: blur(16px) saturate(1.4);
-        -webkit-backdrop-filter: blur(16px) saturate(1.4);
         border: 1px solid rgba(0, 164, 220, 0.3);
         box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5), 0 0 16px rgba(0, 164, 220, 0.15);
         opacity: 0;
@@ -175,6 +170,7 @@ $accent: #00a4dc;
 
 // ---------- Each row inside a glass card ----------
 .homePage .sections .verticalSection {
+    position: relative;
     margin: 0 2% 1.4em;
     padding: 1.1em 0 0.5em;
     border-radius: 22px;
@@ -182,7 +178,6 @@ $accent: #00a4dc;
     border: 1px solid rgba(0, 164, 220, 0.14);
     box-shadow: 0 10px 34px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(255, 255, 255, 0.03) inset;
     backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
     overflow: hidden;
 
     &:empty {
