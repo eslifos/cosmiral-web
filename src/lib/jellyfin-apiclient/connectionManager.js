@@ -136,6 +136,14 @@ export default class ConnectionManager {
                 apiClient.onAuthenticated = (instance, result) => {
                     return onAuthenticated(instance, result, {}, true);
                 };
+                // The server forgets what this app can do when it restarts (other devices could no longer send it
+                // something to play): each time the connection comes back, it is told again
+                events.on(apiClient, 'websocketopen', () => {
+                    if (!apiClient.accessToken()) return;
+                    Promise.resolve(apiClient.reportCapabilities(capabilities)).catch(err => {
+                        console.warn('[connectionManager] capabilities not reported again', err);
+                    });
+                });
                 events.trigger(self, 'apiclientcreated', [apiClient]);
             }
             apiClient._sdk ??= toApi(apiClient);
