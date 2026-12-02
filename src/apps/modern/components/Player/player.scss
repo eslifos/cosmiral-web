@@ -2212,6 +2212,12 @@ html.abp-open body {
         --abp-size: min(52dvh, 300px, 34vw);
     }
 
+    // With the list or a panel beside it the middle is narrower: a smaller cover leaves the controls their room
+    .has-side .abp-stage.is-song,
+    .has-studio .abp-stage.is-song {
+        --abp-size: min(30dvh, 18vw);
+    }
+
     .abp-main .abp-songwave {
         display: none;
     }

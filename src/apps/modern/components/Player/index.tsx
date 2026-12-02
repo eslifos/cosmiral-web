@@ -564,7 +564,8 @@ const CoverLayers: FC<{ src: string }> = ({ src }) => {
     const onFaded = useCallback(() => setUnder(null), []);
     return (
         <span className='abp-layers'>
-            {under && <img className='abp-layer' src={under} alt='' />}
+            {/* The same element that showed it (its key): already painted, it does not go blank for a moment while the new one comes in */}
+            {under && <img key={under} className='abp-layer' src={under} alt='' />}
             <img key={shown} className={under ? 'abp-layer is-new' : 'abp-layer'} src={shown} alt='' onAnimationEnd={onFaded} />
         </span>
     );
