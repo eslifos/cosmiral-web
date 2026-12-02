@@ -36,6 +36,8 @@ const KeyNames = {
     204: 'GamepadDPadDown',
     205: 'GamepadDPadLeft',
     206: 'GamepadDPadRight',
+    207: 'GamepadMenu',
+    208: 'GamepadView',
     // Currently Xbox UWP WebView 2 sends Arrow keycodes despite being undocumented
     // Desktop UWP unchanged
     // Left Thumbstick
@@ -81,6 +83,66 @@ const KeyAliases = {
     GamepadLeftThumbLeft: 'ArrowLeft',
     GamepadLeftThumbRight: 'ArrowRight'
 };
+
+/**
+ * The keys of a game controller (the Xbox app, WebView2) that the app reads as the keys of a remote: the D-pad and the
+ * left stick as the arrows, and the menu button as the menu key. A and B stay as they come (the app of the console and
+ * this module handle them).
+ */
+const GamepadAsRemote = {
+    NavigationUp: 'ArrowUp',
+    NavigationDown: 'ArrowDown',
+    NavigationLeft: 'ArrowLeft',
+    NavigationRight: 'ArrowRight',
+    GamepadDPadUp: 'ArrowUp',
+    GamepadDPadDown: 'ArrowDown',
+    GamepadDPadLeft: 'ArrowLeft',
+    GamepadDPadRight: 'ArrowRight',
+    GamepadLeftThumbUp: 'ArrowUp',
+    GamepadLeftThumbDown: 'ArrowDown',
+    GamepadLeftThumbLeft: 'ArrowLeft',
+    GamepadLeftThumbRight: 'ArrowRight',
+    GamepadMenu: 'ContextMenu'
+};
+
+const RemoteKeyCodes = { ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, ContextMenu: 93 };
+
+/**
+ * The key of a remote that a key of a game controller stands for, or undefined.
+ *
+ * @param {{ key?: string, keyCode?: number }} event - Keyboard event.
+ * @return {string|undefined} Arrow key name (or ContextMenu).
+ */
+export function remoteKeyOfGamepad(event) {
+    return GamepadAsRemote[KeyNames[event.keyCode]] || GamepadAsRemote[event.key];
+}
+
+const TRANSLATED = Symbol('gamepadTranslated');
+
+/**
+ * Before any screen sees it, a key of a game controller becomes the key of the remote it stands for: the TV screens
+ * (home rows, menu, details, player) read the arrows. Without it, on the Xbox the focus moved off the screen and the
+ * home page did not scroll.
+ */
+function translateGamepadKeys() {
+    const translate = (e) => {
+        if (e[TRANSLATED]) return;
+        const key = remoteKeyOfGamepad(e);
+        if (!key) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        const copy = new KeyboardEvent(e.type, { key, code: key, bubbles: true, cancelable: true, repeat: e.repeat });
+        Object.defineProperty(copy, 'keyCode', { get: () => RemoteKeyCodes[key] });
+        Object.defineProperty(copy, 'which', { get: () => RemoteKeyCodes[key] });
+        copy[TRANSLATED] = true;
+        (e.target instanceof EventTarget ? e.target : window).dispatchEvent(copy);
+    };
+    window.addEventListener('keydown', translate, true);
+    window.addEventListener('keyup', translate, true);
+}
+
+// From the start of the app: before the listeners of the screens
+translateGamepadKeys();
 
 /**
  * Keys used for keyboard navigation.
