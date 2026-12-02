@@ -96,17 +96,26 @@ const pickColors = (pixels: Uint8ClampedArray): SongColors => {
     return [ `hsl(${hue} ${saturation}% 66%)`, `hsl(${other} ${saturation}% 60%)`, `hsl(${hue} ${Math.min(saturation, 68)}% 15%)` ];
 };
 
-/** The colors of the album cover; the last ones stay until the new cover is read, so they change smoothly. */
+/** The colors shown last, in any player: a new one (or the next song) starts from them, not from the default ones. */
+let lastColors: SongColors | null = null;
+const remember = (picked: SongColors) => {
+    lastColors = picked;
+    return picked;
+};
+/** Covers that could not be read: not tried again at each change of song. */
+const unreadable = new Set<string>();
+
+/**
+ * The colors of the album cover. The last ones stay until the new cover is read, so they change smoothly: a moment
+ * without a cover between two songs, or a cover that cannot be read, keeps them (it does not flash the default ones).
+ */
 export const useCoverColors = (url?: string | null) => {
-    const [ colors, setColors ] = useState<SongColors>(() => (url && knownColors.get(url)) || DEFAULT_COLORS);
+    const [ colors, setShown ] = useState<SongColors>(() => (url && knownColors.get(url)) || lastColors || DEFAULT_COLORS);
     useEffect(() => {
-        if (!url) {
-            setColors(DEFAULT_COLORS);
-            return;
-        }
+        if (!url || unreadable.has(url)) return;
         const known = knownColors.get(url);
         if (known) {
-            setColors(known);
+            setShown(remember(known));
             return;
         }
         let live = true;
@@ -123,9 +132,9 @@ export const useCoverColors = (url?: string | null) => {
                 context.drawImage(image, 0, 0, 32, 32);
                 const picked = pickColors(context.getImageData(0, 0, 32, 32).data);
                 knownColors.set(url, picked);
-                setColors(picked);
+                setShown(remember(picked));
             } catch {
-                setColors(DEFAULT_COLORS);
+                unreadable.add(url);
             }
         };
         image.src = url;
