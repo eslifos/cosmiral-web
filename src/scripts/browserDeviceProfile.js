@@ -835,11 +835,14 @@ export default function (options) {
         });
     }
 
-    if (canPlayMkv && mp4VideoCodecs.length) {
+    // The Xbox WebView fails at once on a Matroska file of 4K HEVC (Dolby Vision, Dolby Digital Plus): HEVC and AV1
+    // in MKV go to it repackaged as fragmented MP4 (HLS) by the server, the picture and the sound copied as they are
+    const mkvVideoCodecs = browser.xboxOne ? mp4VideoCodecs.filter(c => c !== 'hevc' && c !== 'av1') : mp4VideoCodecs;
+    if (canPlayMkv && mkvVideoCodecs.length) {
         profile.DirectPlayProfiles.push({
             Container: 'mkv',
             Type: 'Video',
-            VideoCodec: mp4VideoCodecs.join(','),
+            VideoCodec: mkvVideoCodecs.join(','),
             AudioCodec: mkvAudioCodecs.join(',')
         });
     }
