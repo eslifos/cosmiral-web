@@ -357,6 +357,11 @@ if (navigator.getGamepads && appSettings.enableGamepad() && canEnableGamepad()) 
     window.addEventListener('gamepadconnected', attachGamepadScript);
 }
 
+// The Xbox app: the D-pad already arrives as keys, the left stick is read from the controller
+if (browser.xboxOne && !canEnableGamepad()) {
+    import('./gamepadStick').then(({ startGamepadStick }) => startGamepadStick());
+}
+
 export default {
     enable: enable,
     getKeyName: getKeyName,

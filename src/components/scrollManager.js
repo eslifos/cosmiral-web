@@ -6,6 +6,7 @@
 import dom from '../utils/dom';
 import appSettings from 'scripts/settings/appSettings';
 import layoutManager from './layoutManager';
+import { prefersReducedMotion } from 'utils/reducedMotion';
 
 /**
      * Scroll time in ms.
@@ -347,6 +348,29 @@ function calcScroll(scrollerData, elementPos, elementSize, centered) {
 }
 
 /**
+ * Scroll that keeps the element on screen with some room around it, moving only what is needed: what is already
+ * visible stays where it is, and what is taller than the room shows from its top.
+ */
+function calcGentleScroll(scrollerData, elementPos, elementSize) {
+    const maxScroll = scrollerData.scrollSize - scrollerData.clientSize;
+    const margin = Math.round(scrollerData.clientSize * 0.12);
+    const top = scrollerData.scrollPos + margin;
+    const bottom = scrollerData.scrollPos + scrollerData.clientSize - margin;
+
+    let scroll = scrollerData.scrollPos;
+    if (elementPos + elementSize <= scrollerData.clientSize - margin) {
+        // On the first screen (the buttons under the poster): the page goes back to its top, whole
+        scroll = 0;
+    } else if (elementPos < top || elementSize > bottom - top) {
+        scroll = elementPos - margin;
+    } else if (elementPos + elementSize > bottom) {
+        scroll = elementPos + elementSize - (scrollerData.clientSize - margin);
+    }
+
+    return clamp(Math.round(scroll), 0, maxScroll);
+}
+
+/**
      * Calls scrollTo function in proper way.
      *
      * @param {HTMLElement} scroller - Scroller.
@@ -529,6 +553,10 @@ export function scrollToElement(element, smooth) {
         scrollCenterX = scrollCenterY = false;
     }
 
+    // Pages marked data-tv-scroll="gentle" (an item's details) move only as much as the focus needs, gliding
+    const gentle = !!element.closest?.('[data-tv-scroll="gentle"]');
+    if (gentle) smooth = !prefersReducedMotion();
+
     let xScroller = getScrollableParent(element, false);
     let yScroller = getScrollableParent(element, true);
 
@@ -559,7 +587,9 @@ export function scrollToElement(element, smooth) {
 
     if (!yScrollerData.custom) {
         const yPos = getScrollerChildPos(yScroller, element, true);
-        scrollY = calcScroll(yScrollerData, yPos, elementRect.height, scrollCenterY);
+        scrollY = gentle ?
+            calcGentleScroll(yScrollerData, yPos, elementRect.height) :
+            calcScroll(yScrollerData, yPos, elementRect.height, scrollCenterY);
 
         // HACK: Scroll to top for top menu because it is hidden
         // FIXME: Need a marker to scroll top/bottom

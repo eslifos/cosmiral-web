@@ -216,7 +216,7 @@ export function renderTvEpisodes(page, item, apiClient) {
         const padding = parseFloat(getComputedStyle(list).paddingLeft) || 0;
         const offset = el.getBoundingClientRect().left - list.getBoundingClientRect().left - padding;
         list.scrollTo({ left: Math.max(0, list.scrollLeft + offset), behavior: scrollBehavior() });
-        section.scrollIntoView({ block: 'center', behavior: scrollBehavior() });
+        section.scrollIntoView({ block: 'nearest', behavior: scrollBehavior() });
         return true;
     };
 
