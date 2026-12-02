@@ -3,25 +3,19 @@
  * active streams, a scheduled task launcher and small info tiles.
  */
 import React, { type FC, useCallback, useMemo } from 'react';
-import type { SessionInfoDto } from '@jellyfin/sdk/lib/generated-client/models/session-info-dto';
-import { PlaystateCommand } from '@jellyfin/sdk/lib/generated-client/models/playstate-command';
 import { TaskState } from '@jellyfin/sdk/lib/generated-client/models/task-state';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import CircularProgress from '@mui/material/CircularProgress';
-import IconButton from '@mui/material/IconButton';
 import LinearProgress from '@mui/material/LinearProgress';
 import Paper from '@mui/material/Paper';
-import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import PlayArrowIcon from '@mui/icons-material/PlayArrow';
 import SaveIcon from '@mui/icons-material/Save';
-import StopCircleIcon from '@mui/icons-material/StopCircle';
 import formatDistanceToNow from 'date-fns/formatDistanceToNow';
 
 import { SectionCard } from 'apps/dashboard/components/cosmic';
-import { StreamRow } from 'apps/dashboard/components/widgets/ResourceMonitorWidget';
-import { useSendPlayStateCommand } from 'apps/dashboard/features/sessions/api/usePlayPauseSession';
+import { StreamRow, useStableStreams } from 'apps/dashboard/components/widgets/ResourceMonitorWidget';
 import useLiveSessions from 'apps/dashboard/features/sessions/hooks/useLiveSessions';
 import { useStartTask } from 'apps/dashboard/features/tasks/api/useStartTask';
 import useLiveTasks from 'apps/dashboard/features/tasks/hooks/useLiveTasks';
@@ -70,30 +64,6 @@ export const Column: FC<{ children: React.ReactNode }> = ({ children }) => (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5, minWidth: 0 }}>{children}</Box>
 );
 
-const StreamWithStop: FC<{ session: SessionInfoDto }> = ({ session }) => {
-    const sendCommand = useSendPlayStateCommand();
-    const stop = useCallback(() => {
-        if (session.Id) sendCommand.mutate({ sessionId: session.Id, command: PlaystateCommand.Stop });
-    }, [ session.Id, sendCommand ]);
-
-    return (
-        <Box sx={{ position: 'relative' }}>
-            <StreamRow session={session} />
-            <Tooltip title={globalize.translate('PbStopPlayback')}>
-                <IconButton
-                    aria-label={globalize.translate('PbStopPlayback')}
-                    size='small'
-                    onClick={stop}
-                    disabled={sendCommand.isPending}
-                    sx={{ position: 'absolute', bottom: 6, right: 6, color: '#ef5350', '&:hover': { background: 'rgba(239,83,80,0.12)' } }}
-                >
-                    <StopCircleIcon fontSize='small' />
-                </IconButton>
-            </Tooltip>
-        </Box>
-    );
-};
-
 interface ActiveStreamsCardProps {
     title: string;
     icon: React.ReactNode;
@@ -112,16 +82,17 @@ export const ActiveStreamsCard: FC<ActiveStreamsCardProps> = ({ title, icon, acc
         if (!transcodesOnly) return true;
         return playmethodhelper.getDisplayPlayMethod(s) === 'Transcode';
     }), [ sessions, transcodesOnly ]);
+    const shown = useStableStreams(streams);
 
     return (
         <SectionCard title={`${title} (${streams.length})`} icon={icon} accentColor={accentColor} description={description}>
-            {streams.length === 0 ? (
+            {shown.length === 0 ? (
                 <Typography sx={{ fontSize: '0.85rem', color: TEXT_TERTIARY, textAlign: 'center', py: 2 }}>
                     {globalize.translate(transcodesOnly ? 'PbNoTranscodes' : 'ResourceNoStreams')}
                 </Typography>
             ) : (
                 <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-                    {streams.map(s => <StreamWithStop key={s.Id} session={s} />)}
+                    {shown.map(s => <StreamRow key={s.session.Id} session={s.session} ended={s.ended} />)}
                 </Box>
             )}
         </SectionCard>
