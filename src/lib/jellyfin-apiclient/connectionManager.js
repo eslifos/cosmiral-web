@@ -16,6 +16,34 @@ import getServerAddress from './utils/getServerAddress';
 
 const DEFAULT_CONNECTION_TIMEOUT = 20000;
 
+/**
+ * The SDK Api of an ApiClient. The server forgets what this app can do when it restarts, and other devices could no
+ * longer send it something to play: each time the live connection of the SDK opens again, it is told once more.
+ */
+function ensureSdk(apiClient, capabilities) {
+    apiClient._sdk ??= toApi(apiClient);
+    const api = apiClient._sdk;
+    if (!api || api._reportsOnReconnect) return;
+    api._reportsOnReconnect = true;
+    const subscribe = api.subscribe.bind(api);
+    let watching = false;
+    api.subscribe = (types, handler) => {
+        const unsubscribe = subscribe(types, handler);
+        // The SDK creates its socket with the first subscription
+        const socket = api.webSocket;
+        if (!watching && typeof socket?.onStatusChange === 'function') {
+            watching = true;
+            socket.onStatusChange(status => {
+                if (status !== WebSocket.OPEN || !apiClient.accessToken()) return;
+                Promise.resolve(apiClient.reportCapabilities(capabilities)).catch(err => {
+                    console.warn('[connectionManager] capabilities not reported again', err);
+                });
+            });
+        }
+        return unsubscribe;
+    };
+}
+
 function updateServerInfo(server, systemInfo) {
     server.Name = systemInfo.ServerName;
 
@@ -85,7 +113,7 @@ export default class ConnectionManager {
 
         self.addApiClient = (apiClient) => {
             self._apiClients.push(apiClient);
-            apiClient._sdk ??= toApi(apiClient);
+            ensureSdk(apiClient, capabilities);
 
             const existingServers = credentialProvider
                 .credentials()
@@ -136,17 +164,9 @@ export default class ConnectionManager {
                 apiClient.onAuthenticated = (instance, result) => {
                     return onAuthenticated(instance, result, {}, true);
                 };
-                // The server forgets what this app can do when it restarts (other devices could no longer send it
-                // something to play): each time the connection comes back, it is told again
-                events.on(apiClient, 'websocketopen', () => {
-                    if (!apiClient.accessToken()) return;
-                    Promise.resolve(apiClient.reportCapabilities(capabilities)).catch(err => {
-                        console.warn('[connectionManager] capabilities not reported again', err);
-                    });
-                });
                 events.trigger(self, 'apiclientcreated', [apiClient]);
             }
-            apiClient._sdk ??= toApi(apiClient);
+            ensureSdk(apiClient, capabilities);
 
             console.log('returning instance from getOrAddApiClient');
             return apiClient;
@@ -342,7 +362,7 @@ export default class ConnectionManager {
                 events.trigger(self, 'localusersignedout', [logoutInfo]);
             };
 
-            apiClient._sdk ??= toApi(apiClient);
+            ensureSdk(apiClient, capabilities);
             const api = apiClient._sdk;
 
             const sessionApi = api ? getSessionApi(api) : undefined;
@@ -817,7 +837,7 @@ export default class ConnectionManager {
         }
 
         const apiClient = this.getApiClient(serverId);
-        apiClient._sdk ??= toApi(apiClient);
+        ensureSdk(apiClient, this.capabilities());
         return apiClient._sdk;
     }
 
