@@ -37,7 +37,7 @@ import { djStore, stopTransition } from './audioEngine';
 import { OPEN_PLAYER_EVENT } from './events';
 import { showLyricSearch } from './LyricOptions';
 import { type OnlineVideo, StudioChips, StudioPanel, type StudioTab, VideoSlot, useMusicEngine, useSongInfo } from './MusicStudio';
-import { type SongColors, SongVisualizer, SongWave, decodeWave, standInWave, useCoverColors } from './MusicVisual';
+import { SongAura, type SongColors, SongVisualizer, SongWave, decodeWave, standInWave, useCoverColors } from './MusicVisual';
 import PlayerShortcutsHelp from './PlayerShortcutsHelp';
 import CarMode from './CarMode';
 import { above } from './focusAbove';
@@ -1409,8 +1409,8 @@ const useListWithDj = (queue: boolean, onToggleQueue: () => void) => {
 };
 
 /** Behind the player: the colors of the cover for a song, the blurred picture for a book or a video. */
-const PlayerBackdrop: FC<{ isSong: boolean, background?: string }> = ({ isSong, background }) => (isSong ? (
-    <div className='abp-aura' aria-hidden='true'><i /><i /><i /></div>
+const PlayerBackdrop: FC<{ isSong: boolean, background?: string, colors: SongColors }> = ({ isSong, background, colors }) => (isSong ? (
+    <SongAura colors={colors} />
 ) : (
     <>
         <div className='abp-bg' style={background ? { backgroundImage: `url("${background}")` } : undefined} />
@@ -1560,7 +1560,7 @@ const FullPlayer: FC<FullProps> = ({ view, state, queue, sleepLabel, sleepOn, on
     return (
         <div ref={rootRef} className='abp' role='dialog' aria-modal='true' aria-label={title} data-tv-modal style={songStyle(isSong, colors)}>
             {/* Background: the cover blurred, larger than the window so its soft edges never show */}
-            <PlayerBackdrop isSong={isSong} background={background} />
+            <PlayerBackdrop isSong={isSong} background={background} colors={colors} />
             <div className={panelClassOf(showSide, isSong && showSide, !!studio)}>
                 <header className='abp-top'>
                     <QueueButton on={queue} title={queueTitle} onClick={onToggleQueue} />

@@ -1724,54 +1724,47 @@ html.abp-open body {
     z-index: 1;
 }
 
-// The background takes the colors of the cover and changes smoothly with each song
+// The background takes the colors of the cover (see SongAura): painted once per song, the next one fades in over it
 .abp-aura {
     position: absolute;
     inset: 0;
     overflow: hidden;
-    background-color: var(--abp-song-deep, #1c1230);
-    transition: background-color 1.4s ease;
+    background-color: #1c1230;
+}
 
-    i {
-        position: absolute;
-        width: 90vmax;
-        height: 90vmax;
-        border-radius: 50%;
-        opacity: 0.55;
-        background-color: var(--abp-song-a, #ff5c8a);
-        mask-image: radial-gradient(closest-side, #000, transparent);
-        transition: background-color 1.4s ease;
-        animation: abpDrift 14s ease-in-out infinite alternate;
+.abp-aura-layer {
+    position: absolute;
+    inset: 0;
+
+    &.is-new {
+        animation: abpAuraIn 1.2s ease both;
+    }
+}
+
+@keyframes abpAuraIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+// With a mouse (a computer) the glows drift slowly; a phone keeps them still, so nothing is repainted while it plays
+@media (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    .abp-aura {
+        inset: -6%;
+        animation: abpDrift 18s ease-in-out infinite alternate;
+    }
+}
+
+// A phone: no blurring of what is behind the buttons and the panels (redone on each frame, it made the screen stutter)
+@media (pointer: coarse) {
+    .abp-round {
+        backdrop-filter: none;
+        background: rgba(20, 14, 32, 0.62);
     }
 
-    i:nth-child(1) {
-        top: -45vmax;
-        left: -30vmax;
-    }
-
-    i:nth-child(2) {
-        right: -35vmax;
-        bottom: -50vmax;
-        background-color: var(--abp-song-b, #9b6bff);
-        animation-duration: 18s;
-        animation-direction: alternate-reverse;
-    }
-
-    i:nth-child(3) {
-        top: 15%;
-        left: 30%;
-        width: 60vmax;
-        height: 60vmax;
-        opacity: 0.22;
-        background-color: var(--abp-song-b, #9b6bff);
-        animation-duration: 23s;
-    }
-
-    &::after {
-        content: '';
-        position: absolute;
-        inset: 0;
-        background: linear-gradient(180deg, rgba(8, 5, 16, 0.22), rgba(8, 5, 16, 0.62));
+    .abp-chapters,
+    .abp-side .abp-chapters {
+        backdrop-filter: none;
+        background: rgba(12, 8, 22, 0.84);
     }
 }
 
@@ -1960,7 +1953,7 @@ html.abp-open body {
     }
 
     .abp-fact.is-beating span,
-    .abp-aura i,
+    .abp-aura,
     .abp-seek-line::before,
     .abp-squiggle {
         animation: none;
@@ -2208,14 +2201,27 @@ html.abp-open body {
         }
     }
 
+    // As big as the height allows; the bars around it go 12% past the cover, so that room is kept on the sides too
+    // (the left edge of the screen cut them)
     .abp-stage.is-song {
-        --abp-size: min(52dvh, 300px, 34vw);
+        --abp-size: min(60dvh, 300px, 28vw);
+        margin-inline: calc(var(--abp-size) * 0.12);
     }
 
-    // With the list or a panel beside it the middle is narrower: a smaller cover leaves the controls their room
+    // With the list or a panel beside it the middle is narrower: the controls get closer and a bit smaller, so the
+    // cover can stay big
     .has-side .abp-stage.is-song,
     .has-studio .abp-stage.is-song {
-        --abp-size: min(30dvh, 18vw);
+        --abp-size: min(46dvh, 19vw);
+    }
+
+    .has-side .abp-controls {
+        gap: 4px;
+    }
+
+    .has-side .abp-play {
+        width: 60px;
+        height: 60px;
     }
 
     .abp-main .abp-songwave {

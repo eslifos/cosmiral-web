@@ -146,6 +146,60 @@ export const useCoverColors = (url?: string | null) => {
     return colors;
 };
 
+/** A color of the cover, see-through: "hsl(…)" or "#rrggbb" (the default ones). */
+const seeThrough = (color: string, alpha: number) => {
+    const hsl = /^hsl((.+))$/.exec(color);
+    if (hsl) return `hsl(${hsl[1]} / ${alpha})`;
+    if (/^#[0-9a-fA-F]{6}$/.test(color)) return color + Math.round(alpha * 255).toString(16).padStart(2, '0');
+    return color;
+};
+
+/** The glows of the background, in one painting: a darker veil over two big glows and a small one. */
+const auraOf = ([ a, b ]: SongColors) => [
+    'linear-gradient(180deg, rgba(8, 5, 16, 0.22), rgba(8, 5, 16, 0.62))',
+    `radial-gradient(circle at 14% 4%, ${seeThrough(a, 0.55)}, transparent 60%)`,
+    `radial-gradient(circle at 92% 100%, ${seeThrough(b, 0.55)}, transparent 62%)`,
+    `radial-gradient(circle at 60% 55%, ${seeThrough(b, 0.22)}, transparent 42%)`
+].join(', ');
+
+interface AuraLayer {
+    key: string;
+    colors: SongColors;
+}
+
+/**
+ * The background of a song, in the colors of its cover. Each song paints it once; a new song fades its own in over
+ * the last one. A phone does not repaint the whole screen on each frame (that showed as dark squares and jumps).
+ */
+export const SongAura: FC<{ colors: SongColors }> = ({ colors }) => {
+    const key = colors.join('|');
+    const [ layers, setLayers ] = useState<AuraLayer[]>(() => [ { key, colors } ]);
+    useEffect(() => {
+        setLayers(now => (now[now.length - 1]?.key === key ? now : [ ...now.slice(-1), { key, colors } ]));
+    }, [ key, colors ]);
+    const onShown = useCallback((e: React.AnimationEvent<HTMLDivElement>) => {
+        if (e.target !== e.currentTarget) return;
+        const shownKey = e.currentTarget.dataset.key;
+        setLayers(now => {
+            const at = now.findIndex(l => l.key === shownKey);
+            return at > 0 ? now.slice(at) : now;
+        });
+    }, []);
+    return (
+        <div className='abp-aura' aria-hidden='true'>
+            {layers.map((layer, index) => (
+                <div
+                    key={layer.key}
+                    data-key={layer.key}
+                    className={index > 0 ? 'abp-aura-layer is-new' : 'abp-aura-layer'}
+                    style={{ backgroundColor: layer.colors[2], backgroundImage: auraOf(layer.colors) }}
+                    onAnimationEnd={index > 0 ? onShown : undefined}
+                />
+            ))}
+        </div>
+    );
+};
+
 interface Spark {
     x: number;
     y: number;
