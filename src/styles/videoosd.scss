@@ -40,6 +40,8 @@
     z-index: 1;
     background: linear-gradient(180deg, rgba(16, 16, 16, 0.75) 0%, rgba(16, 16, 16, 0) 100%);
     backdrop-filter: none;
+    // The line under the page header of the theme would cross the picture
+    border-bottom: 0;
     color: #eee;
     height: 7.5em;
     pointer-events: none;

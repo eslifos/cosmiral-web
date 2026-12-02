@@ -39,6 +39,7 @@
     "playAccessValidation/plugin",
     "experimentalWarnings/plugin",
     "htmlAudioPlayer/plugin",
+    "appVideoPlayer/plugin",
     "htmlVideoPlayer/plugin",
     "photoPlayer/plugin",
     "comicsPlayer/plugin",
