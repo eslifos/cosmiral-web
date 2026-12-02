@@ -33,14 +33,44 @@ function isAndroidWebView() {
     return browser.android && /; wv\)/i.test(navigator.userAgent);
 }
 
+/**
+ * What the device decodes in hardware (MediaCapabilities: supported, smooth and power efficient), asked once when the
+ * app starts: a phone whose chip decodes 4K HEVC or AV1 plays them in the web player, as they are, instead of handing
+ * them to another player or having the server convert them. Unknown (null) until the answer arrives.
+ */
+const hardwareDecoding = { hevc4k: null, av1: null };
+
+function probeHardwareDecoding() {
+    // eslint-disable-next-line compat/compat -- checked: without it nothing is asked (unknown stays null)
+    const capabilities = typeof navigator !== 'undefined' ? navigator.mediaCapabilities : null;
+    if (!capabilities?.decodingInfo) return;
+    const probe = (key, codecs) => capabilities.decodingInfo({
+        type: 'media-source',
+        video: { contentType: `video/mp4; codecs="${codecs}"`, width: 3840, height: 2160, bitrate: 25000000, framerate: 24 }
+    }).then(result => {
+        hardwareDecoding[key] = !!(result.supported && result.smooth && result.powerEfficient);
+    }).catch(() => {
+        hardwareDecoding[key] = false;
+    });
+    probe('hevc4k', 'hvc1.2.4.L153.B0');
+    probe('av1', 'av01.0.12M.10');
+}
+
+probeHardwareDecoding();
+
+/** A phone or tablet (not a TV) whose chip decodes this in hardware: see hardwareDecoding. */
+function mobileDecodesInHardware(key) {
+    return browser.mobile && !browser.tv && hardwareDecoding[key] === true;
+}
+
 function canPlayAv1(videoTestElement) {
     if (browser.tizenVersion >= 5.5 || browser.web0sVersion >= 5) {
         return true;
     }
 
     if (browser.xboxOne) {
-        // webview2 on xbox may falsely report AV1 as supported
-        return false;
+        // webview2 on xbox may falsely report AV1 as supported; the Series X|S decode it in hardware
+        return !!browser.xboxSeries && !!videoTestElement.canPlayType?.('video/mp4; codecs="av01.0.15M.10"').replace(/no/, '');
     }
 
     // av1 main level 5.3
@@ -138,7 +168,8 @@ function canPlayDts(videoTestElement) {
 }
 
 function supportsEac3(videoTestElement) {
-    if (browser.tizen || browser.web0s) {
+    // The Xbox decodes Dolby Digital Plus (and sends it as it is to the receiver)
+    if (browser.tizen || browser.web0s || browser.xboxOne) {
         return true;
     }
 
@@ -559,7 +590,9 @@ export default function (options) {
         }
     }
 
-    let maxVideoWidth = browser.xboxOne ? window.screen?.width : null;
+    // The Xbox app reports its interface (1920 wide), not the video: a Series X|S plays 4K whatever the interface, so
+    // only the older Xbox One keeps that limit (4K was converted to 1080p on the server)
+    let maxVideoWidth = browser.xboxOne && !browser.xboxSeries ? window.screen?.width : null;
 
     if (options.maxVideoWidth) {
         maxVideoWidth = options.maxVideoWidth;
@@ -706,13 +739,15 @@ export default function (options) {
     const hlsInFmp4VideoCodecs = [];
 
     if (canPlayAv1(videoTestElement)
-        && (browser.safari || browser.tizen || browser.web0s || (!browser.mobile && (browser.edgeChromium || browser.firefox || browser.chrome || browser.opera)))) {
+        && (browser.safari || browser.tizen || browser.web0s || (!browser.mobile && (browser.edgeChromium || browser.firefox || browser.chrome || browser.opera))
+            // a phone whose chip decodes AV1 (no slow software decoding)
+            || mobileDecodesInHardware('av1'))) {
         // disable av1 on non-safari mobile browsers since it can be very slow software decoding
         hlsInFmp4VideoCodecs.push('av1');
     }
 
     if (canPlayHevc(videoTestElement, options)
-        && (browser.edgeChromium || browser.safari || browser.tizen || browser.web0s || (browser.chrome && (!browser.android || (browser.versionMajor >= 105 && !isAndroidWebView()))) || (browser.opera && !browser.mobile) || (browser.firefox && browser.versionMajor >= 134))) {
+        && (browser.edgeChromium || browser.safari || browser.tizen || browser.web0s || (browser.chrome && (!browser.android || (browser.versionMajor >= 105 && (!isAndroidWebView() || mobileDecodesInHardware('hevc4k'))))) || (browser.opera && !browser.mobile) || (browser.firefox && browser.versionMajor >= 134))) {
         // Chromium used to support HEVC on Android but not via MSE
         hlsInFmp4VideoCodecs.push('hevc');
     }
@@ -1214,6 +1249,12 @@ export default function (options) {
         hevcProfiles = 'main|main 10';
     }
 
+    // Xbox Series X|S: HEVC Main 10 up to 4K at 60 fps in hardware, whatever its WebView answers
+    if (browser.xboxSeries && maxHevcLevel < 183) {
+        maxHevcLevel = 183;
+        hevcProfiles = 'main|main 10';
+    }
+
     let maxAv1Level = 15; // level 5.3
     const av1Profiles = 'main'; // av1 main covers 4:2:0 8 & 10 bits
 
@@ -1257,6 +1298,13 @@ export default function (options) {
         hevcVideoRangeTypes += '|HDR10|HDR10Plus';
         vp9VideoRangeTypes += '|HDR10|HDR10Plus';
         av1VideoRangeTypes += '|HDR10|HDR10Plus';
+
+        // The Xbox Series decoder plays the HDR10 base of a Dolby Vision profile 8 file: it goes as it is, without the
+        // server converting the picture (4K films are often DV with HDR10 fallback)
+        if (browser.xboxSeries) {
+            hevcVideoRangeTypes += '|DOVIWithHDR10|DOVIWithHDR10Plus';
+            av1VideoRangeTypes += '|DOVIWithHDR10|DOVIWithHDR10Plus';
+        }
 
         if (browser.tizenVersion >= 3 || browser.vidaa || isWebOsWithoutDolbyVision) {
             // Tizen TV does not support Dolby Vision at all, but it can safely play the HDR fallback.

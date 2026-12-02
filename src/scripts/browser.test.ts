@@ -40,7 +40,15 @@ describe('Browser', () => {
     it('should identify Xbox devices', () => {
         const browser = detectBrowser('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36 Edg/142.0.0.0 WebView2 Xbox');
         expect(browser.xboxOne).toBe(true);
+        expect(browser.xboxSeries).toBeFalsy();
         expect(browser.tv).toBe(true);
+    });
+
+    it('should identify the Xbox Series (4K, HDR and AV1 in hardware)', () => {
+        const browser = detectBrowser('Mozilla/5.0 (Windows NT 10.0; Win64; x64; Xbox Series S) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36 Edg/150.0.0.0 WebView2 Xbox');
+        expect(browser.xboxOne).toBe(true);
+        expect(browser.xboxSeries).toBe(true);
+        expect(browser.edgeChromium).toBe(true);
     });
 
     it('should identify Samsung Tizen TV devices', () => {

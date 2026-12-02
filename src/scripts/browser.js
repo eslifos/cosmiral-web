@@ -283,6 +283,8 @@ export const detectBrowser = (userAgent = navigator.userAgent) => {
 
     browser.ps4 = normalizedUA.includes('playstation 4');
     browser.xboxOne = normalizedUA.includes('xbox');
+    // Xbox Series X|S: 4K, HDR and AV1 in hardware (the app says "Xbox Series S" or "Xbox Series X")
+    browser.xboxSeries = normalizedUA.includes('xbox series');
 
     browser.animate = typeof document !== 'undefined' && document.documentElement.animate != null;
     browser.hisense = normalizedUA.includes('hisense');

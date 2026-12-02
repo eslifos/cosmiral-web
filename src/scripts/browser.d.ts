@@ -18,6 +18,7 @@ declare namespace browser {
     export let tv: boolean;
     export let mobile: boolean;
     export let xboxOne: boolean;
+    export let xboxSeries: boolean;
     export let animate: boolean;
     export let hisense: boolean;
     export let tizen: boolean;
