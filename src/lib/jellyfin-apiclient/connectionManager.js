@@ -9,6 +9,7 @@ import { ajax } from 'utils/fetch';
 import { toApi, updateApiClientSdk } from 'utils/jellyfin-apiclient/compat';
 import { createApiClient } from 'utils/jellyfin-apiclient/createApiClient';
 import { equalsIgnoreCase } from 'utils/string';
+import { safeDecodeURIComponent } from 'utils/url';
 
 import { ConnectionMode } from './connectionMode';
 import { ConnectionState } from './connectionState';
@@ -25,6 +26,13 @@ function ensureSdk(apiClient, capabilities) {
     const api = apiClient._sdk;
     if (!api || api._reportsOnReconnect) return;
     api._reportsOnReconnect = true;
+    // The live connection names its device, as the requests do (the server cannot read headers on it): it joins the
+    // session the capabilities go to, so other devices can send this one something to play
+    const getUri = api.getUri.bind(api);
+    api.getUri = (url, params) => {
+        const deviceId = url === 'socket' ? apiClient.deviceId() : null;
+        return getUri(url, deviceId ? { ...params, deviceId: safeDecodeURIComponent(deviceId) } : params);
+    };
     const subscribe = api.subscribe.bind(api);
     let watching = false;
     api.subscribe = (types, handler) => {
