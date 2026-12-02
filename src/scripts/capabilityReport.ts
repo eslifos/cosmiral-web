@@ -98,6 +98,16 @@ export const buildCapabilityReport = async () => {
     return lines.join('\n');
 };
 
+/** Sends a text to the server's log (Dashboard > Logs, "upload_…"), as the signed in user. */
+export const sendToServerLog = async (text: string) => {
+    const apiClient = ServerConnections.currentApiClient();
+    const api = apiClient?.accessToken() ? ServerConnections.getApi(apiClient.serverId()) : undefined;
+    if (!api) throw new Error('no session');
+    await api.axiosInstance.post(`${api.basePath}/ClientLog/Document`, text, {
+        headers: { 'Content-Type': 'text/plain', Authorization: api.authorizationHeader }
+    });
+};
+
 let sent = false;
 
 /** Sends the report to the server's log once, when the app runs on an Xbox or the address asks for it. */
@@ -109,9 +119,7 @@ export const reportCapabilitiesOnce = () => {
     if (!api) return;
     sent = true;
     buildCapabilityReport()
-        .then(report => api.axiosInstance.post(`${api.basePath}/ClientLog/Document`, report, {
-            headers: { 'Content-Type': 'text/plain', Authorization: api.authorizationHeader }
-        }))
+        .then(sendToServerLog)
         .then(() => console.info('[capabilityReport] sent to the server log'))
         .catch(err => {
             sent = false;

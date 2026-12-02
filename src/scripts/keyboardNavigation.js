@@ -4,6 +4,8 @@
  */
 
 import browser from './browser';
+import { startGamepadLog } from './gamepadLog';
+import { arrowOfUnnamedKey, isSystemStickKey, markSystemStick } from './gamepadSystemStick';
 import inputManager from './inputManager';
 import layoutManager from '../components/layoutManager';
 import appSettings from './settings/appSettings';
@@ -81,7 +83,12 @@ const KeyAliases = {
     GamepadLeftThumbUp: 'ArrowUp',
     GamepadLeftThumbDown: 'ArrowDown',
     GamepadLeftThumbLeft: 'ArrowLeft',
-    GamepadLeftThumbRight: 'ArrowRight'
+    GamepadLeftThumbRight: 'ArrowRight',
+    // The names the Xbox WebView2 gives them (with the code of an arrow)
+    GamepadLeftThumbstickUp: 'ArrowUp',
+    GamepadLeftThumbstickDown: 'ArrowDown',
+    GamepadLeftThumbstickLeft: 'ArrowLeft',
+    GamepadLeftThumbstickRight: 'ArrowRight'
 };
 
 /**
@@ -102,6 +109,11 @@ const GamepadAsRemote = {
     GamepadLeftThumbDown: 'ArrowDown',
     GamepadLeftThumbLeft: 'ArrowLeft',
     GamepadLeftThumbRight: 'ArrowRight',
+    // The names the Xbox WebView2 gives them (with the code of an arrow)
+    GamepadLeftThumbstickUp: 'ArrowUp',
+    GamepadLeftThumbstickDown: 'ArrowDown',
+    GamepadLeftThumbstickLeft: 'ArrowLeft',
+    GamepadLeftThumbstickRight: 'ArrowRight',
     GamepadMenu: 'ContextMenu'
 };
 
@@ -114,7 +126,8 @@ const RemoteKeyCodes = { ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 
  * @return {string|undefined} Arrow key name (or ContextMenu).
  */
 export function remoteKeyOfGamepad(event) {
-    return GamepadAsRemote[KeyNames[event.keyCode]] || GamepadAsRemote[event.key];
+    // The stick of the Xbox may also come with the code of an arrow and no name: the arrow of its code
+    return GamepadAsRemote[event.key] || GamepadAsRemote[KeyNames[event.keyCode]] || arrowOfUnnamedKey(event);
 }
 
 const TRANSLATED = Symbol('gamepadTranslated');
@@ -127,6 +140,7 @@ const TRANSLATED = Symbol('gamepadTranslated');
 function translateGamepadKeys() {
     const translate = (e) => {
         if (e[TRANSLATED]) return;
+        if (e.isTrusted && isSystemStickKey(e)) markSystemStick();
         const key = remoteKeyOfGamepad(e);
         if (!key) return;
         e.preventDefault();
@@ -140,6 +154,9 @@ function translateGamepadKeys() {
     window.addEventListener('keydown', translate, true);
     window.addEventListener('keyup', translate, true);
 }
+
+// On the Xbox, what the controller sends goes to the server's log (seen before it is translated)
+if (browser.xboxOne) startGamepadLog();
 
 // From the start of the app: before the listeners of the screens
 translateGamepadKeys();

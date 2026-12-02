@@ -1,19 +1,25 @@
 /**
- * The left stick of a game controller moves the focus like the arrows. In the Xbox app (WebView2) the D-pad already
- * arrives as keys, but the stick sends nothing: it is read here from the controller itself (Gamepad API), only its
- * axes, so the D-pad and the buttons are never doubled.
+ * The left stick of a game controller moves the focus like the arrows, when the system does not send it as keys.
+ * The Xbox WebView2 usually sends it itself ("GamepadLeftThumbstickDown", translated in keyboardNavigation): then this
+ * stays quiet. Otherwise it is read here from the controller (Gamepad API), only its axes, so the D-pad and the
+ * buttons are never doubled.
  *
- * Tilting it moves one step; holding it repeats, a little faster the longer it is held. If the system ever sends the
- * stick as keys itself, this stops, so it never moves twice.
+ * Tilting it moves one step; holding it repeats, a little faster the longer it is held. The first step waits a moment
+ * to see whether the system sends the key itself, so it never moves twice.
  */
+import { isSystemStickKey, markSystemStick, systemSendsStick } from './gamepadSystemStick';
 
 /** How far the stick must lean to count, and how close to the middle to count as let go. */
 const PRESS = 0.6;
 const RELEASE = 0.35;
+/** How long the system has to send the stick as a key itself, before it is moved from here. */
+const SYSTEM_WAIT_MS = 120;
 /** Wait before repeating, and the pace of the repeat (it speeds up to the fastest). */
-const FIRST_REPEAT_MS = 420;
-const REPEAT_MS = 170;
-const FASTEST_REPEAT_MS = 90;
+const FIRST_REPEAT_MS = 550;
+const REPEAT_MS = 240;
+const FASTEST_REPEAT_MS = 140;
+/** Buttons of the D-pad in a standard controller (up, down, left, right). */
+const DPAD_BUTTONS = [ 12, 13, 14, 15 ];
 
 type Direction = 'ArrowUp' | 'ArrowDown' | 'ArrowLeft' | 'ArrowRight';
 
@@ -34,64 +40,81 @@ const sendKey = (type: 'keydown' | 'keyup', key: Direction, repeat: boolean) => 
     (document.activeElement || document.body).dispatchEvent(event);
 };
 
+// eslint-disable-next-line compat/compat -- only called once getGamepads is known to be there
+const pads = () => [ ...navigator.getGamepads() ].filter((pad): pad is Gamepad => !!pad?.connected);
+
 let started = false;
-let systemSendsStick = false;
 
 /** Starts reading the stick (once). */
 export function startGamepadStick() {
     if (started || typeof navigator.getGamepads !== 'function') return;
     started = true;
 
-    // The stick as keys from the system (GamepadLeftThumbstick…): then it already moves the focus
-    window.addEventListener('keydown', e => {
-        if (e.key.startsWith('GamepadLeftThumb')) systemSendsStick = true;
-    }, true);
-
-    let held: Direction | null = null;
+    /** The direction leaning, since when, and whether its key was sent (from here). */
+    let leaning: Direction | null = null;
+    let leaningSince = 0;
+    let sent = false;
     let nextAt = 0;
     let repeats = 0;
     let frame = 0;
 
+    // A real arrow while the stick leans and no D-pad button is down: the system sends the stick itself
+    window.addEventListener('keydown', e => {
+        if (!e.isTrusted || !leaning || systemSendsStick()) return;
+        const dpadDown = pads().some(pad => DPAD_BUTTONS.some(i => pad.buttons[i]?.pressed));
+        if (!dpadDown && (e.key.startsWith('Arrow') || isSystemStickKey(e))) markSystemStick();
+    }, true);
+
     const release = () => {
-        if (held) sendKey('keyup', held, false);
-        held = null;
+        if (leaning && sent) sendKey('keyup', leaning, false);
+        leaning = null;
+        sent = false;
         repeats = 0;
     };
 
     const poll = (now: number) => {
         frame = requestAnimationFrame(poll);
-        if (systemSendsStick || document.hidden) {
+        if (systemSendsStick()) {
+            release();
+            cancelAnimationFrame(frame);
+            frame = 0;
+            return;
+        }
+        if (document.hidden) {
             release();
             return;
         }
         // The stick of any controller that is leaning (the first one found)
         let direction: Direction | null = null;
-        // eslint-disable-next-line compat/compat -- checked when starting
-        for (const pad of navigator.getGamepads()) {
-            if (!pad?.connected || pad.axes.length < 2) continue;
-            direction = stickDirection(pad.axes[0], pad.axes[1], held);
+        for (const pad of pads()) {
+            if (pad.axes.length < 2) continue;
+            direction = stickDirection(pad.axes[0], pad.axes[1], leaning);
             if (direction) break;
         }
 
-        if (direction !== held) {
+        if (direction !== leaning) {
             release();
-            if (direction) {
-                held = direction;
-                sendKey('keydown', direction, false);
-                nextAt = now + FIRST_REPEAT_MS;
-            }
-        } else if (held && now >= nextAt) {
+            leaning = direction;
+            leaningSince = now;
+            return;
+        }
+        if (!leaning) return;
+        if (!sent) {
+            if (now - leaningSince < SYSTEM_WAIT_MS) return;
+            sent = true;
+            sendKey('keydown', leaning, false);
+            nextAt = leaningSince + FIRST_REPEAT_MS;
+        } else if (now >= nextAt) {
             repeats++;
-            sendKey('keydown', held, true);
-            nextAt = now + Math.max(FASTEST_REPEAT_MS, REPEAT_MS - repeats * 10);
+            sendKey('keydown', leaning, true);
+            nextAt = now + Math.max(FASTEST_REPEAT_MS, REPEAT_MS - repeats * 15);
         }
     };
 
     // Reads only while a controller is there
     const update = () => {
-        // eslint-disable-next-line compat/compat -- checked when starting
-        const any = [ ...navigator.getGamepads() ].some(pad => pad?.connected);
-        if (any && !frame) frame = requestAnimationFrame(poll);
+        const any = pads().length > 0;
+        if (any && !frame && !systemSendsStick()) frame = requestAnimationFrame(poll);
         if (!any && frame) {
             cancelAnimationFrame(frame);
             frame = 0;
