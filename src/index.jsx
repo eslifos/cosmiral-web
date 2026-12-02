@@ -27,6 +27,7 @@ import browser from './scripts/browser';
 import keyboardNavigation from './scripts/keyboardNavigation';
 import { installKeyboardField } from './scripts/keyboardField';
 import { installTvModals } from './scripts/tvModals';
+import { reportCapabilitiesOnce } from './scripts/capabilityReport';
 import { keepUsersInApp } from './scripts/externalLinks';
 import { getPlugins } from './scripts/settings/webSettings';
 import taskButton from './scripts/taskbutton';
@@ -209,6 +210,11 @@ build: ${__JF_BUILD_VERSION__}`);
     installTvModals();
     installKeyboardField();
     autoFocuser.enable();
+
+    // Xbox (or ?capacidades): what it plays goes to the server log, once, after the first screen has loaded
+    const reportSoon = () => setTimeout(reportCapabilitiesOnce, 20000);
+    reportSoon();
+    Events.on(ServerConnections, 'localusersignedin', reportSoon);
 }
 
 function loadFonts() {
