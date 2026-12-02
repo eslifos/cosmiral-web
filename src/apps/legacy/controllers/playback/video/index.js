@@ -339,7 +339,9 @@ export default function (view) {
         // If no focus element is provided, try to keep current focus if it's valid,
         // otherwise default to pause button
         const currentFocus = focusElement || document.activeElement;
-        if (!currentFocus || !focusManager.isCurrentlyFocusable(currentFocus)) {
+        // A key pressed while the video was opening may have left the focus on the screen behind it (hidden): the
+        // controls take it back, or the remote moves something nobody sees
+        if (!currentFocus || !view.contains(currentFocus) || !focusManager.isCurrentlyFocusable(currentFocus)) {
             focusElement = osdBottomElement.querySelector('.btnPause');
         }
 
