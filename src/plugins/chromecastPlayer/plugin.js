@@ -691,7 +691,9 @@ class ChromecastPlayer {
                 'SetAudioStreamIndex',
                 'SetSubtitleStreamIndex',
                 'DisplayContent',
-                'SetRepeatMode'
+                'SetRepeatMode',
+                // Disconnecting can close Jellyfin on the TV too, instead of leaving it open on "Ready to cast"
+                'EndSession'
             ]
         };
     }
