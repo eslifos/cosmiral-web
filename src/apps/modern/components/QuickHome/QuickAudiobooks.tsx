@@ -7,14 +7,15 @@
 import { useQuery } from '@tanstack/react-query';
 import React, { type FC, type TouchEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import layoutManager from 'components/layoutManager';
 import { playbackManager } from 'components/playback/playbackmanager';
 import { useApi } from 'hooks/useApi';
 import globalize from 'lib/globalize';
 import { queryClient } from 'utils/query/queryClient';
 
-import { GenresSection } from '../HomeFeed/feedParts';
-import { Card, type HomeCard, Lazy, Row, Spotlight, get, href, imageUrl } from './parts';
-import { useTvRows } from './useTvRows';
+import { useGenres } from '../HomeFeed/feedParts';
+import { Card, type HomeCard, Lazy, Row, Spotlight, get, hashColor, href, imageUrl } from './parts';
+import { focusSection, useTvRows } from './useTvRows';
 
 import './quickAudiobooks.scss';
 import { prefersReducedMotion, scrollBehavior } from 'utils/reducedMotion';
@@ -132,6 +133,10 @@ const bookTitle = (full?: string | null) => {
     return text || name;
 };
 
+/** Narrators come as the store writes them: "Narrado por: Luis Grau" is shown as "Luis Grau". */
+const NARRATOR_PREFIX = /^\s*(narrad[oa]s?|le[íi]d[oa]s?|narrated|read)\s+(por|by)\s*:?\s*/i;
+export const personName = (name?: string | null) => (name ?? '').replace(NARRATOR_PREFIX, '').trim() || (name ?? '');
+
 const toCard = (book: AbBook, line?: string): HomeCard => ({
     Id: book.Id,
     Name: bookTitle(book.Name),
@@ -234,7 +239,7 @@ const AbHero: FC<{ slides: Slide[], home: AbHome, serverId?: string }> = ({ slid
                     <h2 className='qh-hero-title'>{bookTitle(book.Name)}</h2>
                     <div className='qh-hero-meta'>
                         {book.Author && <span>{book.Author}</span>}
-                        {book.Narrator && <span>🎙 {book.Narrator}</span>}
+                        {book.Narrator && <span>🎙 {personName(book.Narrator)}</span>}
                         {book.RunTimeTicks > 0 && <span>{hoursText(book.RunTimeTicks)}</span>}
                     </div>
                     {progress ? (
@@ -315,30 +320,62 @@ const ListenCard: FC<{ progress: AbProgress, book: AbBook, serverId?: string }> 
     );
 };
 
-/** Chips of sagas, authors or narrators; the books of the chosen one below. */
-const ShelfPicker: FC<{ title: string, hint?: string, accent: string, shelves: AbShelf[], books: Map<string, AbBook>, saga?: boolean, serverId?: string }> = ({ title, hint, accent, shelves, books, saga, serverId }) => {
+/**
+ * Chips of sagas, authors or narrators; the books of the chosen one below. Two rows for the remote: the chips (the
+ * one with the focus is the one chosen, its books show below at once) and its books.
+ */
+const ShelfPicker: FC<{ title: string, hint?: string, accent: string, shelves: AbShelf[], books: Map<string, AbBook>, saga?: boolean, people?: boolean, serverId?: string }> = ({ title, hint, accent, shelves, books, saga, people, serverId }) => {
     const { api } = useApi();
     const [ active, setActive ] = useState(0);
-    const onPick = useCallback((e: React.MouseEvent<HTMLButtonElement>) => setActive(Number(e.currentTarget.dataset.index ?? 0)), []);
+    const onPick = useCallback((e: React.SyntheticEvent<HTMLButtonElement>) => setActive(Number(e.currentTarget.dataset.index ?? 0)), []);
     const shelf = shelves[Math.min(active, shelves.length - 1)];
     if (!api || !shelf) return null;
     const items = shelf.ItemIds.map(i => books.get(norm(i))).filter((b): b is AbBook => !!b);
     return (
-        <section className='qh-row ab-shelf' data-focus-row='' style={{ '--qh-accent': accent } as React.CSSProperties}>
+        <section className='qh-row ab-shelf' style={{ '--qh-accent': accent } as React.CSSProperties}>
             <header className='qh-row-head'>
                 <h3 className='qh-row-title'>{title}</h3>
                 {hint && <span className='qh-row-hint'>{hint}</span>}
             </header>
-            <div className='ab-chips'>
+            <div className='ab-chips' data-focus-row='' data-row-scroller='' role='tablist' aria-label={title}>
                 {shelves.map((s, i) => (
-                    <button key={s.Name} type='button' data-index={i} className={s === shelf ? 'ab-chip is-active' : 'ab-chip'} onClick={onPick}>
-                        <span className='ab-chip-name'>{s.Name}</span>
+                    <button
+                        key={s.Name}
+                        type='button'
+                        role='tab'
+                        aria-selected={s === shelf}
+                        data-index={i}
+                        className={s === shelf ? 'ab-chip is-active' : 'ab-chip'}
+                        onClick={onPick}
+                        onFocus={layoutManager.tv ? onPick : undefined}
+                    >
+                        <span className='ab-chip-name'>{people ? personName(s.Name) : s.Name}</span>
                         <small>{saga && s.Finished > 0 ? globalize.translate('AbSagaFinished', s.Finished, s.Count) : globalize.translate('AbStatsBooks', s.Count)}</small>
                     </button>
                 ))}
             </div>
-            <div key={shelf.Name} className='qh-scroller ab-fade'>
-                {items.map((b, i) => <Card key={b.Id} api={api} card={toCard(b, saga ? globalize.translate('AbBookN', i + 1) : undefined)} shape='square' serverId={serverId} />)}
+            <div className='qh-row-frame' data-focus-row=''>
+                <div key={shelf.Name} className='qh-scroller ab-fade' role='tabpanel'>
+                    {items.map((b, i) => <Card key={b.Id} api={api} card={toCard(b, saga ? globalize.translate('AbBookN', i + 1) : undefined)} shape='square' serverId={serverId} />)}
+                </div>
+            </div>
+        </section>
+    );
+};
+
+/** The genres of the library, as on the home screen: tiles in two lines that the remote goes through. */
+const AbGenres: FC<{ libraryId: string }> = ({ libraryId }) => {
+    const { data: genres } = useGenres(libraryId, false);
+    if (!genres?.length) return null;
+    return (
+        <section className='qh-row ab-genres' data-focus-row=''>
+            <header className='qh-row-head'><h3 className='qh-row-title'>{globalize.translate('HfGenres')}</h3></header>
+            <div className='qh-genre-list' data-row-scroller=''>
+                {genres.map(g => (
+                    <a key={g.Id} className='qh-genre' href={`#/genre?genreId=${g.Id}&parentId=${libraryId}`} style={{ '--qh-genre': hashColor(g.Name ?? '') } as React.CSSProperties}>
+                        <span className='qh-genre-name'>{g.Name}</span>
+                    </a>
+                ))}
             </div>
         </section>
     );
@@ -382,11 +419,20 @@ const QuickAudiobooks: FC<{ libraryId: string, name?: string }> = ({ libraryId, 
 
     const onJump = useCallback((e: React.MouseEvent<HTMLButtonElement>) => {
         const target = e.currentTarget.dataset.target;
-        if (target) document.getElementById(target)?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
+        const section = target ? document.getElementById(target) : null;
+        if (!section) return;
+        // TV: the remote goes there too (its first book), not only the page
+        if (layoutManager.tv) {
+            // A section further down is drawn once it is near the screen
+            section.scrollIntoView({ block: 'center' });
+            focusSection(section);
+        } else {
+            section.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
+        }
     }, []);
 
     if (!api || !home) {
-        return <div ref={root} className='qh qh-loading' aria-busy='true'><div className='qh-skeleton-hero' /><div className='qh-skeleton-row' /><div className='qh-skeleton-row' /></div>;
+        return <div ref={root} data-tv-own-scroll='' className='qh qh-loading' aria-busy='true'><div className='qh-skeleton-hero' /><div className='qh-skeleton-row' /><div className='qh-skeleton-row' /></div>;
     }
 
     const listening = home.Continue
@@ -414,11 +460,11 @@ const QuickAudiobooks: FC<{ libraryId: string, name?: string }> = ({ libraryId, 
     const moods = MOODS.filter(m => present[m.id]);
 
     return (
-        <div ref={root} className='qh qh-library ab-page' style={{ '--qh-accent': '#ff7a59' } as React.CSSProperties}>
+        <div ref={root} data-tv-own-scroll='' className='qh qh-library ab-page' style={{ '--qh-accent': '#ff7a59' } as React.CSSProperties}>
             {slides.length > 0 ? <AbHero slides={slides} home={home} serverId={serverId} /> : <div className='qh-library-top' />}
 
             {moods.length > 1 && (
-                <nav className='qh-jump ab-moods' aria-label={name}>
+                <nav className='qh-jump ab-moods' aria-label={name} data-focus-row='' data-row-scroller=''>
                     {moods.map(m => (
                         <button key={m.id} type='button' className='qh-chip' data-target={m.id} style={{ '--qh-chip': m.color } as React.CSSProperties} onClick={onJump}>
                             <span aria-hidden='true'>{m.icon}</span> {globalize.translate(m.label)}
@@ -473,12 +519,12 @@ const QuickAudiobooks: FC<{ libraryId: string, name?: string }> = ({ libraryId, 
 
             {home.Narrators.length > 0 && (
                 <Lazy id='ab-voices' height={360}>
-                    <ShelfPicker title={globalize.translate('AbNarrators')} hint={globalize.translate('AbNarratorsHelp')} accent='#ff5c8a' shelves={home.Narrators} books={books} serverId={serverId} />
+                    <ShelfPicker title={globalize.translate('AbNarrators')} hint={globalize.translate('AbNarratorsHelp')} accent='#ff5c8a' shelves={home.Narrators} books={books} people serverId={serverId} />
                 </Lazy>
             )}
 
             <Lazy height={200}>
-                <div className='ab-genres'><GenresSection parentId={libraryId} /></div>
+                <AbGenres libraryId={libraryId} />
             </Lazy>
 
             {home.Finished.length > 0 && (

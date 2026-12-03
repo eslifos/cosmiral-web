@@ -71,9 +71,12 @@ export const dialogOpen = () => isStartingPlayback()
     || [ ...document.querySelectorAll('.dialogContainer .dialog.opened, [role="dialog"], [role="menu"], .MuiPopover-root') ]
         .some(el => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden');
 
+/** What scrolls sideways inside a row: its cards, or a strip of chips marked with data-row-scroller. */
+const ROW_SCROLLERS = '.qh-scroller, [data-row-scroller]';
+
 /** Sideways only: the item whole inside its row (the page itself is scrolled apart). */
 const revealInRow = (item: HTMLElement, behavior: ScrollBehavior) => {
-    const scroller = item.parentElement?.closest<HTMLElement>('.qh-scroller');
+    const scroller = item.parentElement?.closest<HTMLElement>(ROW_SCROLLERS);
     if (!scroller) return;
     const box = scroller.getBoundingClientRect();
     const rect = item.getBoundingClientRect();
@@ -82,30 +85,70 @@ const revealInRow = (item: HTMLElement, behavior: ScrollBehavior) => {
     else if (rect.right > box.right - margin) scroller.scrollBy({ left: rect.right - box.right + margin, behavior });
 };
 
+/** Focuses an item of a row and brings it into view (first: the first row of the page, the banner). */
+const show = (row: Element, item: HTMLElement, first: boolean) => {
+    item.focus({ preventScroll: true });
+    const behavior = scrollBehavior();
+    // The first row (the banner) shows the top of the page; any other row goes to the middle of the screen
+    if (first) window.scrollTo({ top: 0, behavior });
+    // A banner that stays on top (the home screen): the row goes right below it, not under it
+    const hero = first ? null : row.closest('.qh')?.querySelector<HTMLElement>('.qh-hero');
+    if (hero && getComputedStyle(hero).position === 'sticky') {
+        revealInRow(item, behavior);
+        // The title of its section is seen with it (a row of chips, or of books, under the title of their section)
+        const head = row.closest('section')?.querySelector('.qh-row-head');
+        const rowTop = Math.min(row.getBoundingClientRect().top, head?.getBoundingClientRect().top ?? Infinity) + window.scrollY;
+        const itemBottom = item.getBoundingClientRect().bottom + window.scrollY;
+        // The row's title right under the banner; if the row is taller than what is left, its item whole
+        const top = Math.max(rowTop - hero.offsetHeight - 8, itemBottom + 24 - window.innerHeight);
+        window.scrollTo({ top: Math.max(0, top), behavior });
+        return;
+    }
+    revealInRow(item, behavior);
+    item.scrollIntoView({ block: first ? 'nearest' : 'center', inline: 'nearest', behavior });
+};
+
+/**
+ * TV: the focus on the first item of a section (a shortcut to it, e.g. the chips "Short listens", "Authors"), once
+ * it is drawn: a section further down may still be waiting to be drawn.
+ */
+export const focusSection = (section: Element | null) => {
+    if (!section) return;
+    const started = Date.now();
+    const poll = () => {
+        const row = section.matches(ROW_SELECTOR) ? section : [ ...section.querySelectorAll(ROW_SELECTOR) ].find(r => rowItems(r).length);
+        const item = row ? rowItems(row)[0] : undefined;
+        if (row && item) show(row, item, false);
+        else if (Date.now() - started < LOAD_WAIT_MS) window.setTimeout(poll, 100);
+    };
+    poll();
+};
+
+/**
+ * Up from the first row: what is above it on screen, out of the rows and the TV menu (the tabs of a library), the
+ * closest to it sideways. Null when there is nothing there (the app's own navigation goes on).
+ */
+const aboveFirstRow = (firstRow: Element, active: HTMLElement | null) => {
+    const top = (rowItems(firstRow)[0] ?? firstRow).getBoundingClientRect().top;
+    const from = active?.getBoundingClientRect();
+    const x = from ? from.left + from.width / 2 : 0;
+    const candidates = [ ...document.querySelectorAll<HTMLElement>(ITEM_SELECTOR) ].filter(el => {
+        if (el.closest(ROW_SELECTOR) || el.closest('[data-tv-menu]') || el.matches(NOT_ITEMS) || !isShown(el)) return false;
+        const rect = el.getBoundingClientRect();
+        return rect.width > 0 && rect.bottom > 0 && rect.bottom <= top + 4;
+    });
+    const distance = (el: HTMLElement) => {
+        const rect = el.getBoundingClientRect();
+        return Math.abs(rect.left + rect.width / 2 - x) + (top - rect.bottom);
+    };
+    return candidates.reduce<HTMLElement | null>((best, el) => (!best || distance(el) < distance(best) ? el : best), null);
+};
+
 export const useTvRows = (rootRef: RefObject<HTMLElement>) => {
     useEffect(() => {
         if (!layoutManager.tv) return;
         const remembered = new WeakMap<Element, HTMLElement>();
         let waiting = false;
-
-        const show = (row: Element, item: HTMLElement, first: boolean) => {
-            item.focus({ preventScroll: true });
-            const behavior = scrollBehavior();
-            // The first row (the banner) shows the top of the page; any other row goes to the middle of the screen
-            if (first) window.scrollTo({ top: 0, behavior });
-            // A banner that stays on top (the home screen): the row goes right below it, not under it
-            const hero = first ? null : row.closest('.qh')?.querySelector<HTMLElement>('.qh-hero');
-            if (hero && getComputedStyle(hero).position === 'sticky') {
-                revealInRow(item, behavior);
-                const rowTop = row.getBoundingClientRect().top + window.scrollY;
-                const itemBottom = item.getBoundingClientRect().bottom + window.scrollY;
-                // The row's title right under the banner; if the row is taller than what is left, its item whole
-                const top = Math.max(rowTop - hero.offsetHeight - 8, itemBottom + 24 - window.innerHeight);
-                window.scrollTo({ top: Math.max(0, top), behavior });
-                return;
-            }
-            item.scrollIntoView({ block: first ? 'nearest' : 'center', inline: 'nearest', behavior });
-        };
 
         const enterRow = (row: Element, rows: Element[]) => {
             const items = rowItems(row);
@@ -149,13 +192,19 @@ export const useTvRows = (rootRef: RefObject<HTMLElement>) => {
          * Up / down: the next row. Returns false when there is none in the page (above the first row, below the
          * last one): then the app's usual navigation takes the key (the header of the app, the bar at the bottom).
          */
-        const moveToRow = (root: HTMLElement, row: Element, rows: Element[], direction: Direction) => {
+        const moveToRow = (root: HTMLElement, row: Element, rows: Element[], direction: Direction, active: HTMLElement | null) => {
             const target = rows[rows.indexOf(row) + (direction === 'down' ? 1 : -1)];
             if (target) {
                 enterRow(target, rows);
                 return true;
             }
-            return direction === 'down' && bringNextRow(root, row);
+            if (direction === 'down') return bringNextRow(root, row);
+            // Above the first row, what is over it (the tabs of a library): the app's own navigation went sideways,
+            // from one small cover of the banner to the next
+            const above = aboveFirstRow(row, active);
+            if (!above) return false;
+            above.focus();
+            return true;
         };
 
         /** The page on screen (hidden pages stay in the document); its root changes once it has loaded. */
@@ -193,7 +242,7 @@ export const useTvRows = (rootRef: RefObject<HTMLElement>) => {
             } else if (direction === 'left' || direction === 'right') {
                 e.preventDefault();
                 moveInRow(row, rows, active, direction);
-            } else if (moveToRow(root, row, rows, direction)) {
+            } else if (moveToRow(root, row, rows, direction, active)) {
                 e.preventDefault();
             }
         };

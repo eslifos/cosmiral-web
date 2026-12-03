@@ -739,7 +739,7 @@ export const Spotlight: FC<{ api: Api, items: HomeCard[], title: string, accent?
                 <h3 className='qh-row-title'>{title}</h3>
                 <span className='qh-row-hint'>{globalize.translate('HfSpotlightHelp')}</span>
             </header>
-            <div ref={spot} className='qh-spot' {...{ [ITEM_ATTRIBUTE]: item.Id }}>
+            <div ref={spot} className={item.BackdropTag ? 'qh-spot' : 'qh-spot qh-spot-cover-only'} {...{ [ITEM_ATTRIBUTE]: item.Id }}>
                 {item.BackdropTag ? (
                     <img
                         key={item.Id}

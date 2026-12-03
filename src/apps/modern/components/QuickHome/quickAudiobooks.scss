@@ -339,6 +339,55 @@
     margin-bottom: 24px;
 }
 
+/* ---------- TV ---------- */
+
+// The banner stays on top in half the screen (quickHome.scss): all of it fits there, below the library's tabs
+.layout-tv .qh .ab-hero {
+    .ab-hero-inner {
+        height: 100%;
+        padding: 108px var(--qh-gutter) 36px;
+    }
+
+    .ab-hero-note {
+        margin-bottom: 8px;
+    }
+
+    .qh-hero-title {
+        display: -webkit-box;
+        overflow: hidden;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 1;
+        line-clamp: 1;
+        margin-bottom: 6px;
+        font-size: 2.6rem;
+    }
+
+    .qh-hero-overview {
+        -webkit-line-clamp: 2;
+        line-clamp: 2;
+        margin-bottom: 14px;
+    }
+
+    .ab-hero-progress {
+        margin-bottom: 14px;
+    }
+
+    // The library's numbers: on the TV, the room goes to the book
+    .ab-stats {
+        display: none;
+    }
+
+    // The cover with its record, and the small covers to choose another book right below it
+    .ab-hero-art {
+        width: 270px;
+        margin-bottom: 92px;
+    }
+
+    .qh-hero-picks {
+        bottom: 16px;
+    }
+}
+
 /* ---------- Phones ---------- */
 
 @media (max-width: 760px) {
