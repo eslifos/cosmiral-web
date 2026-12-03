@@ -2129,7 +2129,8 @@ html.abp-open body {
         }
     }
 
-    .abp-panel:has(.abp-top > .abp-radio) .abp-stage.is-song {
+    // Only with nothing open below: an open part (lyrics, analysis) makes the cover smaller still (see .has-side)
+    .abp-panel:not(.has-side):has(.abp-top > .abp-radio) .abp-stage.is-song {
         --abp-size: max(140px, min(37dvh, 72vw, calc((100dvh - 540px) / 1.24)));
     }
 
