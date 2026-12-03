@@ -231,7 +231,10 @@ export default class ConnectionManager {
 
         function afterConnected(apiClient, options = {}) {
             if (options.reportCapabilities !== false) {
-                apiClient.reportCapabilities(capabilities);
+                // The live connection reports them again when it opens
+                Promise.resolve(apiClient.reportCapabilities(capabilities)).catch(err => {
+                    console.warn('[connectionManager] capabilities not reported', err);
+                });
             }
             apiClient.enableAutomaticBitrateDetection = false;
         }

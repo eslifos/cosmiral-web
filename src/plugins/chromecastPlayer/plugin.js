@@ -624,7 +624,8 @@ class ChromecastPlayer {
                 initializeChromecast.call(this);
             });
 
-            if (ServerConnections.currentUserId) {
+            // The plugins load after the sign-in (the Home comes first): start with the user already in
+            if (ServerConnections.currentApiClient()?.getCurrentUserId()) {
                 initializeChromecast.call(this);
             }
         });
