@@ -258,6 +258,8 @@ html.abp-open body {
     color: #fff;
     background: #0e0a1a;
     overflow: hidden;
+    // Not a box that scrolls: going to a button at the bottom never moves the whole player (and its top) out of view
+    overflow: clip;
     animation: abpOpen 0.35s ease-out;
 }
 
@@ -288,13 +290,14 @@ html.abp-open body {
     height: 100%;
     max-height: 900px;
     display: grid;
-    grid-template-columns: 1fr;
+    // Never wider than the screen: a long name (a radio, a song) is cut with "…" instead of pushing all to the right
+    grid-template-columns: minmax(0, 1fr);
     // The middle never makes the panel taller than the screen: it scrolls inside (see .abp-main)
     grid-template-rows: auto minmax(0, 1fr);
     padding: max(12px, env(safe-area-inset-top, 0px)) 20px max(16px, env(safe-area-inset-bottom, 0px));
 
     &.has-chapters {
-        grid-template-columns: 1fr 340px;
+        grid-template-columns: minmax(0, 1fr) 340px;
         column-gap: 28px;
     }
 }
@@ -1030,8 +1033,8 @@ html.abp-open body {
 
 @media (max-width: 860px) {
     .abp-panel.has-chapters {
-        grid-template-columns: 1fr;
-        grid-template-rows: auto 1fr;
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto minmax(0, 1fr);
     }
 
     // The parts come up from the bottom, over the player
@@ -2104,8 +2107,30 @@ html.abp-open body {
 /* ---------- Phones: the cover keeps the same show with less work ---------- */
 
 @media (max-width: 600px) {
+    // As big as the height leaves after the rest (about 410px, and the 12% of its bars above and below): the middle
+    // fits without scrolling, so the bars at its top are never cut
     .abp-stage.is-song {
-        --abp-size: min(37vh, 72vw);
+        --abp-size: max(140px, min(37dvh, 72vw, calc((100dvh - 495px) / 1.24)));
+    }
+
+    // A radio: its name and its DJ get a row of their own under the buttons, instead of being squeezed between them
+    .abp-top:has(> .abp-radio) {
+        flex-wrap: wrap;
+        row-gap: 8px;
+        justify-content: flex-start;
+
+        > .abp-keys {
+            margin-inline-start: auto;
+        }
+
+        > .abp-radio {
+            order: 1;
+            flex: 1 0 100%;
+        }
+    }
+
+    .abp-panel:has(.abp-top > .abp-radio) .abp-stage.is-song {
+        --abp-size: max(140px, min(37dvh, 72vw, calc((100dvh - 540px) / 1.24)));
     }
 
     // One row that slides: the buttons do not take the room of the cover
