@@ -561,24 +561,31 @@ const TvLandscapeCard: FC<{ api: Api, card: HomeCard, serverId?: string }> = ({ 
     );
 };
 
+/** The picture of a card; without one, its name on a colour of its own (never a broken image). */
+const PosterImage: FC<{ api: Api, card: HomeCard, wide: boolean }> = ({ api, card, wide }) => (card.PrimaryTag ? (
+    <img
+        src={imageUrl(api, card.Id, 'Primary', card.PrimaryTag, wide ? 400 : 180)}
+        srcSet={srcSet(api, card.Id, 'Primary', card.PrimaryTag, wide ? WIDE_WIDTHS : POSTER_WIDTHS)}
+        sizes={wide ? '(max-width: 600px) 72vw, 300px' : '(max-width: 600px) 34vw, 180px'}
+        alt=''
+        loading='lazy'
+        decoding='async'
+    />
+) : (
+    <span className='qh-plain' style={{ '--qh-plain': hashColor(card.Name) } as React.CSSProperties} aria-hidden='true'>{card.Name}</span>
+));
+
 export const Card: FC<{ api: Api, card: HomeCard, shape: Shape, serverId?: string, rank?: number }> = ({ api, card, shape, serverId, rank }) => {
     const wide = shape === 'wide';
     const look = shape === 'poster' && SQUARE_TYPES.has(card.Type) ? 'square' : shape;
     // TV: the rows of titles are landscape, with the logo (the Top 10 keeps its posters and numbers; covers and people
-    // keep their own shape)
-    if (layoutManager.tv && look === 'poster' && !rank) return <TvLandscapeCard api={api} card={card} serverId={serverId} />;
+    // keep their own shape; a book is its cover)
+    if (layoutManager.tv && look === 'poster' && !rank && card.Type !== 'Book') return <TvLandscapeCard api={api} card={card} serverId={serverId} />;
     return (
         <a className={`qh-card qh-card-${look}`} href={href({ Id: card.Id, Type: card.Type as BaseItemDto['Type'] }, serverId)} title={card.Name} {...{ [ITEM_ATTRIBUTE]: card.Id }}>
             {rank ? <span className='qh-rank' aria-hidden='true'>{rank}</span> : null}
             <span className='qh-poster'>
-                <img
-                    src={imageUrl(api, card.Id, 'Primary', card.PrimaryTag, wide ? 400 : 180)}
-                    srcSet={srcSet(api, card.Id, 'Primary', card.PrimaryTag, wide ? WIDE_WIDTHS : POSTER_WIDTHS)}
-                    sizes={wide ? '(max-width: 600px) 72vw, 300px' : '(max-width: 600px) 34vw, 180px'}
-                    alt=''
-                    loading='lazy'
-                    decoding='async'
-                />
+                <PosterImage api={api} card={card} wide={wide} />
                 {card.Rating && shape !== 'round' ? <span className='qh-badge'>★ {card.Rating.toFixed(1)}</span> : null}
                 {card.Note === 'Continuing' && <span className='qh-badge qh-badge-live'>{globalize.translate('QhOnAir')}</span>}
                 {card.Done && <span className='qh-done' aria-hidden='true'>✓</span>}

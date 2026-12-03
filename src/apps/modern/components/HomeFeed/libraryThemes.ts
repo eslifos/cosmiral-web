@@ -50,6 +50,10 @@ export const themeOf = (view?: Pick<BaseItemDto, 'Id' | 'Name' | 'CollectionType
     return undefined;
 };
 
+/** A books library of audiobooks: chosen as such when it was made, or named so ("Audiolibros"). */
+export const isAudiobooks = (view?: Pick<BaseItemDto, 'Id' | 'Name' | 'CollectionType'> | null, themes: Record<string, string> = known) =>
+    !!view && view.CollectionType === 'books' && (themes[normId(view.Id)] === 'audiobooks' || /audio ?libros?|audiobooks?/i.test(view.Name ?? ''));
+
 export const THEME_ACCENT: Record<LibraryTheme, string> = {
     anime: '#ff4081',
     kids: '#ffc107'

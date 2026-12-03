@@ -8,7 +8,8 @@ import LiveTv from '@mui/icons-material/LiveTv';
 import Tv from '@mui/icons-material/Tv';
 import Theaters from '@mui/icons-material/Theaters';
 import MusicVideo from '@mui/icons-material/MusicVideo';
-import Book from '@mui/icons-material/Book';
+import AutoStories from '@mui/icons-material/AutoStories';
+import Headphones from '@mui/icons-material/Headphones';
 import Queue from '@mui/icons-material/Queue';
 import VideoLibrary from '@mui/icons-material/VideoLibrary';
 import Folder from '@mui/icons-material/Folder';
@@ -18,7 +19,7 @@ import Toys from '@mui/icons-material/Toys';
 import React, { FC } from 'react';
 
 import { MetaView } from '../constants/metaView';
-import { themeOf, useLibraryThemes } from './HomeFeed/libraryThemes';
+import { isAudiobooks, themeOf, useLibraryThemes } from './HomeFeed/libraryThemes';
 
 interface LibraryIconProps {
     item: BaseItemDto
@@ -54,7 +55,8 @@ const LibraryIcon: FC<LibraryIconProps> = ({
         case CollectionType.Musicvideos:
             return <MusicVideo />;
         case CollectionType.Books:
-            return <Book />;
+            // Audiobooks are listened to, books are read: each with its own icon
+            return isAudiobooks(item, themes) ? <Headphones /> : <AutoStories />;
         case CollectionType.Boxsets:
             return <VideoLibrary />;
         case CollectionType.Playlists:

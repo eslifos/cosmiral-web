@@ -1,0 +1,314 @@
+// Books to read: the audiobooks page (quickAudiobooks.scss) with the look of a bookshop: warm wood and paper,
+// covers as books standing on shelves and a book in 3D in the banner.
+.bk-page {
+    --bk-gold: #e0a458;
+    --bk-honey: #f2c14e;
+    --bk-rose: #ff7b9c;
+    --bk-sage: #5fad8e;
+    --bk-sky: #4d9de0;
+    --bk-wood: #7a4b2a;
+    --bk-wood-light: #a8703f;
+    --ab-coral: var(--bk-gold);
+    --ab-rose: var(--bk-rose);
+    --ab-plum: #9b72cf;
+}
+
+.bk-title,
+.bk-author-name {
+    font-family: Georgia, 'Times New Roman', serif;
+    letter-spacing: -0.01em;
+}
+
+/* ---------- Banner ---------- */
+
+.bk-hero {
+    background: #1b120c;
+}
+
+.bk-hero-glow {
+    background:
+        radial-gradient(circle at 15% 25%, rgba(224, 164, 88, 0.42), transparent 45%),
+        radial-gradient(circle at 85% 72%, rgba(255, 123, 156, 0.3), transparent 50%);
+}
+
+.bk-note-reading {
+    color: #2a1a0c;
+    background: linear-gradient(90deg, var(--bk-honey), var(--bk-gold));
+}
+
+.bk-note-today {
+    color: #2a1a0c;
+    background: linear-gradient(90deg, #fff0b3, var(--bk-honey));
+}
+
+.bk-note-discover {
+    color: #fff;
+    background: linear-gradient(90deg, var(--bk-sage), var(--bk-sky));
+}
+
+.bk-btn-main {
+    color: #2a1a0c;
+    background: linear-gradient(135deg, var(--bk-honey), var(--bk-gold));
+    box-shadow: 0 10px 26px rgba(224, 164, 88, 0.45);
+
+    &:hover,
+    &:focus-visible {
+        background: linear-gradient(135deg, #ffd36e, #f0b56a);
+    }
+}
+
+.bk-bar span {
+    background: linear-gradient(90deg, var(--bk-honey), var(--bk-gold), var(--bk-rose));
+}
+
+.bk-pill-gold { background: var(--bk-honey); }
+.bk-pill-sage { background: var(--bk-sage); }
+.bk-pill-rose { background: var(--bk-rose); }
+.bk-pill-sky { background: var(--bk-sky); }
+
+// The cover as a book standing a little turned: spine on the left, pages on the right
+.bk-hero-art {
+    aspect-ratio: 2 / 3;
+    width: clamp(170px, 19vw, 270px);
+    perspective: 1400px;
+}
+
+.bk-book3d {
+    width: 100%;
+    height: 100%;
+    animation: qhRise 0.6s ease;
+}
+
+.bk-book3d-inner {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    transform: rotateY(-24deg) rotateX(4deg);
+    transform-style: preserve-3d;
+    transition: transform 0.6s ease;
+
+    img,
+    .bk-book3d-plain {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        border-radius: 3px 8px 8px 3px;
+        box-shadow: 18px 26px 44px rgba(0, 0, 0, 0.65);
+    }
+
+    .bk-book3d-plain {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 18px;
+        text-align: center;
+        font: 700 1.2rem/1.3 Georgia, serif;
+        color: #2a1a0c;
+        background: linear-gradient(135deg, #f6e7c8, #e0c590);
+    }
+}
+
+.bk-hero-art:hover .bk-book3d-inner {
+    transform: rotateY(-8deg) rotateX(2deg);
+}
+
+.bk-book3d-spine {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 7%;
+    border-radius: 3px 0 0 3px;
+    background: linear-gradient(90deg, rgba(0, 0, 0, 0.45), rgba(255, 255, 255, 0.18) 55%, rgba(0, 0, 0, 0.2));
+}
+
+.bk-book3d-pages {
+    position: absolute;
+    top: 2%;
+    bottom: 2%;
+    right: -14px;
+    width: 14px;
+    border-radius: 0 3px 3px 0;
+    background: repeating-linear-gradient(90deg, #f3ead6 0 1px, #d9ccb0 1px 2px);
+    transform: rotateY(90deg);
+    transform-origin: left;
+}
+
+.bk-pick {
+    width: 40px;
+    height: 58px;
+
+    img {
+        object-fit: cover;
+    }
+}
+
+/* ---------- Shelves ---------- */
+
+// The covers stand on a wooden board
+.bk-shelf .qh-scroller {
+    position: relative;
+    padding-bottom: 26px;
+    background: linear-gradient(180deg, transparent calc(100% - 22px), var(--bk-wood-light) calc(100% - 22px), var(--bk-wood) calc(100% - 10px), rgba(0, 0, 0, 0.55) calc(100% - 9px), transparent 100%);
+}
+
+.bk-shelf .qh-card-poster .qh-poster {
+    border-radius: 3px 8px 8px 3px;
+    box-shadow: inset 6px 0 8px -4px rgba(0, 0, 0, 0.45), 0 10px 20px rgba(0, 0, 0, 0.45);
+}
+
+// Covers that are not 2:3 (comics, editions) stay whole on a paper background
+.bk-page .qh-card-poster .qh-poster,
+.bk-page .qh-card-rank .qh-poster {
+    background: linear-gradient(135deg, #3a2a1c, #241a12);
+
+    img {
+        object-fit: cover;
+    }
+}
+
+.bk-shelf-rank .qh-rank {
+    color: transparent;
+    -webkit-text-stroke: 2px var(--qh-accent);
+    font-family: Georgia, serif;
+}
+
+.bk-read {
+    background: linear-gradient(135deg, rgba(224, 164, 88, 0.18), rgba(255, 123, 156, 0.1));
+}
+
+.bk-read-cover {
+    aspect-ratio: 2 / 3;
+    width: clamp(78px, 20vw, 96px);
+    border-radius: 3px 8px 8px 3px;
+}
+
+.bk-play {
+    color: #2a1a0c;
+    background: linear-gradient(135deg, var(--bk-honey), var(--bk-gold));
+    box-shadow: 0 6px 14px rgba(224, 164, 88, 0.4);
+}
+
+.bk-chip.is-active {
+    background: linear-gradient(135deg, var(--qh-accent), var(--bk-gold));
+}
+
+/* ---------- Author of the day ---------- */
+
+.bk-author-day {
+    padding: 0 var(--qh-gutter);
+}
+
+.bk-author-card {
+    display: flex;
+    align-items: center;
+    gap: clamp(18px, 3vw, 40px);
+    padding: clamp(18px, 3vw, 30px);
+    border-radius: 24px;
+    background:
+        radial-gradient(circle at 0% 0%, rgba(242, 193, 78, 0.3), transparent 55%),
+        linear-gradient(135deg, #3b2616, #22160e);
+    border: 1px solid rgba(242, 193, 78, 0.25);
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.4);
+    overflow: hidden;
+}
+
+.bk-author-text {
+    flex: 0 0 auto;
+    max-width: 34%;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.bk-author-kicker {
+    font-size: 0.75rem;
+    font-weight: 900;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--bk-honey);
+}
+
+.bk-author-name {
+    margin: 0;
+    font-size: clamp(1.6rem, 3.6vw, 2.8rem);
+    line-height: 1.05;
+    color: #fff4dc;
+}
+
+.bk-author-count {
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: var(--qh-soft);
+}
+
+.bk-author-books {
+    flex: 1 1 auto;
+    min-width: 0;
+    // Room for the zoom and the ring of the card with the focus
+    padding: 14px 14px 10px;
+}
+
+/* ---------- Empty library ---------- */
+
+.bk-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 10vh 24px;
+    text-align: center;
+
+    span {
+        font-size: 3.5rem;
+    }
+
+    h2 {
+        margin: 0;
+        font-family: Georgia, serif;
+    }
+
+    p {
+        margin: 0;
+        color: var(--qh-soft);
+    }
+}
+
+/* ---------- TV ---------- */
+
+.layout-tv .qh .bk-author-card {
+    overflow: visible;
+}
+
+.layout-tv .qh .bk-hero .bk-hero-art {
+    width: 190px;
+    margin-bottom: 92px;
+}
+
+/* ---------- Phones ---------- */
+
+@media (max-width: 760px) {
+    .bk-hero-art {
+        width: min(36vw, 150px);
+        margin-left: 10px;
+    }
+
+    .bk-author-card {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .bk-author-text {
+        max-width: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .bk-book3d,
+    .bk-book3d-inner {
+        animation: none;
+        transition: none;
+    }
+}
