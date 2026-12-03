@@ -9,10 +9,9 @@ import TouchHelper from 'scripts/touchHelper';
 import loading from '../../components/loading/loading';
 import keyboardnavigation from '../../scripts/keyboardNavigation';
 import dialogHelper from '../../components/dialogHelper/dialogHelper';
-import TableOfContents from './tableOfContents';
-import BookOsd from './BookOsd/BookOsd';
+import ReaderOsd from './ReaderOsd/ReaderOsd';
+import { BOOKMARKS_KEY, MARGINS, READER_FONTS, READER_THEMES, loadReaderSettings, saveReaderSettings } from './ReaderOsd/readerSettings';
 import { translateHtml } from '../../lib/globalize';
-import * as userSettings from '../../scripts/settings/userSettings';
 import Events from '../../utils/events.ts';
 import { renderComponent } from '../../utils/reactUtils';
 
@@ -22,37 +21,38 @@ import '../../elements/emby-button/paper-icon-button-light';
 import html from './template.html';
 import './style.scss';
 
-const THEMES = {
-    'dark': { 'body': { 'color': '#d8dadc', 'background': '#000' } },
-    'sepia': { 'body': { 'color': '#d8a262', 'background': '#000' } },
-    'light': { 'body': { 'color': '#000', 'background': '#fff' } }
-};
-const THEME_ORDER = ['dark', 'sepia', 'light'];
-const FONT_SIZES = ['x-small', 'small', 'medium', 'large', 'x-large'];
+/** Keys that turn the page; with the toolbar open they move through its buttons instead. */
+const NEXT_KEYS = new Set([ 'KeyL', 'ArrowRight', 'Right', 'PageDown', 'MediaFastForward', 'MediaTrackNext' ]);
+const PREVIOUS_KEYS = new Set([ 'KeyJ', 'ArrowLeft', 'Left', 'PageUp', 'MediaRewind', 'MediaTrackPrevious' ]);
+const BACK_KEYS = new Set([ 'Escape', 'Back', 'GoBack', 'BrowserBack' ]);
+const SHOW_KEYS = new Set([ 'ArrowUp', 'Up', 'ArrowDown', 'Down', 'Enter', 'NumpadEnter', ' ', 'Space', 'ContextMenu', 'Menu' ]);
 
+/**
+ * The reader of EPUB books: epub.js draws the book, ReaderOsd is the reader around it (toolbar, contents,
+ * bookmarks, search and reading settings). Where the user is goes to the server as a fraction of the book.
+ */
 export class BookPlayer {
     constructor() {
         this.name = 'Book Player';
         this.type = PluginType.MediaPlayer;
         this.id = 'bookplayer';
         this.priority = 1;
-        this.THEMES = THEMES;
-        if (!userSettings.theme() || userSettings.theme() === 'dark') {
-            this.theme = 'dark';
-        } else {
-            this.theme = 'light';
-        }
+        this.settings = loadReaderSettings();
+        this.listeners = new Set();
+        this.state = { loaded: false, progress: 0, chapter: '', page: 0, pages: 0, toc: [], cfi: null, atStart: true, atEnd: false };
+        this.osdActive = false;
+
         this.onDialogClosed = this.onDialogClosed.bind(this);
-        this.openTableOfContents = this.openTableOfContents.bind(this);
-        this.rotateTheme = this.rotateTheme.bind(this);
-        this.setTheme = this.setTheme.bind(this);
-        this.increaseFontSize = this.increaseFontSize.bind(this);
-        this.decreaseFontSize = this.decreaseFontSize.bind(this);
+        this.onWindowKeyDown = this.onWindowKeyDown.bind(this);
         this.previous = this.previous.bind(this);
         this.next = this.next.bind(this);
-        this.onWindowKeyDown = this.onWindowKeyDown.bind(this);
-        this.addSwipeGestures = this.addSwipeGestures.bind(this);
         this.toggleFullscreen = this.toggleFullscreen.bind(this);
+        this.onRendered = this.onRendered.bind(this);
+        this.onResize = this.onResize.bind(this);
+        // The reader around the book calls these on their own
+        for (const name of [ 'subscribe', 'goTo', 'goToPercent', 'search', 'toggleBookmark', 'removeBookmark', 'changeSettings' ]) {
+            this[name] = this[name].bind(this);
+        }
     }
 
     play(options) {
@@ -68,17 +68,13 @@ export class BookPlayer {
 
     stop() {
         this.unbindEvents();
-        this.unmountBookOsd();
+        this.unmountOsd?.();
+        this.unmountOsd = null;
         screenSaverManager.unblock();
 
-        const stopInfo = {
-            src: this.item
-        };
-
-        Events.trigger(this, 'stopped', [stopInfo]);
+        Events.trigger(this, 'stopped', [{ src: this.item }]);
 
         const elem = this.mediaElement;
-        const tocElement = this.tocElement;
         const rendition = this.rendition;
 
         if (elem) {
@@ -86,18 +82,15 @@ export class BookPlayer {
             this.mediaElement = null;
         }
 
-        if (tocElement) {
-            tocElement.destroy();
-            this.tocElement = null;
-        }
-
         if (rendition) {
             rendition.destroy();
+            this.rendition = null;
         }
 
         // hide loader in case player was not fully loaded yet
         loading.hide();
         this.cancellationToken = true;
+        this.listeners.clear();
     }
 
     destroy() {
@@ -117,10 +110,7 @@ export class BookPlayer {
     }
 
     getBufferedRanges() {
-        return [{
-            start: 0,
-            end: 10000000
-        }];
+        return [{ start: 0, end: 10000000 }];
     }
 
     volume() {
@@ -139,40 +129,65 @@ export class BookPlayer {
         return true;
     }
 
+    /* ---------- What the reader around the book sees ---------- */
+
+    subscribe(listener) {
+        this.listeners.add(listener);
+        listener(this.state);
+        return () => this.listeners.delete(listener);
+    }
+
+    update(changes) {
+        this.state = { ...this.state, ...changes };
+        for (const listener of this.listeners) listener(this.state);
+    }
+
+    /** The toolbar or a panel is open: the arrows move through it instead of turning the page. */
+    setOsdActive(active) {
+        this.osdActive = active;
+    }
+
     onWindowKeyDown(e) {
         // Skip modified keys
-        if (e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
+        if (e.ctrlKey || e.altKey || e.metaKey) {
+            // Ctrl + and Ctrl -: bigger and smaller letters, as zoom does on a page
+            if (this.loaded && (e.ctrlKey || e.metaKey) && (e.key === '+' || e.key === '=' || e.key === '-')) {
+                e.preventDefault();
+                this.changeSettings({ fontScale: this.settings.fontScale + (e.key === '-' ? -10 : 10) });
+            }
+            return;
+        }
 
         const key = keyboardnavigation.getKeyName(e);
-
         if (!this.loaded) return;
-        switch (key) {
-            case 'KeyL':
-            case 'ArrowRight':
-            case 'Right':
-                e.preventDefault();
-                this.next();
-                break;
-            case 'KeyJ':
-            case 'ArrowLeft':
-            case 'Left':
-                e.preventDefault();
-                this.previous();
-                break;
-            case 'Escape':
-                e.preventDefault();
-                if (this.tocElement) {
-                    // Close table of contents on ESC if it is open
-                    this.tocElement.destroy();
-                } else {
-                    // Otherwise stop the entire book player
-                    this.stop();
-                }
-                break;
+
+        if (BACK_KEYS.has(key) || BACK_KEYS.has(e.key)) {
+            e.preventDefault();
+            e.stopPropagation();
+            // The reader closes a panel or the toolbar first; with nothing open the book closes
+            if (!this.osdBack?.()) this.stop();
+            return;
+        }
+
+        if (this.osdActive) return;
+
+        if (NEXT_KEYS.has(key)) {
+            e.preventDefault();
+            this.next();
+        } else if (PREVIOUS_KEYS.has(key)) {
+            e.preventDefault();
+            this.previous();
+        } else if (SHOW_KEYS.has(key) || SHOW_KEYS.has(e.key)) {
+            // In the continuous mode up and down scroll the text
+            if (this.settings.flow === 'scrolled' && (key === 'ArrowUp' || key === 'ArrowDown')) return;
+            e.preventDefault();
+            this.osdShow?.();
         }
     }
 
     addSwipeGestures(element) {
+        if (this.settings.flow === 'scrolled') return;
+        this.touchHelper?.destroy();
         this.touchHelper = new TouchHelper(element);
         Events.on(this.touchHelper, 'swipeleft', () => this.next());
         Events.on(this.touchHelper, 'swiperight', () => this.previous());
@@ -182,100 +197,211 @@ export class BookPlayer {
         this.stop();
     }
 
+    onRendered(_section, view) {
+        const doc = view.document;
+        this.forwardEvents(doc);
+        if (!browser.safari) this.addSwipeGestures(doc.documentElement);
+    }
+
+    onResize() {
+        const container = document.querySelector('#bookPlayerContainer');
+        if (this.rendition && container) this.rendition.resize(container.clientWidth, container.clientHeight);
+    }
+
     bindEvents() {
         this.mediaElement?.addEventListener('close', this.onDialogClosed, { once: true });
 
-        document.addEventListener('keydown', this.onWindowKeyDown);
+        document.addEventListener('keydown', this.onWindowKeyDown, true);
+        window.addEventListener('resize', this.onResize);
         this.rendition?.on('keydown', this.onWindowKeyDown);
-        this.rendition?.on('rendered', (e, i) => this.forwardEvents(i.document));
+        this.rendition?.on('rendered', this.onRendered);
 
         if (browser.safari) {
             this.addSwipeGestures(document.querySelector('#bookPlayerContainer'));
-        } else {
-            this.rendition?.on('rendered', (e, i) => this.addSwipeGestures(i.document.documentElement));
         }
     }
 
     unbindEvents() {
-        document.removeEventListener('keydown', this.onWindowKeyDown);
+        document.removeEventListener('keydown', this.onWindowKeyDown, true);
+        window.removeEventListener('resize', this.onResize);
         this.rendition?.off('keydown', this.onWindowKeyDown);
+        this.rendition?.off('rendered', this.onRendered);
         this.mediaElement?.removeEventListener('close', this.onDialogClosed);
-
-        if (!browser.safari) {
-            this.rendition?.off('rendered', (e, i) => this.addSwipeGestures(i.document.documentElement));
-        }
-
         this.touchHelper?.destroy();
     }
 
-    // ensure certain iframe events are forwarded to the document for BookOsd visibility listeners
+    // ensure certain iframe events are forwarded to the document for the reader's visibility listeners
     forwardEvents(iframe) {
-        // eslint-disable-next-line compat/compat
-        iframe.addEventListener('pointermove', (event) => document.dispatchEvent(new PointerEvent(event.type, event)));
-        iframe.addEventListener('click', (event) => document.dispatchEvent(new MouseEvent(event.type, event)));
+        const frame = iframe.defaultView?.frameElement;
+        const offset = () => frame?.getBoundingClientRect() ?? { left: 0, top: 0 };
+        iframe.addEventListener('pointermove', (event) => {
+            // eslint-disable-next-line compat/compat
+            document.dispatchEvent(new PointerEvent(event.type, event));
+        });
+        iframe.addEventListener('click', (event) => {
+            // A word being selected is not a tap
+            if (iframe.getSelection?.()?.toString()) return;
+            if (event.target?.closest?.('a[href]')) return;
+            // Where on the screen, not inside the (wide, paginated) page
+            const { left, top } = offset();
+            document.dispatchEvent(new CustomEvent('readertap', { detail: { x: event.clientX + left, y: event.clientY + top } }));
+        });
     }
 
-    openTableOfContents() {
-        if (this.loaded) {
-            this.tocElement = new TableOfContents(this);
-        }
+    /* ---------- Reading settings ---------- */
+
+    changeSettings(changes) {
+        const before = this.settings;
+        this.settings = saveReaderSettings({ ...this.settings, ...changes });
+        this.applySettings(before);
+        this.update({ settings: this.settings });
     }
 
-    setTheme(theme, fontSize) {
-        if (!this.loaded) return;
+    applySettings(before) {
+        if (!this.rendition) return;
+        const s = this.settings;
+        const theme = READER_THEMES[s.theme] ?? READER_THEMES.light;
+        const font = READER_FONTS[s.font];
 
-        this.theme = theme;
-        this.fontSize = fontSize;
+        const body = { color: `${theme.color} !important`, background: `${theme.background} !important` };
+        if (font?.family) body['font-family'] = `${font.family} !important`;
+        if (s.lineHeight) body['line-height'] = `${s.lineHeight} !important`;
+        const text = { 'font-size': '1em !important' };
+        if (s.lineHeight) text['line-height'] = 'inherit !important';
+        if (font?.family) text['font-family'] = 'inherit !important';
+        if (s.justify) text['text-align'] = 'justify !important';
 
-        // TODO add styles to other elements when we can reliably determine when to apply them
-        const active = THEMES[theme];
+        this.rendition.themes.register('cosmic', {
+            body,
+            // The size of the letters is the size of the book's text, whatever its own styles say
+            'p, li, blockquote, dd, dt, td, span, div': text,
+            'a, a:link, a:visited': { color: `${theme.link} !important` },
+            'img, svg': { 'max-width': '100% !important', 'height': 'auto' },
+            // eslint-disable-next-line @typescript-eslint/naming-convention
+            '::selection': { background: theme.selection }
+        });
+        this.rendition.themes.select('cosmic');
+        this.rendition.themes.fontSize(`${s.fontScale}%`);
 
-        // force this style on all text only when the user has opted to change the default
-        // many epub files will apply font size to individual elements and thus ignore a value on document body
-        if (fontSize !== undefined) {
-            active['a, p, div, li, span'] = { 'font-size': `${fontSize} !important` };
+        // Around the page: the colour of the paper and the margins
+        const container = document.querySelector('#bookPlayerContainer');
+        const player = this.mediaElement;
+        if (player) {
+            player.style.setProperty('--reader-bg', theme.background);
+            player.style.setProperty('--reader-fg', theme.color);
+            player.dataset.readerTheme = s.theme;
         }
+        if (container) container.style.setProperty('--reader-margin', MARGINS[s.margin] ?? MARGINS.normal);
 
-        this.rendition.themes.register('default', active);
-        this.rendition.themes.update('default');
+        const relayout = !before || before.flow !== s.flow || before.spread !== s.spread || before.margin !== s.margin;
+        if (relayout) {
+            const cfi = this.state.cfi;
+            if (!before || before.flow !== s.flow) this.rendition.flow(s.flow === 'scrolled' ? 'scrolled-doc' : 'paginated');
+            this.rendition.spread(s.flow === 'scrolled' ? 'none' : s.spread, 800);
+            // The margins changed the room for the page
+            window.setTimeout(() => {
+                this.onResize();
+                if (cfi && this.loaded) void this.rendition?.display(cfi);
+            }, 60);
+        }
     }
 
     toggleFullscreen() {
-        const player = document.querySelector('#bookPlayerContainer');
-
         // needs to be executed with a slight delay to give NativeShell time to process the request
-        setTimeout(() => this.rendition.resize(player.clientWidth, player.clientHeight), 200);
+        setTimeout(this.onResize, 200);
     }
 
-    rotateTheme() {
-        this.setTheme(THEME_ORDER[(THEME_ORDER.indexOf(this.theme) + 1) % THEME_ORDER.length], this.fontSize);
-    }
-
-    increaseFontSize() {
-        if (this.fontSize === FONT_SIZES[FONT_SIZES.length - 1]) return;
-
-        this.setTheme(this.theme, FONT_SIZES[(FONT_SIZES.indexOf(this.fontSize ?? 'medium') + 1)]);
-    }
-
-    decreaseFontSize() {
-        if (this.fontSize === FONT_SIZES[0]) return;
-
-        this.setTheme(this.theme, FONT_SIZES[(FONT_SIZES.indexOf(this.fontSize ?? 'medium') - 1)]);
-    }
+    /* ---------- Moving through the book ---------- */
 
     previous(e) {
-        e?.preventDefault();
-        if (this.rendition) {
-            this.rendition.book.package.metadata.direction === 'rtl' ? this.rendition.next() : this.rendition.prev();
-        }
+        e?.preventDefault?.();
+        if (!this.rendition) return;
+        this.rendition.book.package.metadata.direction === 'rtl' ? this.rendition.next() : this.rendition.prev();
     }
 
     next(e) {
-        e?.preventDefault();
-        if (this.rendition) {
-            this.rendition.book.package.metadata.direction === 'rtl' ? this.rendition.prev() : this.rendition.next();
+        e?.preventDefault?.();
+        if (!this.rendition) return;
+        this.rendition.book.package.metadata.direction === 'rtl' ? this.rendition.prev() : this.rendition.next();
+    }
+
+    goTo(target) {
+        if (!this.rendition || !target) return;
+        // remove parent directory reference from href to fix certain books
+        const link = target.startsWith('../') ? target.slice(3) : target;
+        void this.rendition.display(link).catch(() => this.rendition?.display(link.split('#')[0]));
+    }
+
+    goToPercent(fraction) {
+        const book = this.rendition?.book;
+        if (!book?.locations?.length()) return;
+        const cfi = book.locations.cfiFromPercentage(Math.min(0.9999, Math.max(0, fraction)));
+        void this.rendition.display(cfi);
+    }
+
+    /** Every place of the book where the words are, with a little text around them. */
+    async search(query) {
+        const book = this.rendition?.book;
+        const words = query.trim();
+        if (!book || words.length < 2) return [];
+        const results = [];
+        for (const section of book.spine.spineItems) {
+            if (this.cancellationToken || results.length >= 200) break;
+            try {
+                await section.load(book.load.bind(book));
+                for (const found of section.find(words)) {
+                    results.push({ cfi: found.cfi, excerpt: found.excerpt, chapter: this.chapterOf(section.href) });
+                }
+            } finally {
+                section.unload();
+            }
+        }
+        return results;
+    }
+
+    /* ---------- Bookmarks (on this device) ---------- */
+
+    bookmarks() {
+        try {
+            return JSON.parse(localStorage.getItem(BOOKMARKS_KEY + this.item?.Id) || '[]');
+        } catch {
+            return [];
         }
     }
+
+    toggleBookmark() {
+        const { cfi, chapter, progress } = this.state;
+        if (!cfi) return;
+        const list = this.bookmarks();
+        const found = list.findIndex(b => b.cfi === cfi);
+        if (found >= 0) list.splice(found, 1);
+        else list.push({ cfi, chapter, progress, date: Date.now() });
+        list.sort((a, b) => a.progress - b.progress);
+        localStorage.setItem(BOOKMARKS_KEY + this.item?.Id, JSON.stringify(list));
+        this.update({ bookmarks: list });
+    }
+
+    removeBookmark(cfi) {
+        const list = this.bookmarks().filter(b => b.cfi !== cfi);
+        localStorage.setItem(BOOKMARKS_KEY + this.item?.Id, JSON.stringify(list));
+        this.update({ bookmarks: list });
+    }
+
+    chapterOf(href) {
+        const clean = (h) => (h || '').split('#')[0].replace(/^\.\.\//, '');
+        const target = clean(href);
+        let label = '';
+        const walk = (items) => {
+            for (const item of items) {
+                if (clean(item.href).endsWith(target) || target.endsWith(clean(item.href))) label = item.label?.trim() || label;
+                if (item.subitems?.length) walk(item.subitems);
+            }
+        };
+        walk(this.state.toc);
+        return label;
+    }
+
+    /* ---------- Opening the book ---------- */
 
     createMediaElement(options) {
         let elem = this.mediaElement;
@@ -295,21 +421,20 @@ export class BookPlayer {
             });
 
             elem.id = 'bookPlayer';
+            // Holds the focus while reading, so the keys never reach the page behind
+            elem.tabIndex = -1;
             elem.innerHTML = translateHtml(html);
 
             dialogHelper.open(elem);
         }
 
         this.mediaElement = elem;
-        this.unmountBookOsd = renderComponent(BookOsd, {
+        this.item = options.items[0];
+        this.update({ settings: this.settings, bookmarks: this.bookmarks() });
+        this.unmountOsd = renderComponent(ReaderOsd, {
             item: options.items[0],
+            reader: this,
             onExit: this.onDialogClosed,
-            onPrevious: this.previous,
-            onNext: this.next,
-            onOpenTableOfContents: this.openTableOfContents,
-            onRotateTheme: this.rotateTheme,
-            onDecreaseFontSize: this.decreaseFontSize,
-            onIncreaseFontSize: this.increaseFontSize,
             onToggleFullscreen: this.toggleFullscreen
         }, elem.querySelector('#bookOsdMount'));
 
@@ -337,40 +462,62 @@ export class BookPlayer {
                 }
                 const downloadHref = getLibraryApi(api).getDownloadUrl({ itemId: item.Id });
                 const book = epubjs(downloadHref, { openAs: 'epub' });
+                const s = this.settings;
 
                 const rendition = book.renderTo('bookPlayerContainer', {
                     width: '100%',
                     height: '100%',
-                    // TODO: Add option for scrolled-doc
-                    flow: 'paginated'
+                    flow: s.flow === 'scrolled' ? 'scrolled-doc' : 'paginated',
+                    spread: s.flow === 'scrolled' ? 'none' : s.spread,
+                    minSpreadWidth: 800,
+                    allowScriptedContent: false
                 });
 
                 this.currentSrc = () => downloadHref;
                 this.rendition = rendition;
 
+                book.loaded.navigation.then(nav => this.update({ toc: nav.toc ?? [] })).catch(() => undefined);
+
                 return rendition.display().then(() => {
                     const epubElem = document.querySelector('.epub-container');
-                    epubElem.style.opacity = '0';
+                    if (epubElem) epubElem.style.opacity = '0';
 
                     this.bindEvents();
+                    this.applySettings();
 
                     return this.rendition.book.locations.generate(1024).then(async () => {
-                        if (this.cancellationToken) reject();
+                        if (this.cancellationToken) {
+                            reject();
+                            return;
+                        }
 
                         const percentageTicks = options.startPositionTicks / 10000000;
-                        if (percentageTicks !== 0.0) {
+                        if (percentageTicks > 0) {
                             const resumeLocation = book.locations.cfiFromPercentage(percentageTicks);
                             await rendition.display(resumeLocation);
                         }
 
                         this.loaded = true;
-                        epubElem.style.opacity = '';
-                        rendition.on('relocated', (locations) => {
-                            this.progress = book.locations.percentageFromCfi(locations.start.cfi);
+                        if (epubElem) epubElem.style.opacity = '';
+                        const onRelocated = (location) => {
+                            this.progress = book.locations.percentageFromCfi(location.start.cfi);
+                            this.update({
+                                loaded: true,
+                                progress: this.progress,
+                                cfi: location.start.cfi,
+                                chapter: this.chapterOf(location.start.href),
+                                page: location.start.displayed?.page ?? 0,
+                                pages: location.start.displayed?.total ?? 0,
+                                atStart: !!location.atStart,
+                                atEnd: !!location.atEnd
+                            });
                             Events.trigger(this, 'pause');
-                        });
+                        };
+                        rendition.on('relocated', onRelocated);
+                        const current = rendition.currentLocation();
+                        if (current?.start) onRelocated(current);
+                        this.update({ loaded: true });
 
-                        this.setTheme(this.theme, this.fontSize);
                         loading.hide();
                         return resolve();
                     });
