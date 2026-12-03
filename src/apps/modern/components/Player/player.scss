@@ -1972,14 +1972,13 @@ html.abp-open body {
 
 // Phones: player on top, list below; with lyrics or another panel the cover makes room for them
 @media (max-width: 860px) {
+    // The player takes the height it needs and the open part the rest (at least 150px, it scrolls inside): the
+    // buttons of the player are never half under the part, whatever the height of the screen or of the top (a radio
+    // takes a second row there)
     .abp-panel.has-side {
         grid-template-columns: minmax(0, 1fr);
-        grid-template-rows: auto minmax(0, 1fr) clamp(150px, 32dvh, 300px);
+        grid-template-rows: auto minmax(0, max-content) minmax(150px, 1fr);
         row-gap: 8px;
-    }
-
-    .abp-panel.has-side.has-studio {
-        grid-template-rows: auto minmax(0, 1fr) 46dvh;
     }
 
     .abp-side {
@@ -2133,8 +2132,17 @@ html.abp-open body {
     .abp-panel:not(.has-side):has(.abp-top > .abp-radio) .abp-stage.is-song {
         --abp-size: max(140px, min(37dvh, 72vw, calc((100dvh - 540px) / 1.24)));
     }
+}
 
-    // One row that slides: the buttons do not take the room of the cover
+// Phones, upright or on their side: the options in one row that slides, not two or three rows that push the
+// controls (or themselves) out of the screen
+@media (max-width: 600px), (orientation: landscape) and (max-height: 520px) {
+    // Who made the video: it is still in the tip of its button; a line of its own would squeeze the rest
+    .abp-video-credit {
+        display: none;
+    }
+
+    // One row that slides: the buttons do not take the room of the cover or of the controls
     .abp-extras {
         width: 100%;
         flex: 0 0 auto;
