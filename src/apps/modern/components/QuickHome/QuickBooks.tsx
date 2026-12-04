@@ -77,7 +77,8 @@ const HERO_DELAY = 10000;
 
 const norm = (id?: string | null) => (id || '').replace(/-/g, '').toLowerCase();
 
-const percentOf = (progress: number) => Math.round(progress * 100);
+/** A book just opened says 1 %, not 0 %. */
+const percentOf = (progress: number) => (progress > 0 ? Math.max(1, Math.round(progress * 100)) : 0);
 
 const toCard = (book: BkBook, line?: string): HomeCard => ({
     Id: book.Id,
@@ -158,6 +159,10 @@ const BkHero: FC<{ slides: Slide[], home: BkHome, onSurprise?: () => void, serve
     const onPick = useCallback((e: React.MouseEvent<HTMLButtonElement>) => setIndex(Number(e.currentTarget.dataset.index ?? 0)), []);
     const onEnter = useCallback(() => setPaused(true), []);
     const onLeave = useCallback(() => setPaused(false), []);
+    // The remote or the keyboard on its buttons holds it too: a new slide would take the focus away
+    const onBlur = useCallback((e: React.FocusEvent<HTMLElement>) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setPaused(false);
+    }, []);
     const onTouchStart = useCallback((e: TouchEvent) => {
         touchX.current = e.touches[0]?.clientX ?? null;
     }, []);
@@ -186,6 +191,8 @@ const BkHero: FC<{ slides: Slide[], home: BkHome, onSurprise?: () => void, serve
             aria-roledescription='carousel'
             onMouseEnter={onEnter}
             onMouseLeave={onLeave}
+            onFocus={onEnter}
+            onBlur={onBlur}
             onTouchStart={onTouchStart}
             onTouchEnd={onTouchEnd}
         >

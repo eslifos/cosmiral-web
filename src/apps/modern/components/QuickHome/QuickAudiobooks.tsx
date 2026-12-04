@@ -195,6 +195,10 @@ const AbHero: FC<{ slides: Slide[], home: AbHome, serverId?: string }> = ({ slid
     const onPick = useCallback((e: React.MouseEvent<HTMLButtonElement>) => setIndex(Number(e.currentTarget.dataset.index ?? 0)), []);
     const onEnter = useCallback(() => setPaused(true), []);
     const onLeave = useCallback(() => setPaused(false), []);
+    // The remote or the keyboard on its buttons holds it too: a new slide would take the focus away
+    const onBlur = useCallback((e: React.FocusEvent<HTMLElement>) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setPaused(false);
+    }, []);
     const onTouchStart = useCallback((e: TouchEvent) => {
         touchX.current = e.touches[0]?.clientX ?? null;
     }, []);
@@ -225,6 +229,8 @@ const AbHero: FC<{ slides: Slide[], home: AbHome, serverId?: string }> = ({ slid
             aria-roledescription='carousel'
             onMouseEnter={onEnter}
             onMouseLeave={onLeave}
+            onFocus={onEnter}
+            onBlur={onBlur}
             onTouchStart={onTouchStart}
             onTouchEnd={onTouchEnd}
         >

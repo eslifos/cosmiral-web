@@ -282,9 +282,24 @@
     overflow: visible;
 }
 
-.layout-tv .qh .bk-hero .bk-hero-art {
-    width: 190px;
-    margin-bottom: 92px;
+.layout-tv .qh .bk-hero {
+    .bk-hero-art {
+        width: 190px;
+        margin-bottom: 92px;
+    }
+
+    // The three buttons in one row, whole above the shelves' chips
+    .ab-hero-inner {
+        padding-bottom: 56px;
+    }
+
+    .qh-hero-title {
+        font-size: 2.3rem;
+    }
+
+    .qh-hero-actions {
+        flex-wrap: nowrap;
+    }
 }
 
 /* ---------- Phones ---------- */

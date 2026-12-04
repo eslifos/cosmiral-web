@@ -38,6 +38,12 @@ const progressOf = (book: BaseItemDto) => {
     return Math.min(1, (data.PlaybackPositionTicks || 0) / TICKS);
 };
 
+/** In whole percents; a book just opened says 1 %, not 0 %. */
+const percentOf = (book: BaseItemDto) => {
+    const progress = progressOf(book);
+    return progress > 0 ? Math.max(1, Math.round(progress * 100)) : 0;
+};
+
 const bySaga = (a: BaseItemDto, b: BaseItemDto) => (a.IndexNumber ?? 999) - (b.IndexNumber ?? 999)
     || (a.ProductionYear ?? 9999) - (b.ProductionYear ?? 9999)
     || (a.SortName || a.Name || '').localeCompare(b.SortName || b.Name || '');
@@ -131,8 +137,8 @@ const Shelf: FC<{ id: string, title: string, hint?: string, accent: string, book
 /** Where the user is in a book: a bar and the percent, or a tick when it is read. */
 const ReadState: FC<{ book: BaseItemDto }> = ({ book }) => {
     if (book.UserData?.Played) return <span className='cbk-state cbk-state-done'>✓ {globalize.translate('CbkFinished')}</span>;
-    const percent = Math.round(progressOf(book) * 100);
-    if (percent <= 0) return null;
+    const percent = percentOf(book);
+    if (!percent) return null;
     return (
         <span className='cbk-state'>
             <span className='cbk-state-bar' aria-hidden='true'><span style={{ width: `${Math.max(3, percent)}%` }} /></span>
@@ -264,7 +270,7 @@ interface Saga { name: string, books: BaseItemDto[], read: number }
 
 const AuthorShelves: FC<{ item: BaseItemDto }> = ({ item }) => {
     const { data } = useAuthorBooks(item.Id ? [ item.Id ] : []);
-    const readingLine = useCallback((book: BaseItemDto) => globalize.translate('BkPercentRead', Math.round(progressOf(book) * 100)), []);
+    const readingLine = useCallback((book: BaseItemDto) => globalize.translate('BkPercentRead', percentOf(book)), []);
     const { reading, sagas, others } = useMemo(() => {
         const books = data?.Items ?? [];
         const groups = new Map<string, Saga>();
