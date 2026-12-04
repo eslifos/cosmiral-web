@@ -1,5 +1,5 @@
 /**
- * A voice request of the Assistant ("play ... on Jellyfin Cosmic") against what the server found: the item to play.
+ * A voice request of the Assistant ("play ... on Cosmiral") against what the server found: the item to play.
  * What was asked for (an artist, an album, a song...) narrows the kinds; the name said exactly wins over one that
  * only starts or contains it, and among equals the order of the kinds (a movie before a song of the same name).
  */

@@ -1,5 +1,5 @@
 /**
- * The phone as the remote control and the keyboard of a TV with Jellyfin Cosmic: arrows, OK, Back, Home and Search,
+ * The phone as the remote control and the keyboard of a TV with Cosmiral: arrows, OK, Back, Home and Search,
  * play / pause and the volume, and a field whose words appear in the search of the TV as they are typed. Opened from
  * the QR code of the TV (#/control?device=…, straight to that TV) or chosen among the TVs that are on.
  */

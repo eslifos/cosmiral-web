@@ -82,7 +82,7 @@ export const drawYearCard = (year: MusicYear, canvas: HTMLCanvasElement) => {
         fit(`${i + 1}. ${a.Name}`, 80, 760 + (i * 82), 56, 800);
     });
     c.globalAlpha = 0.75;
-    fit('Jellyfin Cosmic', 80, h - 110, 40, 700);
+    fit('Cosmiral', 80, h - 110, 40, 700);
     c.globalAlpha = 1;
     return true;
 };

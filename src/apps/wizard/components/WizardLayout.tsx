@@ -37,7 +37,7 @@ const WizardLayout = ({ children, maxWidth = 640 }: WizardLayoutProps) => {
         <WizardBackground />
 
         <Box
-            aria-label='Jellyfin Cosmic'
+            aria-label='Cosmiral'
             sx={{
                 width: 220,
                 height: 56,

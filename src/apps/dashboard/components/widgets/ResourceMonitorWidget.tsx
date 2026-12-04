@@ -362,10 +362,10 @@ const NetworkNow: FC<{ resources: ServerResources }> = ({ resources }) => (
     </Box>
 );
 
-const cpuLine = (resources?: ServerResources) => (resources ? `Jellyfin ${resources.ProcessCpuPercent.toFixed(1)}% · ${globalize.translate('ResourceCores', resources.CpuCores)}` : null);
+const cpuLine = (resources?: ServerResources) => (resources ? `Cosmiral ${resources.ProcessCpuPercent.toFixed(1)}% · ${globalize.translate('ResourceCores', resources.CpuCores)}` : null);
 
 const memoryLine = (resources: ServerResources | undefined, total: number | undefined) => (resources && total ?
-    `${globalize.translate('ResourceOf', getReadableSize(total))} · Jellyfin Cosmic ${getReadableSize(resources.ProcessMemoryBytes)}` : null);
+    `${globalize.translate('ResourceOf', getReadableSize(total))} · Cosmiral ${getReadableSize(resources.ProcessMemoryBytes)}` : null);
 
 const networkLine = (resources?: ServerResources) => (resources?.NetworkTransmitTotalBytes != null ?
     `↑ ${getReadableSize(resources.NetworkTransmitTotalBytes)} · ↓ ${getReadableSize(resources.NetworkReceiveTotalBytes ?? 0)}` : null);

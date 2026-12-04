@@ -52,6 +52,8 @@ export function getDeviceIcon(info: DeviceInfoDto | SessionInfoDto) {
         case 'Kodi JellyCon':
             return BASE_DEVICE_IMAGE_URL + 'kodi.svg';
         case 'Jellyfin Android':
+        case 'Cosmiral Android':
+        case 'Cosmiral Android TV':
         case 'AndroidTV':
         case 'Android TV':
         case 'Jellyfin Android TV':
@@ -82,6 +84,7 @@ export function getDeviceIcon(info: DeviceInfoDto | SessionInfoDto) {
         case 'Finamp':
             return BASE_DEVICE_IMAGE_URL + 'finamp.svg';
         case 'Jellyfin Web':
+        case 'Cosmiral Web':
             return getWebDeviceIcon((info as DeviceInfoDto).Name || (info as SessionInfoDto).DeviceName);
         default:
             if (info.Capabilities?.IconUrl) {

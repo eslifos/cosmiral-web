@@ -318,7 +318,7 @@ const LoginPage = () => {
                         backgroundSize: 'contain', backgroundRepeat: 'no-repeat', backgroundPosition: 'center',
                         ...ambientAnimation('jf-logo-glow 3s ease-in-out infinite, jf-float-logo 4s ease-in-out infinite')
                     }}
-                    aria-label='Jellyfin Cosmic'
+                    aria-label='Cosmiral'
                 />
 
                 {/* TV: the phone first (no typing with the remote); the name and password beside it */}

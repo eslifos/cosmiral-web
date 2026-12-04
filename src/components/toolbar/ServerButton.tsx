@@ -31,7 +31,7 @@ const ServerButton: FC = () => {
             component={Link}
             to='/'
         >
-            {isPending ? '' : (systemInfo?.ServerName || 'Jellyfin Cosmic')}
+            {isPending ? '' : (systemInfo?.ServerName || 'Cosmiral')}
         </Button>
     );
 };

@@ -1,5 +1,5 @@
 /**
- * Controlling a TV from the phone: which sessions can be moved with arrows and typed in (a Jellyfin Cosmic TV, or any
+ * Controlling a TV from the phone: which sessions can be moved with arrows and typed in (a Cosmiral TV, or any
  * app that takes those commands), and the one to control: the TV of the QR code, else the only one.
  */
 

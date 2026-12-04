@@ -1,5 +1,5 @@
 /**
- * TV: the programs of the Android TV home screen ("Watch next" and the Jellyfin Cosmic channel) open the app with a
+ * TV: the programs of the Android TV home screen ("Watch next" and the Cosmiral channel) open the app with a
  * link that the TV app keeps until the web takes it (NativeInterface.takePendingLink): "play/<id>" plays the item
  * (from where it was left) and "details/<id>" opens its details. A voice request of the Assistant comes the same way,
  * as "search/<kind>/<words>". The TV app fires "cosmictvlink" when one arrives with the app already open.
@@ -58,7 +58,7 @@ const showSearch = (query: string) => {
 };
 
 /**
- * A voice request of the Assistant ("play ... on Jellyfin Cosmic"): what matches best plays (a movie or an episode
+ * A voice request of the Assistant ("play ... on Cosmiral"): what matches best plays (a movie or an episode
  * from where it was left, a series from its next episode, music as a list); without words, or with nothing found,
  * the search with the words.
  */
