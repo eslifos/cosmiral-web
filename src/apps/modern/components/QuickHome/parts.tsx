@@ -308,33 +308,23 @@ const ownBackdrop = (item: HomeCard) => (item.BackdropTag ? { itemId: item.Id, t
 /** A transparent picture as the poster of the trailer: Android's WebView draws a grey "play" icon without one. */
 const EMPTY_POSTER = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 
-export const Hero: FC<{ api: Api, items: HomeCard[], serverId?: string }> = ({ api, items, serverId }) => {
-    const { user } = useApi();
-    const [ index, setIndex ] = useState(0);
-    const [ paused, setPaused ] = useState(false);
-    const [ inView, setInView ] = useState(true);
+/**
+ * What the three banners (home and library pages, books, audiobooks) share to turn on their own: the slide shown,
+ * picking one, swiping, and when it holds still.
+ *
+ * It turns only while it is on screen and nobody is looking at it. It holds while the mouse is over its text and buttons
+ * or the posters to pick from (not over the whole banner: it fills the top of the screen and the pointer rests on it
+ * most of the time), and for 10 s after a key of the remote, a touch or the wheel. Never with reduced motion.
+ */
+export const useHeroCarousel = (count: number) => {
     const ref = useRef<HTMLElement>(null);
-    const playButton = useRef<HTMLButtonElement>(null);
+    const [ index, setIndex ] = useState(0);
+    const [ hovered, setHovered ] = useState(false);
+    const [ inView, setInView ] = useState(true);
+    const [ busy, setBusy ] = useState(false);
+    const idleTimer = useRef<number>();
     const touchX = useRef<number | null>(null);
-    const count = items.length;
-    const item = items[index % count];
 
-    // TV: the banner shows the card with the focus in any row, and the trailer of what it shows after 3 s
-    const tv = layoutManager.tv;
-    const videoRef = useRef<HTMLVideoElement>(null);
-    const [ trailers ] = useState(() => tv && tvTrailersEnabled());
-    const preview = useHeroPreview(api, user?.Id, useFocusedCard(ref, tv));
-    let trailerItemId = preview?.trailerItemId;
-    if (!preview && item && [ 'Movie', 'Series' ].includes(item.Type)) trailerItemId = item.Id;
-    const trailerPlaying = useHeroTrailer(api, videoRef, trailerItemId, trailers && inView);
-
-    // TV: arriving at the home screen the remote is on "Play" of the banner
-    useEffect(() => {
-        if (!layoutManager.tv || document.querySelector('.dialog, [role="dialog"]')) return;
-        playButton.current?.focus();
-    }, []);
-
-    // Only moves on its own while it is on screen, the tab is visible and nobody is looking at it
     useEffect(() => {
         if (!ref.current || typeof IntersectionObserver === 'undefined') return;
         const observer = new IntersectionObserver(entries => setInView(entries.some(e => e.isIntersecting)), { threshold: 0.3 });
@@ -342,10 +332,6 @@ export const Hero: FC<{ api: Api, items: HomeCard[], serverId?: string }> = ({ a
         return () => observer.disconnect();
     }, []);
 
-    // While someone is moving around (keys of the remote, touches, the wheel) or the banner gets the focus it stays
-    // still; it goes on after 10 s without anything
-    const [ busy, setBusy ] = useState(false);
-    const idleTimer = useRef<number>();
     const markBusy = useCallback(() => {
         setBusy(true);
         window.clearTimeout(idleTimer.current);
@@ -364,21 +350,13 @@ export const Hero: FC<{ api: Api, items: HomeCard[], serverId?: string }> = ({ a
         };
     }, [ markBusy ]);
 
-    useEffect(() => {
-        // Nor while it shows a card of the rows or a trailer plays
-        if (paused || busy || !inView || preview || trailerPlaying || count < 2 || prefersReducedMotion()) return;
-        const timer = window.setInterval(() => {
-            if (document.visibilityState === 'visible') setIndex(i => (i + 1) % count);
-        }, HERO_DELAY);
-        return () => window.clearInterval(timer);
-    }, [ paused, busy, inView, preview, trailerPlaying, count ]);
-
     const onPick = useCallback((e: React.MouseEvent<HTMLButtonElement>) => {
         setIndex(Number(e.currentTarget.dataset.index ?? 0));
     }, []);
-    // The mouse over it holds it
-    const onEnter = useCallback(() => setPaused(true), []);
-    const onLeave = useCallback(() => setPaused(false), []);
+    const onMouseOver = useCallback((e: React.MouseEvent<HTMLElement>) => {
+        setHovered(e.target instanceof Element && !!e.target.closest('.qh-hero-body, .qh-hero-picks'));
+    }, []);
+    const onMouseLeave = useCallback(() => setHovered(false), []);
     const onTouchStart = useCallback((e: TouchEvent) => {
         touchX.current = e.touches[0]?.clientX ?? null;
     }, []);
@@ -386,9 +364,76 @@ export const Hero: FC<{ api: Api, items: HomeCard[], serverId?: string }> = ({ a
         const start = touchX.current;
         const end = e.changedTouches[0]?.clientX;
         touchX.current = null;
-        if (start == null || end == null || Math.abs(end - start) < 40) return;
+        if (start == null || end == null || Math.abs(end - start) < 40 || count < 2) return;
         setIndex(i => (i + (end < start ? 1 : count - 1)) % count);
     }, [ count ]);
+
+    return {
+        ref,
+        index: count > 0 ? index % count : 0,
+        count,
+        inView,
+        onPick,
+        /** Whether it holds still on its own account; the banner adds its reasons and passes them to useHeroTurn. */
+        still: hovered || busy || !inView,
+        // The focus arriving (the remote or the keyboard on its buttons) counts as moving around
+        handlers: { onMouseOver, onMouseLeave, onTouchStart, onTouchEnd, onFocus: markBusy },
+        setIndex
+    };
+};
+
+/**
+ * Moves the banner to the next slide every HERO_DELAY ms while it is not held still and the tab is visible. When the
+ * focus was on the banner (TV: the remote rests on its main button) and the new slide took it away, it goes to the
+ * main button of the new slide.
+ */
+export const useHeroTurn = (carousel: ReturnType<typeof useHeroCarousel>, holdToo: boolean, delay = HERO_DELAY) => {
+    const { ref, index, count, still, setIndex } = carousel;
+    const hadFocus = useRef(false);
+    const held = still || holdToo;
+    useEffect(() => {
+        if (held || count < 2 || prefersReducedMotion()) return;
+        const timer = window.setInterval(() => {
+            if (document.visibilityState !== 'visible') return;
+            hadFocus.current = !!ref.current?.contains(document.activeElement);
+            setIndex(i => (i + 1) % count);
+        }, delay);
+        return () => window.clearInterval(timer);
+    }, [ held, count, setIndex, delay, ref ]);
+    useEffect(() => {
+        if (!hadFocus.current) return;
+        hadFocus.current = false;
+        const hero = ref.current;
+        if (hero && !hero.contains(document.activeElement)) hero.querySelector<HTMLElement>('.qh-btn-main')?.focus({ preventScroll: true });
+    }, [ index, ref ]);
+};
+
+export const Hero: FC<{ api: Api, items: HomeCard[], serverId?: string }> = ({ api, items, serverId }) => {
+    const { user } = useApi();
+    const count = items.length;
+    const carousel = useHeroCarousel(count);
+    const { ref, index, inView, onPick, handlers } = carousel;
+    const playButton = useRef<HTMLButtonElement>(null);
+    const item = items[index];
+
+    // TV: the banner shows the card with the focus in any row, and the trailer of what it shows after 3 s
+    const tv = layoutManager.tv;
+    const videoRef = useRef<HTMLVideoElement>(null);
+    const [ trailers ] = useState(() => tv && tvTrailersEnabled());
+    const preview = useHeroPreview(api, user?.Id, useFocusedCard(ref, tv));
+    let trailerItemId = preview?.trailerItemId;
+    if (!preview && item && [ 'Movie', 'Series' ].includes(item.Type)) trailerItemId = item.Id;
+    const trailerPlaying = useHeroTrailer(api, videoRef, trailerItemId, trailers && inView);
+
+    // TV: arriving at the home screen the remote is on "Play" of the banner
+    useEffect(() => {
+        if (!layoutManager.tv || document.querySelector('.dialog, [role="dialog"]')) return;
+        playButton.current?.focus();
+    }, []);
+
+    // Nor while it shows a card of the rows or a trailer plays
+    useHeroTurn(carousel, !!preview || trailerPlaying);
+
     const onPlay = useCallback(() => {
         if (item) void playbackManager.play({ ids: [ item.Id ], serverId });
     }, [ item, serverId ]);
@@ -407,11 +452,7 @@ export const Hero: FC<{ api: Api, items: HomeCard[], serverId?: string }> = ({ a
             className={classes}
             data-focus-row=''
             aria-roledescription='carousel'
-            onMouseEnter={onEnter}
-            onMouseLeave={onLeave}
-            onFocus={markBusy}
-            onTouchStart={onTouchStart}
-            onTouchEnd={onTouchEnd}
+            {...handlers}
         >
             {tv ? (
                 // TV: one picture for everything it shows (the card with the focus, its series' backdrop for an
@@ -467,10 +508,10 @@ export const Hero: FC<{ api: Api, items: HomeCard[], serverId?: string }> = ({ a
                             key={p.Id}
                             type='button'
                             role='tab'
-                            aria-selected={i === index % count}
+                            aria-selected={i === index}
                             aria-label={p.Name}
                             data-index={i}
-                            className={i === index % count ? 'qh-pick is-active' : 'qh-pick'}
+                            className={i === index ? 'qh-pick is-active' : 'qh-pick'}
                             onClick={onPick}
                         >
                             <img src={imageUrl(api, p.Id, 'Primary', p.PrimaryTag, 120)} alt='' loading='lazy' decoding='async' />

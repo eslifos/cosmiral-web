@@ -5,7 +5,7 @@
  * One request: /Audiobooks/{id}/Home sends the sections and the books they show (prepared in the background).
  */
 import { useQuery } from '@tanstack/react-query';
-import React, { type FC, type TouchEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { type FC, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import layoutManager from 'components/layoutManager';
 import { playbackManager } from 'components/playback/playbackmanager';
@@ -14,11 +14,11 @@ import globalize from 'lib/globalize';
 import { queryClient } from 'utils/query/queryClient';
 
 import { useGenres } from '../HomeFeed/feedParts';
-import { Card, type HomeCard, Lazy, Row, ScrollFrame, Spotlight, get, hashColor, href, imageUrl } from './parts';
+import { Card, type HomeCard, Lazy, Row, ScrollFrame, Spotlight, get, hashColor, href, imageUrl, useHeroCarousel, useHeroTurn } from './parts';
 import { focusSection, useTvRows } from './useTvRows';
 
 import './quickAudiobooks.scss';
-import { prefersReducedMotion, scrollBehavior } from 'utils/reducedMotion';
+import { scrollBehavior } from 'utils/reducedMotion';
 
 interface AbProgress {
     ItemId: string;
@@ -178,37 +178,11 @@ const Equalizer: FC = () => (
 
 const AbHero: FC<{ slides: Slide[], home: AbHome, serverId?: string }> = ({ slides, home, serverId }) => {
     const { api } = useApi();
-    const [ index, setIndex ] = useState(0);
-    const [ paused, setPaused ] = useState(false);
-    const touchX = useRef<number | null>(null);
     const count = slides.length;
-    const slide = slides[index % Math.max(1, count)];
-
-    useEffect(() => {
-        if (paused || count < 2 || prefersReducedMotion()) return;
-        const timer = window.setInterval(() => {
-            if (document.visibilityState === 'visible') setIndex(i => (i + 1) % count);
-        }, HERO_DELAY);
-        return () => window.clearInterval(timer);
-    }, [ paused, count ]);
-
-    const onPick = useCallback((e: React.MouseEvent<HTMLButtonElement>) => setIndex(Number(e.currentTarget.dataset.index ?? 0)), []);
-    const onEnter = useCallback(() => setPaused(true), []);
-    const onLeave = useCallback(() => setPaused(false), []);
-    // The remote or the keyboard on its buttons holds it too: a new slide would take the focus away
-    const onBlur = useCallback((e: React.FocusEvent<HTMLElement>) => {
-        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setPaused(false);
-    }, []);
-    const onTouchStart = useCallback((e: TouchEvent) => {
-        touchX.current = e.touches[0]?.clientX ?? null;
-    }, []);
-    const onTouchEnd = useCallback((e: TouchEvent) => {
-        const start = touchX.current;
-        const end = e.changedTouches[0]?.clientX;
-        touchX.current = null;
-        if (start == null || end == null || Math.abs(end - start) < 40) return;
-        setIndex(i => (i + (end < start ? 1 : count - 1)) % count);
-    }, [ count ]);
+    const carousel = useHeroCarousel(count);
+    const { ref, index, onPick, handlers } = carousel;
+    const slide = slides[index];
+    useHeroTurn(carousel, false, HERO_DELAY);
     const onPlay = useCallback(() => {
         if (!slide) return;
         if (slide.progress) playBook(slide.progress, serverId);
@@ -226,13 +200,9 @@ const AbHero: FC<{ slides: Slide[], home: AbHome, serverId?: string }> = ({ slid
         <section
             className='qh-hero ab-hero'
             data-focus-row=''
+            ref={ref}
             aria-roledescription='carousel'
-            onMouseEnter={onEnter}
-            onMouseLeave={onLeave}
-            onFocus={onEnter}
-            onBlur={onBlur}
-            onTouchStart={onTouchStart}
-            onTouchEnd={onTouchEnd}
+            {...handlers}
         >
             {cover && <img key={book.Id} className='ab-hero-bg' src={imageUrl(api, book.Id, 'Primary', book.PrimaryTag, 160)} alt='' />}
             <div className='ab-hero-glow' />
@@ -280,10 +250,10 @@ const AbHero: FC<{ slides: Slide[], home: AbHome, serverId?: string }> = ({ slid
                             key={s.book.Id}
                             type='button'
                             role='tab'
-                            aria-selected={i === index % count}
+                            aria-selected={i === index}
                             aria-label={s.book.Name}
                             data-index={i}
-                            className={i === index % count ? 'qh-pick ab-pick is-active' : 'qh-pick ab-pick'}
+                            className={i === index ? 'qh-pick ab-pick is-active' : 'qh-pick ab-pick'}
                             onClick={onPick}
                         >
                             <img src={imageUrl(api, s.book.Id, 'Primary', s.book.PrimaryTag, 120)} alt='' loading='lazy' decoding='async' />

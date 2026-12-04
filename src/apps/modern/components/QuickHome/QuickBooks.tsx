@@ -5,7 +5,7 @@
  * One request: /Books/{id}/Home sends the sections and the books they show.
  */
 import { useQuery } from '@tanstack/react-query';
-import React, { type FC, type TouchEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { type FC, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import layoutManager from 'components/layoutManager';
 import { playbackManager } from 'components/playback/playbackmanager';
@@ -13,10 +13,10 @@ import { appRouter } from 'components/router/appRouter';
 import { useApi } from 'hooks/useApi';
 import globalize from 'lib/globalize';
 import { queryClient } from 'utils/query/queryClient';
-import { prefersReducedMotion, scrollBehavior } from 'utils/reducedMotion';
+import { scrollBehavior } from 'utils/reducedMotion';
 
 import { useGenres } from '../HomeFeed/feedParts';
-import { Card, type HomeCard, Lazy, Row, ScrollFrame, get, hashColor, href, imageUrl } from './parts';
+import { Card, type HomeCard, Lazy, Row, ScrollFrame, get, hashColor, href, imageUrl, useHeroCarousel, useHeroTurn } from './parts';
 import { focusSection, useTvRows } from './useTvRows';
 
 import './quickAudiobooks.scss';
@@ -142,37 +142,11 @@ const Book3d: FC<{ src?: string, title: string }> = ({ src, title }) => (
 
 const BkHero: FC<{ slides: Slide[], home: BkHome, onSurprise?: () => void, serverId?: string }> = ({ slides, home, onSurprise, serverId }) => {
     const { api } = useApi();
-    const [ index, setIndex ] = useState(0);
-    const [ paused, setPaused ] = useState(false);
-    const touchX = useRef<number | null>(null);
     const count = slides.length;
-    const slide = slides[index % Math.max(1, count)];
-
-    useEffect(() => {
-        if (paused || count < 2 || prefersReducedMotion()) return;
-        const timer = window.setInterval(() => {
-            if (document.visibilityState === 'visible') setIndex(i => (i + 1) % count);
-        }, HERO_DELAY);
-        return () => window.clearInterval(timer);
-    }, [ paused, count ]);
-
-    const onPick = useCallback((e: React.MouseEvent<HTMLButtonElement>) => setIndex(Number(e.currentTarget.dataset.index ?? 0)), []);
-    const onEnter = useCallback(() => setPaused(true), []);
-    const onLeave = useCallback(() => setPaused(false), []);
-    // The remote or the keyboard on its buttons holds it too: a new slide would take the focus away
-    const onBlur = useCallback((e: React.FocusEvent<HTMLElement>) => {
-        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setPaused(false);
-    }, []);
-    const onTouchStart = useCallback((e: TouchEvent) => {
-        touchX.current = e.touches[0]?.clientX ?? null;
-    }, []);
-    const onTouchEnd = useCallback((e: TouchEvent) => {
-        const start = touchX.current;
-        const end = e.changedTouches[0]?.clientX;
-        touchX.current = null;
-        if (start == null || end == null || Math.abs(end - start) < 40) return;
-        setIndex(i => (i + (end < start ? 1 : count - 1)) % count);
-    }, [ count ]);
+    const carousel = useHeroCarousel(count);
+    const { ref, index, onPick, handlers } = carousel;
+    const slide = slides[index];
+    useHeroTurn(carousel, false, HERO_DELAY);
     const onRead = useCallback(() => {
         if (slide) readBook(slide.book, serverId);
     }, [ slide, serverId ]);
@@ -188,13 +162,9 @@ const BkHero: FC<{ slides: Slide[], home: BkHome, onSurprise?: () => void, serve
         <section
             className='qh-hero ab-hero bk-hero'
             data-focus-row=''
+            ref={ref}
             aria-roledescription='carousel'
-            onMouseEnter={onEnter}
-            onMouseLeave={onLeave}
-            onFocus={onEnter}
-            onBlur={onBlur}
-            onTouchStart={onTouchStart}
-            onTouchEnd={onTouchEnd}
+            {...handlers}
         >
             {cover && <img key={book.Id} className='ab-hero-bg' src={imageUrl(api, book.Id, 'Primary', book.PrimaryTag, 160)} alt='' />}
             <div className='ab-hero-glow bk-hero-glow' />
@@ -240,10 +210,10 @@ const BkHero: FC<{ slides: Slide[], home: BkHome, onSurprise?: () => void, serve
                             key={s.book.Id}
                             type='button'
                             role='tab'
-                            aria-selected={i === index % count}
+                            aria-selected={i === index}
                             aria-label={s.book.Name}
                             data-index={i}
-                            className={i === index % count ? 'qh-pick bk-pick is-active' : 'qh-pick bk-pick'}
+                            className={i === index ? 'qh-pick bk-pick is-active' : 'qh-pick bk-pick'}
                             onClick={onPick}
                         >
                             <Cover api={api} book={s.book} width={120} />
