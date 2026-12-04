@@ -114,7 +114,8 @@ const toPreview = (item: BaseItemDto): HeroPreview => {
     const isEpisode = item.Type === 'Episode';
     const meta = [
         item.ProductionYear ? String(item.ProductionYear) : '',
-        item.Type === 'Series' ? '' : formatLength(item.RunTimeTicks) ?? '',
+        // Series have no length, and books only carry a placeholder one ("1 min")
+        item.Type === 'Series' || item.Type === 'Book' ? '' : formatLength(item.RunTimeTicks) ?? '',
         item.OfficialRating ?? '',
         ...qualityOf(item)
     ].filter(Boolean);
