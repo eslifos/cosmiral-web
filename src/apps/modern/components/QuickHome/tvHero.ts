@@ -3,7 +3,8 @@
  *  - the focus on a card of any row shows that title in the banner (backdrop, logo, year, length, rating, quality and
  *    synopsis), 300 ms after it arrives so going fast along a row does not flicker;
  *  - after 3 s on the same thing, its trailer (the server's own, /Discovery/Trailer) plays muted behind the banner,
- *    in one <video> that is reused; any key stops it;
+ *    in one <video> that is reused; it goes on while the banner shows the same title, also while the remote moves
+ *    around (a trailer starting over at every key was the complaint);
  *  - "Automatic trailers on TV" in Preferences > Home turns the trailers off.
  */
 import type { Api } from '@jellyfin/sdk';
@@ -153,6 +154,9 @@ interface TrailerInfo {
     Key: string;
 }
 
+/** Where each trailer was left (going to a card and back to the banner goes on from there, not from the start). */
+const trailerPositions = new Map<string, number>();
+
 const trailerOf = (api: Api, itemId: string) => queryClient.fetchQuery({
     // The same entry as the trailer button of the details (Trailer/useTrailer)
     queryKey: [ 'Trailer', itemId, undefined, undefined ],
@@ -165,8 +169,9 @@ const trailerOf = (api: Api, itemId: string) => queryClient.fetchQuery({
 });
 
 /**
- * Plays the trailer of `itemId` in `videoRef` (muted, behind the banner) after the remote rested 3 s; stops it with
- * any key, when the item changes or the page goes. Returns whether a trailer is on screen.
+ * Plays the trailer of `itemId` in `videoRef` (muted, behind the banner) after the remote rested 3 s; stops it when
+ * the item changes, a video starts or the page goes. Keys of the remote do not cut it: they only put off a trailer
+ * that has not started yet. Returns whether a trailer is on screen.
  */
 export const useHeroTrailer = (api: Api, videoRef: RefObject<HTMLVideoElement>, itemId: string | undefined, enabled: boolean) => {
     const [ playing, setPlaying ] = useState(false);
@@ -177,10 +182,12 @@ export const useHeroTrailer = (api: Api, videoRef: RefObject<HTMLVideoElement>, 
         let cancelled = false;
 
         const stopShowing = () => setPlaying(false);
+        let key: string | undefined;
         const stop = () => {
             window.clearTimeout(timer);
             setPlaying(false);
             if (!video.getAttribute('src')) return;
+            if (key && video.currentTime > 1) trailerPositions.set(key, video.ended ? 0 : video.currentTime);
             video.pause();
             video.removeAttribute('src');
             video.load();
@@ -192,7 +199,10 @@ export const useHeroTrailer = (api: Api, videoRef: RefObject<HTMLVideoElement>, 
             try {
                 const info = await trailerOf(api, itemId);
                 if (cancelled || !info?.Key) return;
+                key = info.Key;
                 video.src = `${api.basePath}/Discovery/Trailer/${encodeURIComponent(info.Key)}/Video?ApiKey=${encodeURIComponent(api.accessToken)}`;
+                const from = trailerPositions.get(info.Key);
+                if (from) video.currentTime = from;
                 await video.play();
             } catch {
                 // No trailer, or it cannot play here: the backdrop stays
@@ -211,12 +221,16 @@ export const useHeroTrailer = (api: Api, videoRef: RefObject<HTMLVideoElement>, 
             if (video.currentTime > 0.3 && !video.paused) setPlaying(true);
         };
         const onPlaybackStart = () => stop();
+        // A key while the trailer loads or plays leaves it alone; before (or after it ended) it waits 3 s more
+        const onKey = () => {
+            if (!video.getAttribute('src')) arm();
+        };
 
         video.addEventListener('timeupdate', onTimeUpdate);
         video.addEventListener('waiting', stopShowing);
         video.addEventListener('ended', stop);
         video.addEventListener('error', stop);
-        window.addEventListener('keydown', arm, true);
+        window.addEventListener('keydown', onKey, true);
         document.addEventListener('visibilitychange', arm);
         Events.on(playbackManager, 'playbackstart', onPlaybackStart);
         const offStarting = onStartingPlayback(stop);
@@ -228,7 +242,7 @@ export const useHeroTrailer = (api: Api, videoRef: RefObject<HTMLVideoElement>, 
             video.removeEventListener('waiting', stopShowing);
             video.removeEventListener('ended', stop);
             video.removeEventListener('error', stop);
-            window.removeEventListener('keydown', arm, true);
+            window.removeEventListener('keydown', onKey, true);
             document.removeEventListener('visibilitychange', arm);
             Events.off(playbackManager, 'playbackstart', onPlaybackStart);
             offStarting();
