@@ -122,8 +122,8 @@ const RemotePlayActiveMenu: FC<RemotePlayActiveMenuProps> = ({
             keepMounted
             open={open}
             onClose={onMenuClose}
-            PaperProps={{ sx: glassPaperSx }}
             slotProps={{
+                paper: { sx: glassPaperSx },
                 list: {
                     'aria-labelledby': 'remote-play-active-subheader',
                     subheader: (

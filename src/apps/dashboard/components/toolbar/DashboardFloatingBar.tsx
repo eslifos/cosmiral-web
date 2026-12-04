@@ -23,6 +23,7 @@ import { createPortal } from 'react-dom';
 import { useLocation, useNavigate } from 'react-router-dom';
 
 import RemotePlayButton from 'apps/modern/components/AppToolbar/RemotePlayButton';
+import NotificationsButton from 'apps/modern/components/AppToolbar/NotificationsButton';
 import { BarDivider, NARROW_BAR, barBtnSx, barSx } from 'apps/modern/components/FloatingNav';
 import { hiddenBarSx, useBottomSpace, useHideOnScroll } from 'apps/modern/components/FloatingNav/bottomSpace';
 import ScrollRail, { narrowBarPlacement } from 'apps/modern/components/FloatingNav/ScrollRail';
@@ -158,6 +159,11 @@ const DashboardFloatingBar: FC<DashboardFloatingBarProps> = ({ navOffset, showMe
                 {/* Help for the current page (only shown where a help link exists) */}
                 <Box sx={wrappedBtnSx(narrow)}>
                     <HelpButton />
+                </Box>
+
+                {/* Notifications */}
+                <Box sx={wrappedBtnSx(narrow)}>
+                    <NotificationsButton />
                 </Box>
 
                 {/* Cast */}

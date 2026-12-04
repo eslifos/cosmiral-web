@@ -29,6 +29,7 @@ import { useApi } from 'hooks/useApi';
 import { PUBLIC_PATHS } from 'components/router/appRouter';
 import RemotePlayButton from '../AppToolbar/RemotePlayButton';
 import SyncPlayButton from '../AppToolbar/SyncPlayButton';
+import NotificationsButton from '../AppToolbar/NotificationsButton';
 import UserMenuButton from 'components/toolbar/UserMenuButton';
 import SearchDialog from '../SearchDialog';
 import LibraryScanIndicator from 'apps/dashboard/features/libraries/components/LibraryScanIndicator';
@@ -204,8 +205,9 @@ const FloatingNav = () => {
                 )}
 
                 <BarDivider />
-                {/* Watch together + cast */}
+                {/* Notifications, watch together + cast */}
                 <Box className='jfBarGroup' sx={toolsSx(narrow)}>
+                    {isLoggedIn && <NotificationsButton />}
                     <SyncPlayButton />
                     <RemotePlayButton />
                 </Box>

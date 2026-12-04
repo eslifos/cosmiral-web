@@ -4273,5 +4273,14 @@
     "CbkYouRead": "You read {0}",
     "CbkOtherBooks": "Other books",
     "CbkTheirBooks": "Their books",
-    "CbkNewestFirst": "Newest first"
+    "CbkNewestFirst": "Newest first",
+    "NtfButton": "Notifications",
+    "NtfButtonUnread": "Notifications ({0} new)",
+    "NtfEmpty": "Nothing yet. New movies, series and music will show up here.",
+    "NtfNewOne": "New: {0}",
+    "NtfNewMany": "{0} new titles",
+    "NtfAndMore": "and {0} more",
+    "NtfFirstLogin": "{0} signed in for the first time",
+    "NtfNewDevice": "{0} signed in from a new device",
+    "NtfSeveral": "{0} new notifications"
 }
