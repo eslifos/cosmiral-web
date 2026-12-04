@@ -343,7 +343,9 @@
 
 // The banner stays on top in half the screen (quickHome.scss): all of it fits there, below the library's tabs
 .layout-tv .qh .ab-hero {
+    // The banner's height holds its padding too: nothing below the shelves' chips
     .ab-hero-inner {
+        box-sizing: border-box;
         height: 100%;
         padding: 108px var(--qh-gutter) 36px;
     }

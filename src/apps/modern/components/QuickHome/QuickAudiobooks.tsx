@@ -14,7 +14,7 @@ import globalize from 'lib/globalize';
 import { queryClient } from 'utils/query/queryClient';
 
 import { useGenres } from '../HomeFeed/feedParts';
-import { Card, type HomeCard, Lazy, Row, Spotlight, get, hashColor, href, imageUrl } from './parts';
+import { Card, type HomeCard, Lazy, Row, ScrollFrame, Spotlight, get, hashColor, href, imageUrl } from './parts';
 import { focusSection, useTvRows } from './useTvRows';
 
 import './quickAudiobooks.scss';
@@ -360,11 +360,9 @@ const ShelfPicker: FC<{ title: string, hint?: string, accent: string, shelves: A
                     </button>
                 ))}
             </div>
-            <div className='qh-row-frame' data-focus-row=''>
-                <div key={shelf.Name} className='qh-scroller ab-fade' role='tabpanel'>
-                    {items.map((b, i) => <Card key={b.Id} api={api} card={toCard(b, saga ? globalize.translate('AbBookN', i + 1) : undefined)} shape='square' serverId={serverId} />)}
-                </div>
-            </div>
+            <ScrollFrame panelKey={shelf.Name} panel>
+                {items.map((b, i) => <Card key={b.Id} api={api} card={toCard(b, saga ? globalize.translate('AbBookN', i + 1) : undefined)} shape='square' serverId={serverId} />)}
+            </ScrollFrame>
         </section>
     );
 };

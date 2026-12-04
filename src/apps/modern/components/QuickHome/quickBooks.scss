@@ -288,17 +288,18 @@
         margin-bottom: 92px;
     }
 
-    // The three buttons in one row, whole above the shelves' chips
-    .ab-hero-inner {
-        padding-bottom: 56px;
-    }
-
     .qh-hero-title {
         font-size: 2.3rem;
     }
 
+    // The three buttons in one row, each one whole
     .qh-hero-actions {
         flex-wrap: nowrap;
+
+        .qh-btn {
+            flex-shrink: 0;
+            white-space: nowrap;
+        }
     }
 }
 

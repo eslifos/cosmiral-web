@@ -484,6 +484,24 @@ export const Hero: FC<{ api: Api, items: HomeCard[], serverId?: string }> = ({ a
 
 /* ---------- Rows and cards ---------- */
 
+/** A row of cards that scrolls sideways, with the arrows to move it with the mouse. */
+export const ScrollFrame: FC<{ panelKey?: string, panel?: boolean, children: ReactNode }> = ({ panelKey, panel, children }) => {
+    const scroller = useRef<HTMLDivElement>(null);
+    const scroll = useCallback((e: React.MouseEvent<HTMLButtonElement>) => {
+        const el = scroller.current;
+        if (!el) return;
+        const dir = e.currentTarget.dataset.dir === 'left' ? -1 : 1;
+        el.scrollBy({ left: dir * el.clientWidth * 0.85, behavior: scrollBehavior() });
+    }, []);
+    return (
+        <div className='qh-row-frame' data-focus-row=''>
+            <button type='button' className='qh-arrow qh-arrow-left' data-dir='left' aria-label={globalize.translate('Previous')} onClick={scroll}>‹</button>
+            <div key={panelKey} ref={scroller} className={panel ? 'qh-scroller ab-fade' : 'qh-scroller'} role={panel ? 'tabpanel' : undefined}>{children}</div>
+            <button type='button' className='qh-arrow qh-arrow-right' data-dir='right' aria-label={globalize.translate('Next')} onClick={scroll}>›</button>
+        </div>
+    );
+};
+
 export const Row: FC<{ id?: string, title: string, hint?: string, accent?: string, more?: string, children: ReactNode }> = ({ id, title, hint, accent, more, children }) => {
     const scroller = useRef<HTMLDivElement>(null);
     const scroll = useCallback((e: React.MouseEvent<HTMLButtonElement>) => {
@@ -604,6 +622,9 @@ export const Card: FC<{ api: Api, card: HomeCard, shape: Shape, serverId?: strin
 /** A press this long on a touch screen opens the menu of a card instead of playing it. */
 const LONG_PRESS_MS = 550;
 
+/** A book to read (not an audiobook to listen to). */
+export const isBook = (card: ProgressCard) => card.Type === 'Book';
+
 export const Wide: FC<{ api: Api, card: ProgressCard, serverId?: string, onMenu?: (card: ProgressCard, anchor: HTMLElement) => void }> = ({ api, card, serverId, onMenu }) => {
     // A long press opened the menu: the click that follows it does not play
     const pressed = useRef(false);
@@ -637,7 +658,10 @@ export const Wide: FC<{ api: Api, card: ProgressCard, serverId?: string, onMenu?
     }, [ cancelPress, card, onMenu ]);
     const onMore = useCallback((e: React.MouseEvent<HTMLButtonElement>) => onMenu?.(card, e.currentTarget), [ card, onMenu ]);
     useEffect(() => cancelPress, [ cancelPress ]);
-    const left = remaining(card.RemainingTicks);
+    // A book keeps where it is as a fraction of the book (10 000 000 ticks are all of it): what was read, not time
+    const book = isBook(card);
+    const progress = book ? Math.min(100, card.PositionTicks / 100_000) : card.Progress;
+    const left = book ? globalize.translate('BkPercentRead', Math.max(1, Math.round(progress))) : remaining(card.RemainingTicks);
     // Audiobooks, books and songs only have their square cover: shown whole
     const cover = card.ImageType === 'Primary' && ![ 'Episode', 'Movie', 'Video' ].includes(card.Type);
 
@@ -663,7 +687,7 @@ export const Wide: FC<{ api: Api, card: ProgressCard, serverId?: string, onMenu?
                     decoding='async'
                 />
                 <span className='qh-play' aria-hidden='true'>▶</span>
-                {card.Progress > 0 && <span className='qh-progress'><span style={{ width: `${card.Progress}%` }} /></span>}
+                {progress > 0 && <span className='qh-progress'><span style={{ width: `${progress}%` }} /></span>}
             </span>
             <span className='qh-card-title'>{card.Name}</span>
             <span className='qh-card-sub'>{[ card.Subtitle, left ].filter(Boolean).join(' · ')}</span>

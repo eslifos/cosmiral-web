@@ -22,7 +22,7 @@ import ContinueRow from './ContinueRow';
 import HomeEmptyState from './HomeEmptyState';
 import {
     Card, Hero, Lazy, LibraryBlock, type ProgressCard, Recommendations, Row, Spotlight, UpcomingCard, Wide,
-    hashColor, useHomePage, usePersonal
+    hashColor, isBook, useHomePage, usePersonal
 } from './parts';
 import { useTvRows } from './useTvRows';
 
@@ -110,7 +110,13 @@ const QuickHome: FC<{ nav?: ReactNode }> = ({ nav }) => {
             <ContinueRow key='resume' id='qh-resume' api={api} cards={personal?.Continue ?? NO_CARDS} title={globalize.translate('QhContinue')} accent='#00a4dc' serverId={serverId} />
         )),
         nextup: () => progressRow('nextup', personal?.NextUp, 'QhNextUp', '#aa5cc3'),
-        listening: () => progressRow('listening', personal?.Listening, 'QhListening', '#ff7043'),
+        // Books to read and audiobooks or songs to listen to, each in its own row
+        listening: () => (
+            <React.Fragment key='listening'>
+                {progressRow('reading', personal?.Listening.filter(isBook), 'ContinueReading', '#e0a458')}
+                {progressRow('listening', personal?.Listening.filter(card => !isBook(card)), 'QhListening', '#ff7043')}
+            </React.Fragment>
+        ),
         upcoming: () => (page.Upcoming.length ? (
             <Lazy key='upcoming' id='qh-upcoming' height={240}>
                 <Row title={globalize.translate('QhUpcoming')} hint={globalize.translate('QhUpcomingHint')} accent='#26c6da'>

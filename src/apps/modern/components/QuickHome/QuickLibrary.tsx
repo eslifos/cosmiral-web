@@ -20,7 +20,7 @@ import { queryClient } from 'utils/query/queryClient';
 import { ExternalCard, type UpcomingRelease } from '../HomeFeed/FeedWidgets';
 import {
     type Block, Card, Hero, ICONS, Lazy, type Personal, type ProgressCard, Recommendations, Row, type Shape, ShelfRow, Spotlight,
-    UpcomingCard, Wide, accentOf, get
+    UpcomingCard, Wide, accentOf, get, isBook
 } from './parts';
 import { useTvRows } from './useTvRows';
 
@@ -163,7 +163,8 @@ const QuickLibrary: FC<{ libraryId: string, name?: string, accent?: string, them
             {!page.Ready && <p className='qh-preparing'>{globalize.translate('QhPreparing')}</p>}
 
             {progressRow('resume', personal?.Continue, 'QhContinue', '#00a4dc')}
-            {progressRow('listening', personal?.Listening, 'QhListening', '#ff7043')}
+            {progressRow('reading', personal?.Listening.filter(isBook), 'ContinueReading', '#e0a458')}
+            {progressRow('listening', personal?.Listening.filter(card => !isBook(card)), 'QhListening', '#ff7043')}
             {progressRow('nextup', personal?.NextUp, 'QhNextUp', '#aa5cc3')}
 
             {rows.slice(0, 1).map(r => <ShelfRow key={r.Key} api={api} shelf={r} serverId={serverId} accent={accent} />)}

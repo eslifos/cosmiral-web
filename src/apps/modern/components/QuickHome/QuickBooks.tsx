@@ -16,7 +16,7 @@ import { queryClient } from 'utils/query/queryClient';
 import { prefersReducedMotion, scrollBehavior } from 'utils/reducedMotion';
 
 import { useGenres } from '../HomeFeed/feedParts';
-import { Card, type HomeCard, Lazy, Row, get, hashColor, href, imageUrl } from './parts';
+import { Card, type HomeCard, Lazy, Row, ScrollFrame, get, hashColor, href, imageUrl } from './parts';
 import { focusSection, useTvRows } from './useTvRows';
 
 import './quickAudiobooks.scss';
@@ -331,11 +331,9 @@ const ShelfPicker: FC<{ title: string, hint?: string, accent: string, shelves: B
                     </button>
                 ))}
             </div>
-            <div className='qh-row-frame' data-focus-row=''>
-                <div key={shelf.Name} className='qh-scroller ab-fade' role='tabpanel'>
-                    {items.map((b, i) => <Card key={b.Id} api={api} card={toCard(b, saga ? globalize.translate('AbBookN', b.SagaIndex ?? i + 1) : b.Year?.toString())} shape='poster' serverId={serverId} />)}
-                </div>
-            </div>
+            <ScrollFrame panelKey={shelf.Name} panel>
+                {items.map((b, i) => <Card key={b.Id} api={api} card={toCard(b, saga ? globalize.translate('AbBookN', b.SagaIndex ?? i + 1) : b.Year?.toString())} shape='poster' serverId={serverId} />)}
+            </ScrollFrame>
         </section>
     );
 };
