@@ -167,6 +167,7 @@ header.writeUInt32LE(RATE, 24);
 header.writeUInt32LE(RATE * 4, 28);
 header.writeUInt16LE(4, 32);
 header.writeUInt16LE(16, 34);
+header.write('data', 36);
 header.writeUInt32LE(data.length, 40);
 fs.writeFileSync(process.argv[2], Buffer.concat([ header, data ]));
 console.log(`${process.argv[2]}: ${LENGTH} s, pico -3 dB`);
