@@ -60,6 +60,7 @@ import 'elements/emby-select/emby-select';
 import 'styles/scrollstyles.scss';
 import './cosmicDetails.scss';
 import { showCosmicInfo } from './cosmicInfoDialog';
+import { mountBookParts, setBookPlayLabel } from './cosmicBooks';
 import { scrollBehavior } from 'utils/reducedMotion';
 
 /** Item types that use a list view for their children. */
@@ -642,6 +643,7 @@ function reloadPlayButtons(page, item) {
             if (label) label.textContent = btnPlay.title;
         }
         setTvPlayLabels(page, item);
+        setBookPlayLabel(page, item);
     } else {
         hideAll(page, 'btnPlay');
         hideAll(page, 'btnReplay');
@@ -965,6 +967,7 @@ function reloadFromItem(instance, page, params, item, user) {
     }
 
     setPeopleHeader(page, item);
+    instance._unmount.push(...mountBookParts(page, item));
     loading.hide();
 
     if (item.Type === 'Book' && item.CanDownload && appHost.supports(AppFeature.FileDownload)) {

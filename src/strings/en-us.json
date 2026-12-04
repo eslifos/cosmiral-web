@@ -4258,5 +4258,20 @@
     "RdPageOf": "Page {0} of {1}",
     "RdWhere": "Where you are in the book",
     "RdPreviousPage": "Previous page",
-    "RdNextPage": "Next page"
+    "RdNextPage": "Next page",
+    "CbkBy": "by",
+    "CbkSagaBook": "Book {0}",
+    "CbkFinished": "You read it",
+    "CbkReadAgain": "Read again",
+    "CbkYouAreHere": "You are here",
+    "CbkSagaOf": "Saga: {0}",
+    "CbkMoreBy": "More by {0}",
+    "CbkMoreByAuthors": "More by its authors",
+    "CbkSimilar": "If you liked this one",
+    "CbkSimilarHelp": "Books like it",
+    "CbkOneBook": "1 book",
+    "CbkYouRead": "You read {0}",
+    "CbkOtherBooks": "Other books",
+    "CbkTheirBooks": "Their books",
+    "CbkNewestFirst": "Newest first"
 }

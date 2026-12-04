@@ -1,0 +1,298 @@
+// The page of a book and of an author (cosmicBooks.tsx): who wrote it, its saga and the progress under the title,
+// a synopsis that is easy to read, a clear "Read" button and shelves of books below.
+$gold: #e0a458;
+
+/* ---------- Under the title ---------- */
+
+.cbk-byline {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 14px;
+    margin: 0.5em 0 0.7em;
+}
+
+.cbk-authors {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.cbk-by {
+    font-size: 0.95rem;
+    font-style: italic;
+    color: rgba(255, 255, 255, 0.7);
+}
+
+.cbk-author {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 3px 14px 3px 3px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.1);
+    color: #fff;
+    font-weight: 700;
+    text-decoration: none;
+    transition: background 0.15s, transform 0.15s;
+
+    &:hover,
+    &:focus-visible {
+        background: rgba(224, 164, 88, 0.28);
+    }
+
+    &:focus-visible {
+        outline: 3px solid $gold;
+        outline-offset: 2px;
+    }
+}
+
+.cbk-avatar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    object-fit: cover;
+    font-size: 0.8rem;
+    font-weight: 800;
+    color: #fff;
+    flex-shrink: 0;
+}
+
+.cbk-saga {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 14px;
+    border-radius: 999px;
+    background: rgba(224, 164, 88, 0.16);
+    border: 1px solid rgba(224, 164, 88, 0.45);
+    color: #f6d7ae;
+    font-weight: 700;
+    text-decoration: none;
+
+    &:focus-visible {
+        outline: 3px solid $gold;
+        outline-offset: 2px;
+    }
+
+    &:is(a):hover,
+    &:is(a):focus-visible {
+        background: rgba(224, 164, 88, 0.32);
+    }
+}
+
+.cbk-state {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 700;
+    color: rgba(255, 255, 255, 0.88);
+}
+
+.cbk-state-done {
+    color: #8fd6b4;
+}
+
+.cbk-state-bar {
+    display: block;
+    width: 120px;
+    height: 6px;
+    border-radius: 99px;
+    background: rgba(255, 255, 255, 0.18);
+    overflow: hidden;
+
+    span {
+        display: block;
+        height: 100%;
+        border-radius: inherit;
+        background: $gold;
+    }
+}
+
+/* ---------- An author: facts and buttons ---------- */
+
+.cbk-author-line {
+    flex-direction: column;
+    align-items: flex-start;
+}
+
+.cbk-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.cbk-fact {
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.09);
+    font-weight: 700;
+    color: rgba(255, 255, 255, 0.9);
+}
+
+.cbk-life {
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.75);
+}
+
+.cbk-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+
+    &:empty {
+        display: none;
+    }
+}
+
+.cbk-keep {
+    flex-direction: column;
+    align-items: flex-start;
+    line-height: 1.2;
+
+    small {
+        max-width: 260px;
+        overflow: hidden;
+        font-size: 0.75em;
+        font-weight: 600;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+        opacity: 0.85;
+    }
+}
+
+/* ---------- Shelves below ---------- */
+
+.cbk-shelves.qh {
+    padding-bottom: 0;
+    margin: 0 0 1em;
+
+    &:empty {
+        display: none;
+    }
+}
+
+/* ---------- The pages ---------- */
+
+#itemDetailPage.cosmicBookPage,
+#itemDetailPage.cosmicAuthorPage {
+    // Easy to read: a comfortable line, never too wide
+    .cosmicHeroOverview .overview {
+        max-width: 68ch;
+        font-size: 1.02rem;
+        line-height: 1.65;
+    }
+
+    // The authors are under the title and the books like it are on the shelves
+    #castCollapsible,
+    #similarCollapsible,
+    .itemDetailsGroup {
+        display: none !important;
+    }
+}
+
+#itemDetailPage.cosmicBookPage {
+    .cosmicHeroPoster .card {
+        border-radius: 4px 12px 12px 4px;
+        box-shadow: inset 8px 0 10px -6px rgba(0, 0, 0, 0.5), 0 18px 40px rgba(0, 0, 0, 0.6);
+    }
+
+    // The main button says what it does: "Read" or "Keep reading"
+    .mainDetailButtons .btnPlay {
+        display: inline-flex;
+        flex-direction: row;
+        flex-shrink: 0;
+        align-items: center;
+        gap: 6px;
+        width: auto;
+        min-width: 3.8em;
+        padding: 0 24px 0 14px !important;
+        border-radius: 999px;
+
+        .detailButton-label {
+            position: static;
+            display: inline;
+            width: auto;
+            transform: none;
+            font-size: 1rem;
+            font-weight: 800;
+            color: inherit;
+            white-space: nowrap;
+        }
+    }
+}
+
+#itemDetailPage.cosmicAuthorPage {
+    // Their years and place are under the name
+    #itemBirthday,
+    #itemDeathDate,
+    #itemBirthLocation {
+        display: none !important;
+    }
+
+    // Their books are on the shelves above, saga by saga
+    #childrenContent > [data-type='Book'] {
+        display: none;
+    }
+}
+
+// Phones: one column, the cover on top, everything centered
+@media (max-width: 599.98px) {
+    #itemDetailPage.cosmicBookPage,
+    #itemDetailPage.cosmicAuthorPage {
+        .cosmicHeroBody {
+            flex-direction: column;
+            align-items: center;
+            gap: 1em;
+            padding-top: 4.5em;
+            text-align: center;
+        }
+
+        .cosmicHeroPoster {
+            width: min(190px, 52vw);
+        }
+
+        .cosmicHeroInfo {
+            width: 100%;
+        }
+
+        .cbk-byline,
+        .cbk-authors,
+        .cbk-facts,
+        .cbk-actions,
+        .mainDetailButtons {
+            justify-content: center;
+        }
+
+        .cbk-author-line {
+            align-items: center;
+        }
+
+        .cosmicHeroOverview .overview {
+            margin-left: auto;
+            margin-right: auto;
+            text-align: left;
+        }
+
+        .itemGenres,
+        .cosmicHeroBadges,
+        .overview-controls {
+            justify-content: center;
+            text-align: center;
+        }
+    }
+}
+
+// TV: the remote reaches every pill; the shelves keep the page's own navigation
+.layout-tv #itemDetailPage {
+    .cbk-author:focus,
+    .cbk-saga:focus {
+        outline: 4px solid $gold;
+        outline-offset: 3px;
+        transform: scale(1.05);
+    }
+}
