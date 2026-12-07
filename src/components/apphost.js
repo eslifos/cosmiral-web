@@ -234,10 +234,6 @@ const supportedFeatures = function () {
         features.push(AppFeature.Sharing);
     }
 
-    if (!browser.edgeUwp && !browser.tv && !browser.xboxOne && !browser.ps4) {
-        features.push(AppFeature.FileDownload);
-    }
-
     if (browser.operaTv || browser.tizen || browser.orsay || browser.web0s) {
         features.push(AppFeature.Exit);
     }

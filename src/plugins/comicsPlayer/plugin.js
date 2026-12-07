@@ -2,6 +2,7 @@ import { getLibraryApi } from '@jellyfin/sdk/lib/utils/api/library-api';
 import { Archive } from 'libarchive.js';
 
 import { PluginType } from 'constants/pluginType';
+import { offlineFileUrl, releaseOfflineFile } from 'apps/modern/features/downloads/readerFile';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
 import screenSaverManager from 'scripts/screensavermanager';
 
@@ -67,6 +68,7 @@ export class ComicsPlayer {
         userSettings.setComicsPlayerSettings(this.comicsPlayerSettings, mediaSourceId);
 
         this.archiveSource?.release();
+        releaseOfflineFile(this);
 
         const elem = this.mediaElement;
         if (elem) {
@@ -260,19 +262,23 @@ export class ComicsPlayer {
             workerUrl: appRouter.baseUrl() + '/libraries/worker-bundle.js'
         });
 
-        const api = ServerConnections.getApi(item.ServerId);
-        if (!api) {
-            console.error('[ComicsPlayer] no Api instance available for server', item.ServerId);
-            return;
-        }
-
-        const downloadUrl = getLibraryApi(api).getDownloadUrl({ itemId: item.Id });
-        this.archiveSource = new ArchiveSource(downloadUrl);
-
         //eslint-disable-next-line import/no-unresolved
         import('swiper/css/bundle');
 
-        return this.archiveSource.load()
+        let downloadUrl;
+        return offlineFileUrl(item)
+            .then(offlineHref => {
+                // A downloaded book opens from the device (also without connection)
+                this.offlineHref = offlineHref;
+                const api = ServerConnections.getApi(item.ServerId);
+                if (!offlineHref && !api) {
+                    console.error('[ComicsPlayer] no Api instance available for server', item.ServerId);
+                    return Promise.reject(new Error('no server'));
+                }
+                downloadUrl = offlineHref ?? getLibraryApi(api).getDownloadUrl({ itemId: item.Id });
+                this.archiveSource = new ArchiveSource(downloadUrl);
+                return this.archiveSource.load();
+            })
             // eslint-disable-next-line import/no-unresolved
             .then(() => import('swiper/bundle'))
             .then(({ Swiper }) => {

@@ -347,8 +347,10 @@ $glass: rgba(8, 10, 22, 0.62);
     }
 
     @media (max-width: 599.98px) {
+        // The gap leaves room for the names under the buttons: two long ones side by side ("Descargar",
+        // "Aleatorio") never touch
         .mainDetailButtons {
-            column-gap: 12px;
+            column-gap: 18px;
             row-gap: 32px;
             padding-bottom: 28px;
         }
@@ -364,7 +366,7 @@ $glass: rgba(8, 10, 22, 0.62);
             position: absolute;
             top: calc(100% + 5px);
             left: 50%;
-            width: calc(100% + 12px);
+            width: calc(100% + 18px);
             transform: translateX(-50%);
             font-size: 10.5px;
             font-weight: 600;

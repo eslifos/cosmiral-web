@@ -5,7 +5,7 @@
 import { getLibraryApi } from '@jellyfin/sdk/lib/utils/api/library-api';
 import screenfull from 'screenfull';
 
-import { AppFeature } from 'constants/appFeature';
+import { downloadsAvailable } from 'apps/modern/features/downloads/support';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
 import { randomInt } from 'utils/number';
 
@@ -178,11 +178,9 @@ export default function (options) {
             if (actionButtonsOnTop) {
                 html += getIcon('play_arrow', 'btnSlideshowPause slideshowButton', true);
 
-                if (appHost.supports(AppFeature.FileDownload) && slideshowOptions.user?.Policy.EnableContentDownloading) {
-                    html += getIcon('file_download', 'btnDownload slideshowButton', true);
-                }
-                if (appHost.supports(AppFeature.Sharing)) {
-                    html += getIcon('share', 'btnShare slideshowButton', true);
+                // Photos are only downloaded encrypted, to see them inside the app (never shared as a file or link)
+                if (downloadsAvailable() && slideshowOptions.user?.Policy.EnableContentDownloading) {
+                    html += getIcon('download_for_offline', 'btnDownload slideshowButton', true);
                 }
                 if (screenfull.isEnabled) {
                     html += getIcon('fullscreen', 'btnFullscreen', true);
@@ -196,11 +194,8 @@ export default function (options) {
                 html += '<div class="slideshowBottomBar hide">';
 
                 html += getIcon('play_arrow', 'btnSlideshowPause slideshowButton', true, true);
-                if (appHost.supports(AppFeature.FileDownload) && slideshowOptions?.user.Policy.EnableContentDownloading) {
-                    html += getIcon('file_download', 'btnDownload slideshowButton', true);
-                }
-                if (appHost.supports(AppFeature.Sharing)) {
-                    html += getIcon('share', 'btnShare slideshowButton', true);
+                if (downloadsAvailable() && slideshowOptions?.user?.Policy.EnableContentDownloading) {
+                    html += getIcon('download_for_offline', 'btnDownload slideshowButton', true);
                 }
                 if (screenfull.isEnabled) {
                     html += getIcon('fullscreen', 'btnFullscreen', true);
@@ -231,11 +226,6 @@ export default function (options) {
             const btnDownload = dialog.querySelector('.btnDownload');
             if (btnDownload) {
                 btnDownload.addEventListener('click', getClickHandler(download));
-            }
-
-            const btnShare = dialog.querySelector('.btnShare');
-            if (btnShare) {
-                btnShare.addEventListener('click', getClickHandler(share));
             }
 
             const btnFullscreen = dialog.querySelector('.btnFullscreen');
@@ -458,7 +448,7 @@ export default function (options) {
 
     /**
      * Fetches the information of the currently displayed slide.
-     * @returns {null|{itemId: string, shareUrl: string, serverId: string, url: string}} Object containing the information of the currently displayed slide.
+     * @returns {null|{itemId: string, serverId: string, url: string}} Object containing the information of the currently displayed slide.
      */
     function getCurrentImageInfo() {
         if (swiperInstance) {
@@ -467,7 +457,6 @@ export default function (options) {
             if (slide) {
                 return {
                     url: slide.getAttribute('data-original'),
-                    shareUrl: slide.getAttribute('data-original'),
                     itemId: slide.getAttribute('data-itemid'),
                     serverId: slide.getAttribute('data-serverid')
                 };
@@ -479,25 +468,13 @@ export default function (options) {
     }
 
     /**
-     * Starts a download for the currently displayed slide.
+     * Downloads the currently displayed photo encrypted, to see it inside the app without connection.
      */
     function download() {
         const imageInfo = getCurrentImageInfo();
-
-        import('../../scripts/fileDownloader').then((fileDownloader) => {
-            fileDownloader.download([imageInfo]);
-        });
-    }
-
-    /**
-     * Shares the currently displayed slide using the browser's built-in sharing feature.
-     */
-    function share() {
-        const imageInfo = getCurrentImageInfo();
-
-        navigator.share({
-            url: imageInfo.shareUrl
-        });
+        const item = currentOptions?.items?.find(i => i.Id === imageInfo?.itemId);
+        if (!item) return;
+        import('apps/modern/features/downloads/DownloadDialog').then(({ openDownloadDialog }) => openDownloadDialog(item));
     }
 
     /**

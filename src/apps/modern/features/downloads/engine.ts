@@ -10,6 +10,7 @@ import type { BaseItemDto } from '@jellyfin/sdk/lib/generated-client/models/base
 import { ServerConnections } from 'lib/jellyfin-apiclient';
 
 import { QUALITY_PRESETS, readDownloadSettings } from './settings';
+import { isFileType } from './support';
 import { type DownloadRecord, type Quality, encrypt, keepDownloads, groupCoverKey, readCover, readRecords, readSpace, removeCover, removeDownload, writeCover, writePiece, writeRecord } from './store';
 
 type Listener = () => void;
@@ -263,6 +264,114 @@ const fetchPiece = async (url: string, api: Api, signal: AbortSignal) => {
 
 const isQuotaError = (err: unknown) => err instanceof DOMException && (err.name === 'QuotaExceededError' || err.name === 'NS_ERROR_DOM_QUOTA_REACHED');
 
+/** Size of each encrypted piece of a book or photo. */
+export const FILE_PIECE_BYTES = 4 * 1024 * 1024;
+
+const isFileRecord = (record: DownloadRecord) => record.mediaType === 'Book' || record.mediaType === 'Photo';
+
+/** The pieces a file of this size is cut into, each one with its size. */
+const piecesOf = (total: number) => Array.from({ length: Math.max(1, Math.ceil(total / FILE_PIECE_BYTES)) }, (_, i) => Math.min(FILE_PIECE_BYTES, total - (i * FILE_PIECE_BYTES)));
+
+/** Stops a download that must wait for Wi-Fi (the user chose so and the phone is on mobile data). */
+const mustWaitForWifi = (id: string) => {
+    if (!(readDownloadSettings().wifiOnly && onCellular())) return false;
+    update(id, { status: 'queued', reason: 'wifi' });
+    report(id);
+    return true;
+};
+
+/** Cuts what arrives into pieces of the same size and keeps each one encrypted as soon as it is complete. */
+const pieceWriter = (id: string, startIndex: number, startBytes: number) => {
+    let index = startIndex;
+    let bytes = startBytes;
+    let buffer = new Uint8Array(FILE_PIECE_BYTES);
+    let filled = 0;
+    const save = async () => {
+        await writePiece(id, index, await encrypt(buffer.slice(0, filled).buffer));
+        index++;
+        bytes += filled;
+        // The list on the device is saved every few pieces (the progress is shown live)
+        update(id, { done: index, bytes }, index % 5 === 0);
+        measure(id, filled);
+        report(id);
+        buffer = new Uint8Array(FILE_PIECE_BYTES);
+        filled = 0;
+    };
+    return {
+        async push(chunk: Uint8Array) {
+            for (let offset = 0; offset < chunk.length;) {
+                const take = Math.min(FILE_PIECE_BYTES - filled, chunk.length - offset);
+                buffer.set(chunk.subarray(offset, offset + take), filled);
+                filled += take;
+                offset += take;
+                if (filled === FILE_PIECE_BYTES) await save();
+            }
+        },
+        /** Keeps the last piece and tells how many pieces and bytes the file has. */
+        async finish() {
+            if (filled > 0 || index === 0) await save();
+            return { index, bytes };
+        }
+    };
+};
+
+/**
+ * A book or photo: the original file, read as it arrives and cut into pieces that are encrypted one by one (the
+ * file never exists unencrypted on the device). A download that stopped carries on from the last piece saved.
+ */
+const runFile = async (id: string, api: Api, signal: AbortSignal) => {
+    const record = records[id];
+    const from = record.done * FILE_PIECE_BYTES;
+    const response = await fetch(withKey(`${api.basePath}/Items/${id}/Download`, api), {
+        headers: { ...headers(api), ...(from > 0 ? { Range: `bytes=${from}-` } : {}) },
+        signal
+    });
+    if (!response.ok || !response.body) throw new Error('server');
+    // When the server sends the whole file again, it starts over
+    const resumed = from > 0 && response.status === 206;
+    const length = Number(response.headers.get('Content-Length') ?? 0);
+    const total = resumed ? from + length : length;
+    const writer = pieceWriter(id, resumed ? record.done : 0, resumed ? record.bytes : 0);
+    update(id, { done: resumed ? record.done : 0, bytes: resumed ? record.bytes : 0, ...(total > 0 ? { segments: piecesOf(total), estimatedBytes: total } : {}) });
+    report(id, 'downloading');
+
+    const reader = response.body.getReader();
+    for (;;) {
+        if (mustWaitForWifi(id)) {
+            await reader.cancel();
+            return false;
+        }
+        const { done, value } = await reader.read();
+        if (done) break;
+        await writer.push(value);
+    }
+    const { index, bytes } = await writer.finish();
+    // The size is known for sure only at the end (the server may not tell it first)
+    update(id, { segments: piecesOf(bytes), done: index, estimatedBytes: bytes });
+    return true;
+};
+
+/** A movie, episode or song: the server prepares it as HLS and each piece is kept encrypted. */
+const runStream = async (id: string, api: Api, signal: AbortSignal, onSession: (playSessionId?: string) => void) => {
+    const prepared = await prepare(records[id], signal);
+    onSession(prepared.playSessionId);
+    live.set(id, { speed: 0, at: performance.now(), playSessionId: prepared.playSessionId });
+    update(id, { segments: prepared.durations });
+    report(id, 'downloading');
+
+    for (let index = records[id].done; index < prepared.urls.length; index++) {
+        if (mustWaitForWifi(id)) return false;
+        const data = await fetchPiece(prepared.urls[index], api, signal);
+        await writePiece(id, index, await encrypt(data));
+        const current = records[id];
+        // The list on the device is saved every few pieces (the progress is shown live)
+        update(id, { done: index + 1, bytes: current.bytes + data.byteLength }, index % 5 === 4);
+        measure(id, data.byteLength);
+        report(id);
+    }
+    return true;
+};
+
 const run = async (id: string) => {
     const controller = new AbortController();
     running.set(id, controller);
@@ -276,30 +385,17 @@ const run = async (id: string) => {
         const record = records[id];
         const api = apiFor(record.serverId);
         if (!api) throw new Error('server');
-        const prepared = await prepare(record, signal);
-        playSessionId = prepared.playSessionId;
-        live.set(id, { speed: 0, at: performance.now(), playSessionId });
-        update(id, { segments: prepared.durations });
-        report(id, 'downloading');
-
-        for (let index = records[id].done; index < prepared.urls.length; index++) {
-            if (readDownloadSettings().wifiOnly && onCellular()) {
-                update(id, { status: 'queued', reason: 'wifi' });
-                report(id);
-                return;
-            }
-            const data = await fetchPiece(prepared.urls[index], api, signal);
-            await writePiece(id, index, await encrypt(data));
-            const current = records[id];
-            // The list on the device is saved every few pieces (the progress is shown live)
-            update(id, { done: index + 1, bytes: current.bytes + data.byteLength }, index % 5 === 4);
-            measure(id, data.byteLength);
-            report(id);
-        }
+        const finished = isFileRecord(record) ?
+            await runFile(id, api, signal) :
+            await runStream(id, api, signal, session => {
+                playSessionId = session;
+            });
+        if (!finished) return;
         update(id, { status: 'done', completedAt: Date.now(), reason: undefined });
         report(id);
-        // The downloads screen is kept on the device, so it opens without connection
+        // The downloads screen (and the reader of books) is kept on the device, so it opens without connection
         void import('../../routes/downloads');
+        if (record.mediaType === 'Book') void import('./FileViewer').then(m => m.prepareReaders());
     } catch (err) {
         if (signal.aborted) return;
         let reason = navigator.onLine ? 'server' : 'network';
@@ -335,10 +431,21 @@ export interface DownloadOptions {
     quality: Quality;
     audioIndex?: number;
     subtitleIndex?: number;
+    /** The photo album being downloaded, to keep its photos together in the downloads page. */
+    album?: { id: string, name: string };
 }
+
+const fileNameOf = (path?: string | null) => path?.replace(/^.*[\\/]/, '') || undefined;
+
+const mediaTypeOf = (item: BaseItemDto): DownloadRecord['mediaType'] => {
+    if (item.Type === 'Book' || item.Type === 'Photo') return item.Type;
+    return item.MediaType === 'Audio' ? 'Audio' : 'Video';
+};
 
 /** Bytes a title will take in a quality (the original quality keeps the bitrate of the file). */
 export const estimateBytes = (item: BaseItemDto, quality: Quality) => {
+    // A book or photo keeps its file as it is: its size is known when it starts
+    if (isFileType(item.Type)) return item.MediaSources?.[0]?.Size ?? 0;
     const preset = QUALITY_PRESETS[quality];
     const seconds = (item.RunTimeTicks ?? 0) / 10_000_000;
     const isAudio = item.MediaType === 'Audio';
@@ -354,13 +461,16 @@ const recordFor = (item: BaseItemDto, serverId: string, userId: string, options:
     userId,
     name: item.Name ?? '',
     type: item.Type ?? '',
-    mediaType: item.MediaType === 'Audio' ? 'Audio' : 'Video',
-    groupId: item.SeriesId ?? item.AlbumId ?? undefined,
-    groupName: item.SeriesName ?? item.Album ?? undefined,
+    mediaType: mediaTypeOf(item),
+    fileName: isFileType(item.Type) ? fileNameOf(item.Path) : undefined,
+    // Empty names count as none (a book without series comes with an empty series name)
+    groupId: item.SeriesId || item.AlbumId || options.album?.id || undefined,
+    groupName: item.SeriesName || item.Album || options.album?.name || undefined,
     seasonNumber: item.ParentIndexNumber ?? undefined,
     episodeNumber: item.IndexNumber ?? undefined,
     year: item.ProductionYear ?? undefined,
-    runTimeTicks: item.RunTimeTicks ?? 0,
+    // Books and photos have no length
+    runTimeTicks: isFileType(item.Type) ? 0 : item.RunTimeTicks ?? 0,
     quality: options.quality,
     audioIndex: options.audioIndex,
     subtitleIndex: options.subtitleIndex,

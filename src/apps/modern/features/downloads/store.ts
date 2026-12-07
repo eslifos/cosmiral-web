@@ -15,8 +15,11 @@ export interface DownloadRecord {
     userId: string;
     name: string;
     type: string;
-    mediaType: 'Video' | 'Audio';
-    /** Series, album or audiobook it belongs to (to group the list). */
+    /** Video and Audio are kept as HLS pieces; Book and Photo as the original file, in encrypted pieces. */
+    mediaType: 'Video' | 'Audio' | 'Book' | 'Photo';
+    /** Name of the original file of a book or photo (its extension tells which reader opens it). */
+    fileName?: string;
+    /** Series, album, audiobook or photo album it belongs to (to group the list). */
     groupId?: string;
     groupName?: string;
     seasonNumber?: number;
@@ -29,7 +32,7 @@ export interface DownloadRecord {
     status: Status;
     /** Why it failed or waits: 'space', 'network', 'wifi', 'server'. */
     reason?: string;
-    /** Length of each piece, in seconds (known when the download starts). */
+    /** Length of each piece, in seconds (known when the download starts); for a book or photo, its size in bytes. */
     segments: number[];
     done: number;
     bytes: number;

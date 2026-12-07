@@ -35,7 +35,6 @@ import browser from 'scripts/browser';
 import datetime from 'scripts/datetime';
 import dom from 'utils/dom';
 import { renderComponent } from 'utils/reactUtils';
-import { download } from 'scripts/fileDownloader';
 import { canDownloadItem } from 'apps/modern/features/downloads/support';
 import { getReadableSize } from 'utils/file';
 import { otherVersionsOf } from 'utils/releaseType';
@@ -969,10 +968,6 @@ function reloadFromItem(instance, page, params, item, user) {
     setPeopleHeader(page, item);
     instance._unmount.push(...mountBookParts(page, item));
     loading.hide();
-
-    if (item.Type === 'Book' && item.CanDownload && appHost.supports(AppFeature.FileDownload)) {
-        hideAll(page, 'btnDownload', true);
-    }
 
     autoFocus(page);
 }
@@ -2421,27 +2416,10 @@ export default function (view, params) {
         });
     }
 
+    /** Everything is downloaded encrypted, to watch, listen or read only inside the app. */
     function onDownloadClick() {
-        if (canDownloadItem(currentItem)) {
-            import('apps/modern/features/downloads/DownloadDialog').then(({ openDownloadDialog }) => openDownloadDialog(currentItem));
-            return;
-        }
-
-        const api = ServerConnections.getApi(currentItem.ServerId);
-        if (!api) {
-            console.error('[ItemDetails] no Api instance available for server', currentItem.ServerId);
-            return;
-        }
-
-        const url = getLibraryApi(api).getDownloadUrl({ itemId: currentItem.Id });
-        download([{
-            url,
-            item: currentItem,
-            itemId: currentItem.Id,
-            serverId: currentItem.ServerId,
-            title: currentItem.Name,
-            filename: currentItem.Path.replace(/^.*[\\/]/, '')
-        }]);
+        if (!canDownloadItem(currentItem)) return;
+        import('apps/modern/features/downloads/DownloadDialog').then(({ openDownloadDialog }) => openDownloadDialog(currentItem));
     }
 
     function onMoreCommandsClick() {

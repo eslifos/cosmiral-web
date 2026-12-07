@@ -1,6 +1,6 @@
 /**
- * Downloads of this device: the series, movies, albums and audiobooks saved to watch or listen without connection
- * (a poster each; a series opens its episodes by season), plus what is still downloading or failed. The space and
+ * Downloads of this device: the series, movies, albums, audiobooks, books and photos saved to watch, listen or read
+ * without connection (a poster each; a series opens its episodes by season), plus what is still downloading or failed. The space and
  * the preferences live in Settings › Downloads.
  */
 import React, { type FC, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
@@ -12,6 +12,7 @@ import globalize from 'lib/globalize';
 
 import { getDownloads, getLive, loadDownloads, pauseDownload, removeFromDevice, resumeDownload, subscribeDownloads } from '../features/downloads/engine';
 import { formatBytes, formatDuration } from '../features/downloads/format';
+import { openDownloadedFiles } from '../features/downloads/FileViewer';
 import { playOffline } from '../features/downloads/OfflinePlayer';
 import { QUALITY_LABELS } from '../features/downloads/settings';
 import { type DownloadRecord, groupCoverKey, readCover } from '../features/downloads/store';
@@ -19,7 +20,7 @@ import { downloadsAvailable } from '../features/downloads/support';
 
 import '../features/downloads/downloads.scss';
 
-type Kind = 'movie' | 'show' | 'audio';
+type Kind = 'movie' | 'show' | 'audio' | 'book' | 'photo';
 type Filter = Kind | 'all';
 
 interface Group {
@@ -35,8 +36,15 @@ const FILTERS: { key: Filter, label: string }[] = [
     { key: 'all', label: 'DlFilterAll' },
     { key: 'show', label: 'DlFilterShows' },
     { key: 'movie', label: 'DlFilterMovies' },
-    { key: 'audio', label: 'DlFilterAudio' }
+    { key: 'audio', label: 'DlFilterAudio' },
+    { key: 'book', label: 'DlFilterBooks' },
+    { key: 'photo', label: 'DlFilterPhotos' }
 ];
+
+const isFile = (r: DownloadRecord) => r.mediaType === 'Book' || r.mediaType === 'Photo';
+
+/** What the cover shows while there is no picture. */
+const ICONS: Record<Kind, string> = { movie: '🎬', show: '🎬', audio: '🎧', book: '📖', photo: '🖼' };
 
 const percentOf = (r: DownloadRecord) => {
     if (r.status === 'done') return 100;
@@ -45,10 +53,17 @@ const percentOf = (r: DownloadRecord) => {
 
 const sizeOf = (r: DownloadRecord) => (r.status === 'done' ? r.bytes : Math.max(r.bytes, r.estimatedBytes));
 
-const watchedOf = (r: DownloadRecord) => (r.played ? 100 : Math.round((r.positionTicks / Math.max(1, r.runTimeTicks)) * 100));
+const watchedOf = (r: DownloadRecord) => {
+    if (r.played) return 100;
+    // Books and photos have no length: only finished or not
+    if (!r.runTimeTicks) return 0;
+    return Math.round((r.positionTicks / r.runTimeTicks) * 100);
+};
 
 const kindOf = (r: DownloadRecord): Kind => {
     if (r.mediaType === 'Audio') return 'audio';
+    if (r.mediaType === 'Book') return 'book';
+    if (r.mediaType === 'Photo') return 'photo';
     return r.type === 'Episode' ? 'show' : 'movie';
 };
 
@@ -56,7 +71,8 @@ const subtitleOf = (r: DownloadRecord) => {
     const parts: string[] = [];
     if (r.seasonNumber != null && r.episodeNumber != null) parts.push(`T${r.seasonNumber}:E${r.episodeNumber}`);
     if (r.runTimeTicks) parts.push(formatDuration(r.runTimeTicks));
-    parts.push(globalize.translate(QUALITY_LABELS[r.quality]));
+    // A book or photo is kept as it is: no quality to tell
+    if (!isFile(r)) parts.push(globalize.translate(QUALITY_LABELS[r.quality]));
     parts.push(formatBytes(sizeOf(r)));
     return parts.join(' · ');
 };
@@ -89,10 +105,10 @@ const statusText = (r: DownloadRecord) => {
 const groupReady = (list: DownloadRecord[]): Group[] => {
     const groups = new Map<string, Group>();
     for (const r of list) {
-        const key = r.groupId ?? r.id;
+        const key = r.groupId || r.id;
         const group = groups.get(key) ?? {
             key,
-            name: r.groupName ?? r.name,
+            name: r.groupName || r.name,
             kind: kindOf(r),
             covers: r.groupId ? [ groupCoverKey(r.groupId), r.id ] : [ r.id ],
             records: []
@@ -109,9 +125,16 @@ const groupReady = (list: DownloadRecord[]): Group[] => {
 /** Where to start playing a group: the first one not finished. */
 const startOf = (group: Group) => Math.max(0, group.records.findIndex(r => !r.played));
 
-const playGroup = (group: Group, from = startOf(group)) => playOffline(group.records.map(r => r.id), from);
+/** Plays a series, album or movie; opens a book or the photos of an album. */
+const playGroup = (group: Group, from = startOf(group)) => {
+    if (group.kind === 'book' || group.kind === 'photo') openDownloadedFiles(group.records, from);
+    else playOffline(group.records.map(r => r.id), from);
+};
 
-const Cover: FC<{ ids: string[], square?: boolean, className?: string }> = ({ ids, square, className = 'dl-cover' }) => {
+/** "Play" for what plays, "Open" for books and photos. */
+const playLabel = (kind: Kind) => globalize.translate(kind === 'book' || kind === 'photo' ? 'DlOpen' : 'Play');
+
+const Cover: FC<{ ids: string[], square?: boolean, icon?: string, className?: string }> = ({ ids, square, icon, className = 'dl-cover' }) => {
     const [ url, setUrl ] = useState<string>();
     const key = ids.join('|');
     useEffect(() => {
@@ -134,7 +157,7 @@ const Cover: FC<{ ids: string[], square?: boolean, className?: string }> = ({ id
     }, [ key ]);
     return (
         <span className={square ? `${className} is-square` : className}>
-            {url ? <img src={url} alt='' /> : <span aria-hidden='true'>{square ? '🎧' : '🎬'}</span>}
+            {url ? <img src={url} alt='' /> : <span aria-hidden='true'>{icon ?? (square ? '🎧' : '🎬')}</span>}
         </span>
     );
 };
@@ -152,7 +175,7 @@ const Row: FC<{ record: DownloadRecord, onPlay?: () => void }> = ({ record, onPl
 
     return (
         <li className={`dl-row is-${record.status}`}>
-            <Cover ids={[ record.id ]} square={record.mediaType === 'Audio'} />
+            <Cover ids={[ record.id ]} square={record.mediaType === 'Audio'} icon={ICONS[kindOf(record)]} />
             <div className='dl-row-body'>
                 <span className='dl-row-title'>{record.name}</span>
                 <span className='dl-row-sub'>{subtitleOf(record)}</span>
@@ -164,7 +187,7 @@ const Row: FC<{ record: DownloadRecord, onPlay?: () => void }> = ({ record, onPl
                 ) : watched > 0 && <span className='dl-bar is-watched'><span style={{ width: `${watched}%` }} /></span>}
             </div>
             <div className='dl-row-actions'>
-                {onPlay && <button type='button' className='dl-btn dl-btn-main' onClick={onPlay} aria-label={globalize.translate('Play')}>▶</button>}
+                {onPlay && <button type='button' className='dl-btn dl-btn-main' onClick={onPlay} aria-label={playLabel(kindOf(record))}>▶</button>}
                 {record.status === 'downloading' && <button type='button' className='dl-btn' onClick={onPause} aria-label={globalize.translate('DlPause')}>❚❚</button>}
                 {(record.status === 'paused' || record.status === 'error' || (record.status === 'queued' && record.reason)) && (
                     <button type='button' className='dl-btn' onClick={onResume} aria-label={globalize.translate('DlResume')}>↻</button>
@@ -186,6 +209,10 @@ const groupSummary = (group: Group) => {
     const first = group.records[0];
     if (group.kind === 'show') {
         parts.push(globalize.translate('DlEpisodes', group.records.length));
+    } else if (group.kind === 'photo' && group.records.length > 1) {
+        parts.push(globalize.translate('DlPhotos', group.records.length));
+    } else if (group.kind === 'book' && group.records.length > 1) {
+        parts.push(globalize.translate('DlBooks', group.records.length));
     } else if (group.records.length > 1) {
         parts.push(globalize.translate('DlTracks', group.records.length));
     } else {
@@ -205,10 +232,10 @@ const GroupCard: FC<{ group: Group, onOpen: (key: string) => void }> = ({ group,
     return (
         <li className='dl-tile'>
             <button type='button' className='dl-tile-open' onClick={open} aria-label={group.name}>
-                <Cover ids={group.covers} square={group.kind === 'audio'} className='dl-poster' />
+                <Cover ids={group.covers} square={group.kind === 'audio'} icon={ICONS[group.kind]} className='dl-poster' />
                 {watched > 0 && <span className='dl-bar is-watched dl-tile-bar'><span style={{ width: `${watched}%` }} /></span>}
             </button>
-            <button type='button' className='dl-tile-play' onClick={play} aria-label={globalize.translate('Play')}>▶</button>
+            <button type='button' className='dl-tile-play' onClick={play} aria-label={playLabel(group.kind)}>▶</button>
             <span className='dl-tile-title'>{group.name}</span>
             <span className='dl-tile-sub'>{groupSummary(group)}</span>
         </li>
@@ -238,12 +265,12 @@ const GroupView: FC<{ group: Group, onBack: () => void }> = ({ group, onBack }) 
         <>
             <button type='button' className='dl-link dl-back' onClick={onBack}>‹ {globalize.translate('DlBack')}</button>
             <header className='dl-hero'>
-                <Cover ids={group.covers} square={group.kind === 'audio'} className='dl-poster' />
+                <Cover ids={group.covers} square={group.kind === 'audio'} icon={ICONS[group.kind]} className='dl-poster' />
                 <div className='dl-hero-body'>
                     <h1>{group.name}</h1>
                     <p>{groupSummary(group)}</p>
                     <div className='dl-card-actions'>
-                        <button type='button' className='dl-pill is-main' onClick={play}>▶ {globalize.translate('Play')}</button>
+                        <button type='button' className='dl-pill is-main' onClick={play}>▶ {playLabel(group.kind)}</button>
                         <button type='button' className='dl-pill is-danger' onClick={onDelete}>{globalize.translate('Delete')}</button>
                     </div>
                 </div>
@@ -309,11 +336,11 @@ const useOnline = () => {
     return online;
 };
 
-const Shelves: FC<{ groups: Group[], onOpen: (key: string) => void }> = ({ groups, onOpen }) => {
+const Shelves: FC<{ groups: Group[], busy: boolean, onOpen: (key: string) => void }> = ({ groups, busy, onOpen }) => {
     const [ filter, setFilter ] = useState<Filter>('all');
     const kinds = new Set(groups.map(g => g.kind));
     const shown = groups.filter(g => filter === 'all' || g.kind === filter);
-    if (!groups.length) return <p className='dl-empty'>{globalize.translate('DlNothingYet')}</p>;
+    if (!groups.length) return busy ? null : <p className='dl-empty'>{globalize.translate('DlNothingYet')}</p>;
     return (
         <section className='dl-section'>
             {kinds.size > 1 && (
@@ -359,7 +386,7 @@ const DownloadsPage: FC = () => {
         body = (
             <>
                 <Activity pending={pending} failed={failed} />
-                <Shelves groups={groups} onOpen={setOpenKey} />
+                <Shelves groups={groups} busy={pending.length + failed.length > 0} onOpen={setOpenKey} />
             </>
         );
     }

@@ -49,23 +49,5 @@ export default {
         if (window.NativeShell?.updateVolumeLevel) {
             window.NativeShell.updateVolumeLevel(volume);
         }
-    },
-    /**
-     * Download specified files with NativeShell if possible
-     *
-     * @returns true on success
-     */
-    downloadFiles(items) {
-        if (window.NativeShell?.downloadFiles) {
-            window.NativeShell.downloadFiles(items);
-            return true;
-        }
-        if (window.NativeShell?.downloadFile) {
-            items.forEach(item => {
-                window.NativeShell.downloadFile(item);
-            });
-            return true;
-        }
-        return false;
     }
 };

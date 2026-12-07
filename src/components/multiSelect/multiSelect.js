@@ -1,12 +1,10 @@
 import { BaseItemKind } from '@jellyfin/sdk/lib/generated-client/models/base-item-kind';
 
-import { AppFeature } from 'constants/appFeature';
 import { EventType } from 'constants/eventType';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
 import Events from 'utils/events';
 
 import browser from '../../scripts/browser';
-import { appHost } from '../apphost';
 import loading from '../loading/loading';
 import globalize from '../../lib/globalize';
 import dom from '../../utils/dom';
@@ -215,10 +213,6 @@ function showMenuForSelectedItems(e) {
                     id: 'delete',
                     icon: 'delete'
                 });
-            }
-
-            if (user.Policy.EnableContentDownloading && appHost.supports(AppFeature.FileDownload)) {
-                // Disabled because there is no callback for this item
             }
 
             const includeTypes = [

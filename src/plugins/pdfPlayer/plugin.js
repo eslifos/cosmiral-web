@@ -7,6 +7,7 @@ import keyboardnavigation from '../../scripts/keyboardNavigation';
 import dialogHelper from '../../components/dialogHelper/dialogHelper';
 import TouchHelper from '../../scripts/touchHelper';
 import { appRouter } from '../../components/router/appRouter';
+import { offlineFileUrl, releaseOfflineFile } from 'apps/modern/features/downloads/readerFile';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
 import screenSaverManager from 'scripts/screensavermanager';
 import Events from '../../utils/events.ts';
@@ -66,6 +67,7 @@ export class PdfPlayer {
 
         // cancel page render
         this.cancellationToken = true;
+        releaseOfflineFile(this);
     }
 
     destroy() {
@@ -202,14 +204,16 @@ export class PdfPlayer {
             }
         };
 
-        return import('pdfjs-dist').then(({ GlobalWorkerOptions, getDocument }) => {
+        return Promise.all([ import('pdfjs-dist'), offlineFileUrl(item) ]).then(([ { GlobalWorkerOptions, getDocument }, offlineHref ]) => {
+            // A downloaded book opens from the device (also without connection)
+            this.offlineHref = offlineHref;
             const api = ServerConnections.getApi(item.ServerId);
-            if (!api) {
+            if (!offlineHref && !api) {
                 console.error('[PdfPlayer] no Api instance available for server', item.ServerId);
                 return;
             }
 
-            const downloadHref = getLibraryApi(api).getDownloadUrl({ itemId: item.Id });
+            const downloadHref = offlineHref ?? getLibraryApi(api).getDownloadUrl({ itemId: item.Id });
 
             this.bindEvents();
             GlobalWorkerOptions.workerSrc = appRouter.baseUrl() + '/libraries/pdf.worker.js';

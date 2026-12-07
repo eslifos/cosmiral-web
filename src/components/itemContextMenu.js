@@ -1,37 +1,24 @@
 import { BaseItemKind } from '@jellyfin/sdk/lib/generated-client/models/base-item-kind';
-import { getLibraryApi } from '@jellyfin/sdk/lib/utils/api/library-api';
 import { canDislike, isDisliked, setDisliked } from '../scripts/dislike';
 
 import { DOWNLOADABLE_TYPES, canDownloadItem } from 'apps/modern/features/downloads/support';
-import { AppFeature } from 'constants/appFeature';
 import { PluginType } from 'constants/pluginType';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
 
 import browser from '../scripts/browser';
-import { copy } from '../scripts/clipboard';
 import dom from '../utils/dom';
 import globalize from '../lib/globalize';
 import actionsheet from './actionSheet/actionSheet';
-import { appHost } from './apphost';
 import { appRouter } from './router/appRouter';
 import itemHelper, { canEditPlaylist } from './itemHelper';
 import { playbackManager } from './playback/playbackmanager';
 import { pluginManager } from './pluginManager';
-import toast from './toast/toast';
 import * as userSettings from '../scripts/settings/userSettings';
 
 /** Item types that support on demand intro / credits detection. */
 const INTRO_CREDITS_TYPES = [
     BaseItemKind.Movie,
     BaseItemKind.Episode,
-    BaseItemKind.Season,
-    BaseItemKind.Series
-];
-
-/** Item types that support downloading all children. */
-const DOWNLOAD_ALL_TYPES = [
-    BaseItemKind.BoxSet,
-    BaseItemKind.MusicAlbum,
     BaseItemKind.Season,
     BaseItemKind.Series
 ];
@@ -230,7 +217,7 @@ export async function getCommands(options) {
         });
     }
 
-    // Movies, series, music and audiobooks are only downloaded encrypted (playable only inside the app)
+    // Everything is only downloaded encrypted, to watch, listen or read inside the app (never as a plain file)
     const isMedia = DOWNLOADABLE_TYPES.has(item.Type) || item.Type === BaseItemKind.BoxSet || item.Type === BaseItemKind.MusicArtist;
     if (isMedia && user.Policy.EnableContentDownloading && canDownloadItem(item)) {
         commands.push({
@@ -238,32 +225,6 @@ export async function getCommands(options) {
             id: 'securedownload',
             icon: 'download_for_offline'
         });
-    }
-
-    if (appHost.supports(AppFeature.FileDownload) && !isMedia) {
-        // CanDownload should probably be updated to return true for these items?
-        if (user.Policy.EnableContentDownloading && DOWNLOAD_ALL_TYPES.includes(item.Type)) {
-            commands.push({
-                name: globalize.translate('DownloadAll'),
-                id: 'downloadall',
-                icon: 'file_download'
-            });
-        }
-
-        // Books are promoted to major download Button and therefor excluded in the context menu
-        if (item.CanDownload && item.Type !== 'Book') {
-            commands.push({
-                name: globalize.translate('Download'),
-                id: 'download',
-                icon: 'file_download'
-            });
-
-            commands.push({
-                name: globalize.translate('CopyStreamURL'),
-                id: 'copy-stream',
-                icon: 'content_copy'
-            });
-        }
     }
 
     if (manage && item.CanDelete && options.deleteItem !== false) {
@@ -466,7 +427,6 @@ function executeCommand(item, id, options) {
     const itemId = item.Id;
     const serverId = item.ServerId;
     const apiClient = ServerConnections.getApiClient(serverId);
-    const api = ServerConnections.getApi(serverId);
 
     return new Promise(function (resolve, reject) {
         // eslint-disable-next-line sonarjs/max-switch-cases
@@ -495,84 +455,6 @@ function executeCommand(item, id, options) {
                     getResolveFunction(resolve, id)();
                 });
                 break;
-            case 'download':
-                import('../scripts/fileDownloader').then((fileDownloader) => {
-                    const url = getLibraryApi(api).getDownloadUrl({ itemId });
-                    fileDownloader.download([{
-                        url,
-                        item,
-                        itemId,
-                        serverId,
-                        title: item.Name,
-                        filename: item.Path.replace(/^.*[\\/]/, '')
-                    }]);
-                    getResolveFunction(getResolveFunction(resolve, id), id)();
-                });
-                break;
-            case 'downloadall': {
-                const downloadItems = items => {
-                    import('../scripts/fileDownloader').then((fileDownloader) => {
-                        const downloads = items
-                            .filter(i => i.CanDownload)
-                            .map(i => {
-                                const url = getLibraryApi(api).getDownloadUrl({ itemId: i.Id });
-                                return {
-                                    url,
-                                    item: i,
-                                    itemId: i.Id,
-                                    serverId,
-                                    title: i.Name,
-                                    filename: i.Path.replace(/^.*[\\/]/, '')
-                                };
-                            });
-
-                        fileDownloader.download(downloads);
-                    });
-                };
-                const downloadSeasons = seasons => {
-                    Promise.all(seasons.map(seasonItem => {
-                        return apiClient.getEpisodes(seasonItem.SeriesId, {
-                            seasonId: seasonItem.Id,
-                            userId: options.user.Id,
-                            Fields: 'CanDownload,Path'
-                        });
-                    }
-                    )).then(seasonData => {
-                        downloadItems(seasonData.map(season => season.Items).flat());
-                    });
-                };
-
-                switch (item.Type) {
-                    case BaseItemKind.BoxSet:
-                    case BaseItemKind.MusicAlbum:
-                        apiClient.getItems(options.user.Id, {
-                            ParentId: item.Id,
-                            Fields: 'CanDownload,Path'
-                        }).then(({ Items }) => downloadItems(Items));
-                        break;
-                    case BaseItemKind.Season:
-                        downloadSeasons([item]);
-                        break;
-                    case BaseItemKind.Series:
-                        apiClient.getSeasons(item.Id, {
-                            userId: options.user.Id,
-                            Fields: 'ItemCounts'
-                        }).then(seasons => downloadSeasons(seasons.Items));
-                }
-
-                getResolveFunction(getResolveFunction(resolve, id), id)();
-                break;
-            }
-            case 'copy-stream': {
-                const downloadHref = getLibraryApi(api).getDownloadUrl({ itemId });
-                copy(downloadHref).then(() => {
-                    toast(globalize.translate('CopyStreamURLSuccess'));
-                }).catch(() => {
-                    prompt(globalize.translate('CopyStreamURL'), downloadHref);
-                });
-                getResolveFunction(resolve, id)();
-                break;
-            }
             case 'editsubtitles':
                 import('./subtitleeditor/subtitleeditor').then(({ default: subtitleEditor }) => {
                     subtitleEditor.show(itemId, serverId).then(getResolveFunction(resolve, id, true), getResolveFunction(resolve, id));

@@ -21,7 +21,6 @@ export enum AppFeature {
     /** The app supports enabling external players */
     ExternalPlayerIntent = 'externalplayerintent',
     /** The app supports file downloads */
-    FileDownload = 'filedownload',
     /** The app supports file input elements */
     FileInput = 'fileinput',
     /** The app supports enabling fullscreen media playback */

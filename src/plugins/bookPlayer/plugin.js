@@ -1,6 +1,7 @@
 import { getLibraryApi } from '@jellyfin/sdk/lib/utils/api/library-api';
 
 import { PluginType } from 'constants/pluginType';
+import { offlineFileUrl, releaseOfflineFile } from 'apps/modern/features/downloads/readerFile';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
 import browser from 'scripts/browser';
 import screenSaverManager from 'scripts/screensavermanager';
@@ -91,6 +92,7 @@ export class BookPlayer {
         loading.hide();
         this.cancellationToken = true;
         this.listeners.clear();
+        releaseOfflineFile(this);
     }
 
     destroy() {
@@ -454,13 +456,15 @@ export class BookPlayer {
         };
 
         return new Promise((resolve, reject) => {
-            import('epubjs').then(({ default: epubjs }) => {
+            Promise.all([ import('epubjs'), offlineFileUrl(item) ]).then(([ { default: epubjs }, offlineHref ]) => {
+                // A downloaded book opens from the device (also without connection)
+                this.offlineHref = offlineHref;
                 const api = ServerConnections.getApi(item.ServerId);
-                if (!api) {
+                if (!offlineHref && !api) {
                     console.error('[BookPlayer] no Api instance available for server', item.ServerId);
-                    return;
+                    return reject();
                 }
-                const downloadHref = getLibraryApi(api).getDownloadUrl({ itemId: item.Id });
+                const downloadHref = offlineHref ?? getLibraryApi(api).getDownloadUrl({ itemId: item.Id });
                 const book = epubjs(downloadHref, { openAs: 'epub' });
                 const s = this.settings;
 

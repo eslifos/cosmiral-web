@@ -311,7 +311,8 @@
     width: 100vw;
     height: 100vh;
     height: 100dvh;
-    z-index: 1400;
+    // Above the "no connection" notice: the player and the viewer are made to be used without connection
+    z-index: 2200;
     display: flex;
     flex-direction: column;
     background: #000;
@@ -372,6 +373,40 @@
     padding: 24px;
     text-align: center;
     color: var(--dl-soft, rgba(255, 255, 255, 0.7));
+}
+
+/* ---------- Viewer of downloaded photos ---------- */
+
+.dl-photo-stage {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    touch-action: pan-y;
+}
+
+.dl-photo-img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+    user-select: none;
+}
+
+.dl-photo-nav {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    background: rgba(0, 0, 0, 0.45);
+
+    &.is-previous {
+        left: 12px;
+    }
+
+    &.is-next {
+        right: 12px;
+    }
 }
 
 // Settings › Downloads is a narrower column
