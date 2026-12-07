@@ -17,6 +17,8 @@ const PLUGIN = 'ShellManifestPlugin';
 /** The string in src/serviceworker.js that becomes the list. */
 const PLACEHOLDER = /(["'`])__JF_SHELL_MANIFEST__\1/;
 const SW_FILE = 'serviceworker.js';
+/** The same list on its own, for the Android app: its web view has no service worker, it keeps these files itself. */
+const MANIFEST_FILE = 'shell-manifest.json';
 /** The string in src/index.html that becomes the translation chunk of each language. */
 const PAGE_PLACEHOLDER = '__JF_TRANSLATIONS__';
 /** Noto Sans for Latin scripts, both weights the app uses; other scripts are loaded when a page needs them. */
@@ -123,6 +125,7 @@ const fillWorker = (compilation, assets) => {
     }
     const manifest = buildManifest(compilation, assets);
     compilation.updateAsset(SW_FILE, new sources.RawSource(code.replace(PLACEHOLDER, JSON.stringify(JSON.stringify(manifest)))));
+    compilation.emitAsset(MANIFEST_FILE, new sources.RawSource(JSON.stringify(manifest)));
 };
 
 const fillPage = (compilation, assets) => {
