@@ -197,6 +197,10 @@ const SearchDialog = ({ open, onClose }: SearchDialogProps) => {
     const [ results, setResults ] = useState<Record<string, SearchResult[]>>({});
     const [ similar, setSimilar ] = useState<SearchResult[]>([]);
     const [ loading, setLoading ] = useState(false);
+    /** The text and category of the last finished search: "no results" is only said for that one, not while waiting. */
+    const [ searchedKey, setSearchedKey ] = useState('');
+    /** Counts searches: an answer that arrives after a newer search started is dropped. */
+    const searchSeq = useRef(0);
     const inputRef = useRef<HTMLInputElement>(null);
     const paperRef = useRef<HTMLDivElement>(null);
     /** What had the focus when it opened (the search button): it gets it back on closing. */
@@ -229,7 +233,26 @@ const SearchDialog = ({ open, onClose }: SearchDialogProps) => {
         } catch { return []; }
     }, [ api, user ]);
 
+    /** The results of one text, by category, and the title to base "you might also like" on. */
+    const fetchResults = useCallback(async (term: string, catId: string) => {
+        const cat = CATEGORIES.find(c => c.id === catId);
+        if (cat?.id !== 'all') {
+            const items = await searchByTerm(term, cat?.types ?? [], 50);
+            return { grouped: { [catId]: items }, first: items[0] };
+        }
+        const searches = await Promise.all(
+            CATEGORIES.filter(c => c.id !== 'all').map(async c => ({ id: c.id, items: await searchByTerm(term, c.types, 20) }))
+        );
+        const grouped: Record<string, SearchResult[]> = {};
+        searches.forEach(({ id, items }) => {
+            if (items.length) grouped[id] = items;
+        });
+        return { grouped, first: grouped['movies']?.[0] ?? grouped['shows']?.[0] };
+    }, [ searchByTerm ]);
+
     const search = useCallback(async (term: string, catId: string) => {
+        const seq = ++searchSeq.current;
+        const current = () => seq === searchSeq.current;
         if (!api || !user?.Id || !term) {
             setResults({});
             setSimilar([]);
@@ -237,25 +260,18 @@ const SearchDialog = ({ open, onClose }: SearchDialogProps) => {
         }
         setLoading(true);
         try {
-            const cat = CATEGORIES.find(c => c.id === catId);
-            if (cat?.id === 'all') {
-                const searches = await Promise.all(
-                    CATEGORIES.filter(c => c.id !== 'all').map(async c => ({ id: c.id, items: await searchByTerm(term, c.types, 20) }))
-                );
-                const grouped: Record<string, SearchResult[]> = {};
-                searches.forEach(({ id, items }) => {
-                    if (items.length) grouped[id] = items;
-                });
-                setResults(grouped);
-                const first = grouped['movies']?.[0] ?? grouped['shows']?.[0];
-                setSimilar(first?.Id ? await fetchSimilar(first.Id) : []);
-            } else {
-                const items = await searchByTerm(term, cat?.types ?? [], 50);
-                setResults({ [catId]: items });
-                setSimilar(items[0]?.Id ? await fetchSimilar(items[0].Id) : []);
+            const { grouped, first } = await fetchResults(term, catId);
+            if (!current()) return;
+            setResults(grouped);
+            const more = first?.Id ? await fetchSimilar(first.Id) : [];
+            if (current()) setSimilar(more);
+        } catch { /* */ } finally {
+            if (current()) {
+                setLoading(false);
+                setSearchedKey(`${catId}|${term}`);
             }
-        } catch { /* */ } finally { setLoading(false); }
-    }, [ api, user, searchByTerm, fetchSimilar ]);
+        }
+    }, [ api, user, fetchResults, fetchSimilar ]);
 
     useEffect(() => {
         if (debounceRef.current) clearTimeout(debounceRef.current);
@@ -303,6 +319,7 @@ const SearchDialog = ({ open, onClose }: SearchDialogProps) => {
         onClose();
     }, [ onClose ]);
 
+    const stale = searchedKey !== `${activeCategory}|${query}`;
     const hasResults = lyrics.length > 0 || Object.values(results).some(a => a.length > 0);
     return (
         <>
@@ -405,7 +422,7 @@ const SearchDialog = ({ open, onClose }: SearchDialogProps) => {
                                 {open && <SearchStart onPick={setQuery} onNavigate={onClose} />}
                             </Box>
                         )}
-                        {!!query && !hasResults && !loading && (
+                        {!!query && !hasResults && !loading && !stale && (
                             <Box sx={{ py: 2, textAlign: 'center' }}>
                                 <Typography sx={{ color: TEXT_TERTIARY, fontSize: '0.85rem' }}>
                                     {globalize.translate('SearchResultsEmpty').replace('{0}', query)}
@@ -415,22 +432,25 @@ const SearchDialog = ({ open, onClose }: SearchDialogProps) => {
                         {!!query && (hasResults || loading) && (
                             <>
                                 <LyricsMatches found={lyrics} compact onPlayed={onClose} />
-                                {Object.entries(results).map(([ catId, items ]) => (
-                                    <HorizontalRow key={catId} catId={catId} items={items} basePath={basePath} onOpen={goTo} />
-                                ))}
-                                {similar.length > 0 && (
-                                    <Box sx={{ mb: 1 }}>
-                                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mb: 1 }}>
-                                            <AutoAwesomeIcon sx={{ fontSize: '0.85rem', color: '#f9a825' }} />
-                                            <Typography sx={{ fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.8px', color: '#f9a825' }}>
-                                                {globalize.translate('YouMightAlsoLike')}
-                                            </Typography>
+                                {/* Results of an earlier text stay dimmed until this one arrives, so they are not taken for its own */}
+                                <Box aria-busy={stale} sx={{ opacity: stale ? 0.4 : 1, transition: 'opacity 0.2s' }}>
+                                    {Object.entries(results).map(([ catId, items ]) => (
+                                        <HorizontalRow key={catId} catId={catId} items={items} basePath={basePath} onOpen={goTo} />
+                                    ))}
+                                    {similar.length > 0 && (
+                                        <Box sx={{ mb: 1 }}>
+                                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mb: 1 }}>
+                                                <AutoAwesomeIcon sx={{ fontSize: '0.85rem', color: '#f9a825' }} />
+                                                <Typography sx={{ fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.8px', color: '#f9a825' }}>
+                                                    {globalize.translate('YouMightAlsoLike')}
+                                                </Typography>
+                                            </Box>
+                                            <Box sx={{ display: 'flex', gap: 1, overflowX: 'auto', pb: 0.5, '&::-webkit-scrollbar': { height: '3px' }, '&::-webkit-scrollbar-thumb': { background: 'rgba(249,168,37,0.4)', borderRadius: '4px' } }}>
+                                                {similar.map(item => <ResultCard key={item.Id} item={item} color='#f9a825' basePath={basePath} onOpen={goTo} />)}
+                                            </Box>
                                         </Box>
-                                        <Box sx={{ display: 'flex', gap: 1, overflowX: 'auto', pb: 0.5, '&::-webkit-scrollbar': { height: '3px' }, '&::-webkit-scrollbar-thumb': { background: 'rgba(249,168,37,0.4)', borderRadius: '4px' } }}>
-                                            {similar.map(item => <ResultCard key={item.Id} item={item} color='#f9a825' basePath={basePath} onOpen={goTo} />)}
-                                        </Box>
-                                    </Box>
-                                )}
+                                    )}
+                                </Box>
                             </>
                         )}
                     </Box>
