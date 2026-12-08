@@ -83,6 +83,12 @@ const PreferencesCard: FC = () => {
     );
 };
 
+const manageSummary = (count: number, bytes: number) => {
+    if (!count) return globalize.translate('DlManageEmpty');
+    if (count === 1) return globalize.translate('DlManageSummaryOne', formatBytes(bytes));
+    return globalize.translate('DlManageSummary', count, formatBytes(bytes));
+};
+
 const DownloadSettingsPanel: FC = () => {
     const all = useSyncExternalStore(subscribeDownloads, getDownloads);
     const list = useMemo(() => Object.values(all), [ all ]);
@@ -100,7 +106,7 @@ const DownloadSettingsPanel: FC = () => {
     }, [ list.length, used ]);
 
     const onDeleteWatched = useCallback(() => {
-        void confirm(globalize.translate('DlDeleteWatchedConfirm', watched.length), globalize.translate('Delete'))
+        void confirm(watched.length === 1 ? globalize.translate('DlDeleteWatchedConfirmOne') : globalize.translate('DlDeleteWatchedConfirm', watched.length), globalize.translate('Delete'))
             .then(async () => {
                 for (const r of watched) await removeFromDevice(r.id);
             })
@@ -120,7 +126,7 @@ const DownloadSettingsPanel: FC = () => {
             <PreferencesCard />
             <section className='dl-card'>
                 <h2 className='dl-card-title'>{globalize.translate('DlManage')}</h2>
-                <p className='dl-card-note'>{globalize.translate('DlManageSummary', list.length, formatBytes(used))}</p>
+                <p className='dl-card-note'>{manageSummary(list.length, used)}</p>
                 <div className='dl-card-actions'>
                     <button type='button' className='dl-pill' onClick={onDeleteWatched} disabled={!watched.length}>
                         {globalize.translate('DlDeleteWatchedButton')}{watched.length ? ` (${watched.length})` : ''}
