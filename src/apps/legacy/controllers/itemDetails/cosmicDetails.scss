@@ -347,27 +347,89 @@ $glass: rgba(8, 10, 22, 0.62);
     }
 
     @media (max-width: 599.98px) {
-        // The gap leaves room for the names under the buttons: two long ones side by side ("Descargar",
-        // "Aleatorio") never touch
+        // (Not the main button of a book: a pill with its name inside, cosmicBooks.scss)
+        // Each button is a column, its circle and its name under it: a long name ("Información", or any name with
+        // the large text of the phone) takes its own room instead of running into the next one, and what does not
+        // fit goes to another row
         .mainDetailButtons {
-            column-gap: 18px;
-            row-gap: 32px;
-            padding-bottom: 28px;
+            align-items: flex-start;
+            column-gap: 4px;
+            row-gap: 12px;
         }
 
-        .mainDetailButtons .detailButton {
-            position: relative;
-            overflow: visible;
+        .mainDetailButtons .detailButton:not(.cosmicBookPage .btnPlay),
+        .mainDetailButtons .btnPlay:not(.cosmicBookPage .btnPlay),
+        .mainDetailButtons .btnReplay:not(.cosmicBookPage .btnPlay) {
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start;
+            width: auto;
+            min-width: 4.4em;
+            height: auto;
+            padding: 0;
+            border: 0;
+            border-radius: 0;
+            background: none;
+            box-shadow: none;
+            backdrop-filter: none;
+
+            &:hover {
+                background: none;
+                box-shadow: none;
+                transform: none;
+            }
         }
 
-        // Words are never cut: a long one ("Información") may pass the button by a few pixels, inside the gap
+        // The circle: every one in a slot as tall as the play one, so the names are all on the same line
+        .mainDetailButtons .detailButton:not(.cosmicBookPage .btnPlay) .detailButton-content {
+            box-sizing: border-box;
+            width: 3em;
+            height: 3em;
+            margin: 0.4em 0;
+            border-radius: 50%;
+            background: $glass;
+            border: 1px solid rgba(0, 164, 220, 0.3);
+            backdrop-filter: blur(16px);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+            transition: all 0.2s;
+        }
+
+        .mainDetailButtons .btnPlay:not(.cosmicBookPage .btnPlay) .detailButton-content,
+        .mainDetailButtons .btnReplay:not(.cosmicBookPage .btnPlay) .detailButton-content {
+            width: 3.8em;
+            height: 3.8em;
+            margin: 0;
+            background: linear-gradient(135deg, #00a4dc 0%, #0077b6 100%);
+            border-color: rgba(120, 220, 255, 0.5);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), 0 0 22px rgba(0, 164, 220, 0.5);
+        }
+
+        .mainDetailButtons .detailButton:not(.cosmicBookPage .btnPlay):hover .detailButton-content {
+            color: $accent;
+            border-color: rgba(0, 164, 220, 0.65);
+            background: rgba(0, 164, 220, 0.16);
+        }
+
+        .mainDetailButtons .btnPlay:not(.cosmicBookPage .btnPlay):hover .detailButton-content,
+        .mainDetailButtons .btnReplay:not(.cosmicBookPage .btnPlay):hover .detailButton-content {
+            color: #fff;
+            background: linear-gradient(135deg, #14b4ec 0%, #08c 100%);
+        }
+
+        // With the keyboard the focus ring goes around the circle
+        .mainDetailButtons .detailButton:not(.cosmicBookPage .btnPlay):focus-visible {
+            outline: none;
+        }
+
+        .mainDetailButtons .detailButton:not(.cosmicBookPage .btnPlay):focus-visible .detailButton-content {
+            outline: 2px solid $accent;
+            outline-offset: 2px;
+        }
+
         .mainDetailButtons .detailButton-label {
             display: block;
-            position: absolute;
-            top: calc(100% + 5px);
-            left: 50%;
-            width: calc(100% + 18px);
-            transform: translateX(-50%);
+            max-width: 7em;
+            margin-top: 5px;
             font-size: 10.5px;
             font-weight: 600;
             line-height: 1.15;
