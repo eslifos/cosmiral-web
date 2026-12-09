@@ -3,6 +3,7 @@ import NotificationsRounded from '@mui/icons-material/NotificationsRounded';
 import FiberNewRounded from '@mui/icons-material/FiberNewRounded';
 import PersonAddAlt1Rounded from '@mui/icons-material/PersonAddAlt1Rounded';
 import DevicesRounded from '@mui/icons-material/DevicesRounded';
+import SystemUpdateAltRounded from '@mui/icons-material/SystemUpdateAltRounded';
 import Badge from '@mui/material/Badge';
 import IconButton from '@mui/material/IconButton';
 import List from '@mui/material/List';
@@ -24,7 +25,7 @@ import {
     arrivedSince,
     maxId,
     notificationDetail,
-    notificationTarget,
+    notificationLink,
     notificationTitle,
     type CosmiralNotification
 } from '../../features/notifications/format';
@@ -38,6 +39,7 @@ const icon = (n: CosmiralNotification) => {
     switch (n.Type) {
         case 'FirstLogin': return <PersonAddAlt1Rounded />;
         case 'NewDevice': return <DevicesRounded />;
+        case 'NewVersion': return <SystemUpdateAltRounded />;
         default: return <FiberNewRounded />;
     }
 };
@@ -97,9 +99,9 @@ const NotificationsButton = () => {
     const onClose = useCallback(() => setAnchorEl(null), []);
 
     const onPick = useCallback((n: CosmiralNotification) => {
-        const target = notificationTarget(n);
+        const link = notificationLink(n);
         setAnchorEl(null);
-        if (target) navigate(`/details?id=${target.Id}`);
+        if (link) navigate(link);
     }, [ navigate ]);
 
     // The server does not have the notification center yet

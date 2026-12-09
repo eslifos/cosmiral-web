@@ -25,6 +25,7 @@ import ActiveDownloadsPanel from '../features/downloads/ActiveDownloadsPanel';
 import { useStartTask } from '../features/tasks/api/useStartTask';
 import ItemCountsWidget from '../components/widgets/ItemCountsWidget';
 import SetupChecklistCard from '../features/setup/SetupChecklistCard';
+import CosmiralUpdateCard from '../features/update/CosmiralUpdateCard';
 
 export const Component = () => {
     const { api } = useApi();
@@ -121,6 +122,8 @@ export const Component = () => {
                 </Box>
                 {/* New server: the steps still pending (administrators; it goes away once all are done or hidden) */}
                 <SetupChecklistCard tasks={tasks} />
+                {/* A new version of Cosmiral: install it from here, or the steps to do it */}
+                <CosmiralUpdateCard />
                 <Grid container spacing={3}>
                     <Grid item xs={12} lg={7} xl={8}>
                         <Stack spacing={3}>

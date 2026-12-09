@@ -1,6 +1,7 @@
 /**
  * The Cosmiral notification center (server: Cosmiral/Notifications): what the server sends and how it reads.
- * New content goes to everyone who can see it; first sign-ins and new devices only to administrators.
+ * New content goes to everyone who can see it; first sign-ins, new devices and new versions of Cosmiral only to
+ * administrators.
  */
 
 export interface CosmiralNotificationItem {
@@ -13,7 +14,7 @@ export interface CosmiralNotificationItem {
     IndexNumber?: number | null;
 }
 
-export type CosmiralNotificationType = 'NewContent' | 'FirstLogin' | 'NewDevice';
+export type CosmiralNotificationType = 'NewContent' | 'FirstLogin' | 'NewDevice' | 'NewVersion';
 
 export interface CosmiralNotification {
     Id: number;
@@ -24,6 +25,8 @@ export interface CosmiralNotification {
     UserName?: string | null;
     DeviceName?: string | null;
     Client?: string | null;
+    /** The new version of Cosmiral (new version notifications). */
+    Version?: string | null;
     Items: CosmiralNotificationItem[];
 }
 
@@ -58,6 +61,8 @@ export function notificationTitle(n: CosmiralNotification, t: Translate): string
             return t('NtfFirstLogin', user);
         case 'NewDevice':
             return t('NtfNewDevice', user);
+        case 'NewVersion':
+            return t('NtfNewVersion', n.Version || '?');
         default:
             return n.Items.length === 1 ?
                 t('NtfNewOne', itemLabel(n.Items[0])) :
@@ -67,6 +72,7 @@ export function notificationTitle(n: CosmiralNotification, t: Translate): string
 
 /** The second line: the device and app of a sign-in, or the new titles. */
 export function notificationDetail(n: CosmiralNotification, t: Translate): string {
+    if (n.Type === 'NewVersion') return t('NtfNewVersionDetail');
     if (n.Type !== 'NewContent') {
         return [ n.DeviceName, n.Client ].filter(Boolean).join(' · ');
     }
@@ -79,6 +85,13 @@ export function notificationDetail(n: CosmiralNotification, t: Translate): strin
 /** The title a notification opens: the only new title, or the first one. */
 export function notificationTarget(n: CosmiralNotification): CosmiralNotificationItem | undefined {
     return n.Type === 'NewContent' ? n.Items[0] : undefined;
+}
+
+/** Where a notification leads: the new title, or the control panel to install a new version. */
+export function notificationLink(n: CosmiralNotification): string | undefined {
+    if (n.Type === 'NewVersion') return '/dashboard';
+    const target = notificationTarget(n);
+    return target ? `/details?id=${target.Id}` : undefined;
 }
 
 /**

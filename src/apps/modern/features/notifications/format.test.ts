@@ -5,6 +5,7 @@ import {
     itemLabel,
     maxId,
     notificationDetail,
+    notificationLink,
     notificationTarget,
     notificationTitle,
     type CosmiralNotification
@@ -44,6 +45,14 @@ describe('notifications format', () => {
         expect(notificationDetail(n, t)).toBe('BRAVIA · Cosmiral Android');
         expect(notificationTarget(n)).toBeUndefined();
         expect(notificationTitle({ ...n, Type: 'FirstLogin' }, t)).toBe('NtfFirstLogin(Ana)');
+    });
+
+    it('a new version names it and leads to the control panel', () => {
+        const n: CosmiralNotification = { Id: 8, Date: '', Type: 'NewVersion', Unread: true, Version: '12.4.0-14', Items: [] };
+        expect(notificationTitle(n, t)).toBe('NtfNewVersion(12.4.0-14)');
+        expect(notificationDetail(n, t)).toBe('NtfNewVersionDetail()');
+        expect(notificationLink(n)).toBe('/dashboard');
+        expect(notificationLink(content([ 'Dune' ]))).toBe('/details?id=id0');
     });
 
     it('only unread notifications newer than the last look are announced', () => {
