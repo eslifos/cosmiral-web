@@ -1,6 +1,7 @@
 /**
  * Top 10 settings: for movies and for series, build the top 10 automatically (what people watch right now
- * on TMDb) or pick the titles by hand, searching the server's own content.
+ * on TMDb) or pick the titles by hand, searching the server's own content. The general choice applies to every
+ * library; each library of movies, series or both can follow it or have its own.
  */
 import type { BaseItemDto } from '@jellyfin/sdk/lib/generated-client/models/base-item-dto';
 import { BaseItemKind } from '@jellyfin/sdk/lib/generated-client/models/base-item-kind';
@@ -13,12 +14,14 @@ import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import CircularProgress from '@mui/material/CircularProgress';
 import IconButton from '@mui/material/IconButton';
+import MenuItem from '@mui/material/MenuItem';
 import InputAdornment from '@mui/material/InputAdornment';
 import Paper from '@mui/material/Paper';
 import TextField from '@mui/material/TextField';
 import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import Typography from '@mui/material/Typography';
+import AccountTreeRoundedIcon from '@mui/icons-material/AccountTreeRounded';
 import AddRoundedIcon from '@mui/icons-material/AddRounded';
 import ArrowDownwardRoundedIcon from '@mui/icons-material/ArrowDownwardRounded';
 import ArrowUpwardRoundedIcon from '@mui/icons-material/ArrowUpwardRounded';
@@ -40,17 +43,32 @@ import { queryClient } from 'utils/query/queryClient';
 import { PageHeader, SectionCard } from '../../components/cosmic';
 import { TEXT_TERTIARY } from 'themes/cosmic/textColors';
 
+interface Top10LibrarySettings {
+    LibraryId: string;
+    /** null: follows the general settings; false: automatic; true: by hand. */
+    MoviesManual: boolean | null;
+    SeriesManual: boolean | null;
+    Movies: string[];
+    Series: string[];
+}
+
 interface Top10Settings {
     MoviesManual: boolean;
     SeriesManual: boolean;
     Movies: string[];
     Series: string[];
+    Libraries?: Top10LibrarySettings[];
 }
 
+type Mode = 'inherit' | 'auto' | 'manual';
+
 interface ListState {
-    manual: boolean;
+    mode: Mode;
     ids: string[];
 }
+
+/** "" is the general choice; anything else a library id. */
+const GENERAL = '';
 
 const MAX = 10;
 const normId = (id?: string | null) => (id || '').replace(/-/g, '').toLowerCase();
@@ -128,7 +146,7 @@ const SearchResult: FC<{ item: BaseItemDto, added: boolean, full: boolean, onAdd
 
 const listSx = { borderRadius: '10px', background: 'rgba(0,0,0,0.25)', border: '1px solid rgba(255,255,255,0.06)', overflow: 'hidden' };
 
-const Top10Editor: FC<{ series: boolean, state: ListState, autoIds: string[], onChange: (state: ListState) => void }> = ({ series, state, autoIds, onChange }) => {
+const Top10Editor: FC<{ series: boolean, state: ListState, autoIds: string[], inheritedIds?: string[], parentId?: string, onChange: (state: ListState) => void }> = ({ series, state, autoIds, inheritedIds, parentId, onChange }) => {
     const { api, user } = useApi();
     const [ search, setSearch ] = useState('');
     const [ term, setTerm ] = useState('');
@@ -138,24 +156,25 @@ const Top10Editor: FC<{ series: boolean, state: ListState, autoIds: string[], on
         return () => window.clearTimeout(t);
     }, [ search ]);
 
-    const { data: autoItems, isFetching: autoLoading } = useItems(autoIds);
+    const manual = state.mode === 'manual';
+    const previewIds = state.mode === 'inherit' ? inheritedIds ?? [] : autoIds;
+    const { data: autoItems, isFetching: autoLoading } = useItems(previewIds);
     const { data: chosen } = useItems(state.ids);
 
     const { data: results, isFetching: searching } = useQuery({
-        queryKey: [ 'Top10Search', user?.Id, series, term ],
+        queryKey: [ 'Top10Search', user?.Id, series, term, parentId ],
         queryFn: async ({ signal }) => (await getLibraryApi(api!).getItems({
-            userId: user?.Id, searchTerm: term, recursive: true,
+            userId: user?.Id, searchTerm: term, recursive: true, parentId: parentId || undefined,
             includeItemTypes: [ series ? BaseItemKind.Series : BaseItemKind.Movie ],
             enableImageTypes: [ ImageType.Primary ], imageTypeLimit: 1, limit: 15
         }, { signal })).data.Items ?? [],
-        enabled: !!api && state.manual && term.length >= 2
+        enabled: !!api && manual && term.length >= 2
     });
 
-    const onMode = useCallback((_: React.MouseEvent, value: 'auto' | 'manual' | null) => {
+    const onMode = useCallback((_: React.MouseEvent, value: Mode | null) => {
         if (!value) return;
-        const manual = value === 'manual';
         // Starting by hand from the current automatic list is easier than from nothing
-        onChange({ manual, ids: manual && !state.ids.length ? autoIds.slice(0, MAX) : state.ids });
+        onChange({ mode: value, ids: value === 'manual' && !state.ids.length ? autoIds.slice(0, MAX) : state.ids });
     }, [ onChange, state.ids, autoIds ]);
 
     const onAdd = useCallback((id: string) => {
@@ -180,16 +199,19 @@ const Top10Editor: FC<{ series: boolean, state: ListState, autoIds: string[], on
 
     return (
         <Box>
-            <ToggleButtonGroup exclusive size='small' value={state.manual ? 'manual' : 'auto'} onChange={onMode} sx={{ mb: 2 }}>
+            <ToggleButtonGroup exclusive size='small' value={state.mode} onChange={onMode} sx={{ mb: 2 }}>
+                {inheritedIds && <ToggleButton value='inherit' sx={{ px: 2, gap: 0.75 }}><AccountTreeRoundedIcon fontSize='small' />{globalize.translate('Top10Inherit')}</ToggleButton>}
                 <ToggleButton value='auto' sx={{ px: 2, gap: 0.75 }}><AutoAwesomeIcon fontSize='small' />{globalize.translate('Top10Auto')}</ToggleButton>
                 <ToggleButton value='manual' sx={{ px: 2, gap: 0.75 }}><EditNoteIcon fontSize='small' />{globalize.translate('Top10Manual')}</ToggleButton>
             </ToggleButtonGroup>
 
-            {!state.manual ? (
+            {!manual ? (
                 <>
-                    <Typography sx={{ fontSize: '0.85rem', color: 'rgba(255,255,255,0.65)', mb: 1.5 }}>{globalize.translate('Top10AutoHelp')}</Typography>
+                    <Typography sx={{ fontSize: '0.85rem', color: 'rgba(255,255,255,0.65)', mb: 1.5 }}>
+                        {globalize.translate(state.mode === 'inherit' ? 'Top10InheritHelp' : 'Top10AutoHelp')}
+                    </Typography>
                     <Typography sx={{ fontSize: '0.72rem', fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: TEXT_TERTIARY, mb: 0.75 }}>
-                        {globalize.translate('Top10CurrentAuto')}
+                        {globalize.translate(state.mode === 'inherit' ? 'Top10CurrentLibrary' : 'Top10CurrentAuto')}
                     </Typography>
                     <Box sx={listSx}>
                         {autoLoading && !autoItems?.length && <Box sx={{ p: 2 }}><CircularProgress size={20} /></Box>}
@@ -233,54 +255,128 @@ const Top10Editor: FC<{ series: boolean, state: ListState, autoIds: string[], on
     );
 };
 
+/** The libraries that have a top 10: movies, series, and both (anime, kids, cartoons). */
+const hasMovies = (type?: string | null) => !type || type === 'movies';
+const hasSeries = (type?: string | null) => !type || type === 'tvshows';
+const RANKED = new Set([ 'movies', 'tvshows', 'mixed' ]);
+
+const modeOf = (manual: boolean | null | undefined): Mode => {
+    if (manual === true) return 'manual';
+    if (manual === false) return 'auto';
+    return 'inherit';
+};
+const manualOf = (mode: Mode) => (mode === 'inherit' ? null : mode === 'manual');
+
+/** What is saved, without empty library entries and in a fixed shape (to know when something changed). */
+const normalize = (s: Top10Settings): Top10Settings => ({
+    MoviesManual: s.MoviesManual,
+    SeriesManual: s.SeriesManual,
+    Movies: s.Movies ?? [],
+    Series: s.Series ?? [],
+    Libraries: (s.Libraries ?? [])
+        .filter(l => l.MoviesManual != null || l.SeriesManual != null)
+        .map(l => ({
+            LibraryId: normId(l.LibraryId),
+            MoviesManual: l.MoviesManual ?? null,
+            SeriesManual: l.SeriesManual ?? null,
+            Movies: l.MoviesManual === true ? l.Movies ?? [] : [],
+            Series: l.SeriesManual === true ? l.Series ?? [] : []
+        }))
+        .sort((a, b) => a.LibraryId.localeCompare(b.LibraryId))
+});
+
+/** The movies or series list of the general choice or of one library. */
+const listOf = (s: Top10Settings, scope: string, isSeries: boolean): ListState => {
+    if (scope === GENERAL) {
+        const manual = isSeries ? s.SeriesManual : s.MoviesManual;
+        return { mode: manual ? 'manual' : 'auto', ids: (isSeries ? s.Series : s.Movies) ?? [] };
+    }
+    const own = s.Libraries?.find(l => l.LibraryId === scope);
+    return { mode: modeOf(isSeries ? own?.SeriesManual : own?.MoviesManual), ids: (isSeries ? own?.Series : own?.Movies) ?? [] };
+};
+
+/** The settings with one list changed. */
+const withList = (s: Top10Settings, scope: string, isSeries: boolean, state: ListState): Top10Settings => {
+    if (scope === GENERAL) {
+        return isSeries ?
+            { ...s, SeriesManual: state.mode === 'manual', Series: state.ids } :
+            { ...s, MoviesManual: state.mode === 'manual', Movies: state.ids };
+    }
+    const current = s.Libraries?.find(l => l.LibraryId === scope)
+        ?? { LibraryId: scope, MoviesManual: null, SeriesManual: null, Movies: [], Series: [] };
+    const next = isSeries ?
+        { ...current, SeriesManual: manualOf(state.mode), Series: state.ids } :
+        { ...current, MoviesManual: manualOf(state.mode), Movies: state.ids };
+    return { ...s, Libraries: [ ...(s.Libraries ?? []).filter(l => l.LibraryId !== scope), next ] };
+};
+
 export const Component: FC = () => {
     const { api } = useApi();
-    const [ movies, setMovies ] = useState<ListState | null>(null);
-    const [ series, setSeries ] = useState<ListState | null>(null);
+    const [ draft, setDraft ] = useState<Top10Settings | null>(null);
+    const [ scope, setScope ] = useState(GENERAL);
     const [ saving, setSaving ] = useState(false);
     const [ message, setMessage ] = useState<{ ok: boolean, text: string } | null>(null);
 
     const { data: saved, isError } = useQuery({
         queryKey: [ 'Top10Settings' ],
-        queryFn: async ({ signal }) => (await api!.axiosInstance.get<Top10Settings>(`${api!.basePath}/Discovery/Top10/Settings`, {
+        queryFn: async ({ signal }) => normalize((await api!.axiosInstance.get<Top10Settings>(`${api!.basePath}/Discovery/Top10/Settings`, {
             headers: { Authorization: api!.authorizationHeader }, signal
-        })).data,
+        })).data),
         enabled: !!api,
         refetchOnWindowFocus: false
     });
 
-    // The automatic lists, for the preview and to start a manual list from them
-    const autoList = (isSeries: boolean) => ({
-        queryKey: [ 'Top10Auto', isSeries ],
+    const { data: libraries } = useQuery({
+        queryKey: [ 'Top10Libraries' ],
+        queryFn: async ({ signal }) => ((await getLibraryApi(api!).getMediaFolders({}, { signal })).data.Items ?? [])
+            .filter(l => RANKED.has(l.CollectionType ?? 'mixed')),
+        enabled: !!api
+    });
+    const library = libraries?.find(l => normId(l.Id) === scope);
+    const parentId = library?.Id ?? undefined;
+
+    // The automatic lists, for the preview and to start a manual list from them; in a library, also what it
+    // shows today when it follows the general choice
+    const top10List = (isSeries: boolean, auto: boolean) => ({
+        queryKey: [ 'Top10Auto', isSeries, auto, parentId ],
         queryFn: async ({ signal }: { signal: AbortSignal }) => (await api!.axiosInstance.get<string[]>(`${api!.basePath}/Discovery/Top10`, {
-            headers: { Authorization: api!.authorizationHeader }, params: { series: isSeries, auto: true }, signal
+            headers: { Authorization: api!.authorizationHeader }, params: { series: isSeries, auto, parentId }, signal
         })).data ?? [],
         enabled: !!api,
         staleTime: 15 * 60 * 1000
     });
-    const { data: autoMovies } = useQuery(autoList(false));
-    const { data: autoSeries } = useQuery(autoList(true));
+    const { data: autoMovies } = useQuery(top10List(false, true));
+    const { data: autoSeries } = useQuery(top10List(true, true));
+    const { data: generalMovies } = useQuery({ ...top10List(false, false), enabled: !!api && !!parentId });
+    const { data: generalSeries } = useQuery({ ...top10List(true, false), enabled: !!api && !!parentId });
 
     useEffect(() => {
-        if (!saved) return;
-        setMovies({ manual: saved.MoviesManual, ids: saved.Movies ?? [] });
-        setSeries({ manual: saved.SeriesManual, ids: saved.Series ?? [] });
+        if (saved) setDraft(saved);
     }, [ saved ]);
 
-    const dirty = !!saved && !!movies && !!series && JSON.stringify([ movies, series ]) !== JSON.stringify([
-        { manual: saved.MoviesManual, ids: saved.Movies ?? [] }, { manual: saved.SeriesManual, ids: saved.Series ?? [] }
-    ]);
+    const movies = draft ? listOf(draft, scope, false) : null;
+    const series = draft ? listOf(draft, scope, true) : null;
+
+    const change = useCallback((isSeries: boolean, state: ListState) => {
+        setDraft(d => (d ? withList(d, scope, isSeries, state) : d));
+    }, [ scope ]);
+    const onMovies = useCallback((state: ListState) => change(false, state), [ change ]);
+    const onSeries = useCallback((state: ListState) => change(true, state), [ change ]);
+    const onScope = useCallback((e: React.ChangeEvent<HTMLInputElement>) => setScope(e.target.value), []);
+
+    const dirty = !!saved && !!draft && JSON.stringify(normalize(draft)) !== JSON.stringify(saved);
 
     const onSave = useCallback(async () => {
-        if (!api || !movies || !series) return;
+        if (!api || !draft) return;
         setSaving(true);
         setMessage(null);
         try {
-            await api.axiosInstance.post(`${api.basePath}/Discovery/Top10/Settings`, {
-                MoviesManual: movies.manual, SeriesManual: series.manual, Movies: movies.ids, Series: series.ids
-            }, { headers: { Authorization: api.authorizationHeader } });
+            await api.axiosInstance.post(`${api.basePath}/Discovery/Top10/Settings`, normalize(draft), { headers: { Authorization: api.authorizationHeader } });
             await queryClient.invalidateQueries({ queryKey: [ 'Top10Settings' ] });
+            void queryClient.invalidateQueries({ queryKey: [ 'Top10Auto' ] });
             void queryClient.invalidateQueries({ queryKey: [ 'HomeFeed' ] });
+            void queryClient.invalidateQueries({ queryKey: [ 'QuickHome' ] });
+            void queryClient.invalidateQueries({ queryKey: [ 'QuickLibrary' ] });
             void queryClient.invalidateQueries({ queryKey: [ 'MoviesHomeDiscovery' ] });
             setMessage({ ok: true, text: globalize.translate('Top10Saved') });
         } catch {
@@ -288,12 +384,16 @@ export const Component: FC = () => {
         } finally {
             setSaving(false);
         }
-    }, [ api, movies, series ]);
+    }, [ api, draft ]);
 
     const onSaveClick = useCallback(() => {
         void onSave();
     }, [ onSave ]);
     const onCloseMessage = useCallback(() => setMessage(null), []);
+
+    const type = library?.CollectionType;
+    const showMovies = scope === GENERAL || hasMovies(type);
+    const showSeries = scope === GENERAL || hasSeries(type);
 
     return (
         <Page id='top10SettingsPage' title={globalize.translate('Top10Title')} className='mainAnimatedPage type-interior fullWidthContent'>
@@ -314,12 +414,31 @@ export const Component: FC = () => {
                 {!isError && (!movies || !series) && <Loading />}
                 {movies && series && (
                     <Box sx={{ display: 'grid', gap: 2.5 }}>
-                        <SectionCard title={globalize.translate('Movies')} icon={<LocalMoviesIcon />} accentColor='#00a4dc'>
-                            <Top10Editor series={false} state={movies} autoIds={autoMovies ?? []} onChange={setMovies} />
-                        </SectionCard>
-                        <SectionCard title={globalize.translate('Shows')} icon={<TvIcon />} accentColor='#aa5cc3'>
-                            <Top10Editor series state={series} autoIds={autoSeries ?? []} onChange={setSeries} />
-                        </SectionCard>
+                        <Box>
+                            <TextField select size='small' label={globalize.translate('Top10Library')} value={scope} onChange={onScope} sx={{ minWidth: 280 }}>
+                                <MenuItem value={GENERAL}>{globalize.translate('Top10General')}</MenuItem>
+                                {libraries?.map(l => <MenuItem key={l.Id} value={normId(l.Id)}>{l.Name}</MenuItem>)}
+                            </TextField>
+                            <Typography sx={{ mt: 1, fontSize: '0.8rem', color: 'rgba(255,255,255,0.55)' }}>
+                                {globalize.translate(scope === GENERAL ? 'Top10GeneralHelp' : 'Top10LibraryHelp')}
+                            </Typography>
+                        </Box>
+                        {showMovies && (
+                            <SectionCard key={`movies-${scope}`} title={globalize.translate('Movies')} icon={<LocalMoviesIcon />} accentColor='#00a4dc'>
+                                <Top10Editor
+                                    series={false} state={movies} autoIds={autoMovies ?? []} parentId={parentId}
+                                    inheritedIds={scope === GENERAL ? undefined : generalMovies ?? []} onChange={onMovies}
+                                />
+                            </SectionCard>
+                        )}
+                        {showSeries && (
+                            <SectionCard key={`series-${scope}`} title={globalize.translate('Shows')} icon={<TvIcon />} accentColor='#aa5cc3'>
+                                <Top10Editor
+                                    series state={series} autoIds={autoSeries ?? []} parentId={parentId}
+                                    inheritedIds={scope === GENERAL ? undefined : generalSeries ?? []} onChange={onSeries}
+                                />
+                            </SectionCard>
+                        )}
                         <Paper elevation={0} sx={{ p: 1.5, borderRadius: '12px', border: '1px solid rgba(255,255,255,0.06)' }}>
                             <Typography sx={{ fontSize: '0.78rem', color: 'rgba(255,255,255,0.5)' }}>{globalize.translate('Top10Where')}</Typography>
                         </Paper>

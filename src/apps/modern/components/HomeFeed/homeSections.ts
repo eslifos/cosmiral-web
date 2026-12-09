@@ -15,7 +15,7 @@ export interface HomeSectionsSettings {
 
 /** Sections before the libraries and after them, in the default order. */
 export const SECTIONS_BEFORE = [ 'resume', 'nextup', 'listening', 'spotlight' ];
-export const SECTIONS_AFTER = [ 'upcoming', 'recommendations', 'genres', 'favorites' ];
+export const SECTIONS_AFTER = [ 'upcoming', 'genres', 'favorites' ];
 
 export const SECTION_LABELS: Record<string, string> = {
     resume: 'HfContinueWatching',
@@ -23,7 +23,6 @@ export const SECTION_LABELS: Record<string, string> = {
     listening: 'HfContinueListening',
     spotlight: 'HfSpotlight',
     upcoming: 'HfUpcoming',
-    recommendations: 'HfRecommendations',
     genres: 'HfGenres',
     favorites: 'Favorites'
 };

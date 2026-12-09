@@ -7,7 +7,6 @@ import type { BaseItemDto } from '@jellyfin/sdk/lib/generated-client/models/base
 import { useQuery } from '@tanstack/react-query';
 import React, { type FC, type ReactNode, type TouchEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { useMovieRecommendations } from 'apps/modern/features/libraries/hooks/api/useMovieRecommendations';
 import layoutManager from 'components/layoutManager';
 import { playbackManager } from 'components/playback/playbackmanager';
 import { useApi } from 'hooks/useApi';
@@ -62,6 +61,8 @@ export interface Shelf {
     Key: string;
     Shape: Shape;
     Items: HomeCard[];
+    /** The title the row is about ("because you watched …"). */
+    Title?: string | null;
 }
 
 export interface Block {
@@ -232,20 +233,6 @@ export const noteLabel = (card: HomeCard) => {
             return globalize.translate('QhNewMovie');
         default:
             return undefined;
-    }
-};
-
-export const recommendationTitle = (type?: string | null, name?: string | null) => {
-    switch (type) {
-        case 'SimilarToRecentlyPlayed':
-            return globalize.translate('RecommendationBecauseYouWatched', name);
-        case 'SimilarToLikedItem':
-            return globalize.translate('RecommendationBecauseYouLike', name);
-        case 'HasDirectorFromRecentlyPlayed':
-        case 'HasLikedDirector':
-            return globalize.translate('RecommendationDirectedBy', name);
-        default:
-            return globalize.translate('RecommendationStarring', name);
     }
 };
 
@@ -771,11 +758,19 @@ export const UpcomingCard: FC<{ api: Api, release: Upcoming, serverId?: string }
     );
 };
 
+/** The title of a row: a genre by its name, "because you watched / liked …", or the name of its kind. */
+const shelfTitle = (shelf: Shelf) => {
+    if (shelf.Key.startsWith('genre:')) return shelf.Key.slice(6);
+    if (shelf.Key === 'because') return globalize.translate('RecommendationBecauseYouWatched', shelf.Title ?? '');
+    if (shelf.Key === 'becauseliked') return globalize.translate('RecommendationBecauseYouLike', shelf.Title ?? '');
+    return globalize.translate(ROW_TITLES[shelf.Key] ?? 'QhLatest');
+};
+
 export const ShelfRow: FC<{ api: Api, shelf: Shelf, serverId?: string, accent?: string }> = ({ api, shelf, serverId, accent }) => {
     const rank = shelf.Shape === 'rank';
     return (
         <Row
-            title={shelf.Key.startsWith('genre:') ? shelf.Key.slice(6) : globalize.translate(ROW_TITLES[shelf.Key] ?? 'QhLatest')}
+            title={shelfTitle(shelf)}
             hint={rank ? globalize.translate('QhTopHint') : undefined}
             accent={accent}
         >
@@ -871,21 +866,27 @@ export const LibraryBlock: FC<{ api: Api, block: Block, extra?: Shelf[], serverI
             {block.Spotlight && block.Spotlight.length > 0 && (
                 <Spotlight api={api} items={block.Spotlight} title={globalize.translate(type === 'books' ? 'QhListenTodayIn' : 'QhSpotlightIn', block.Name)} accent={accent} serverId={serverId} />
             )}
+            {hasRecommendations(type) && <LibraryRecommendations api={api} libraryId={block.LibraryId} count={2} accent={accent} serverId={serverId} />}
             {block.Rows.slice(1).map(r => <ShelfRow key={r.Key} api={api} shelf={r} serverId={serverId} accent={accent} />)}
             {extra?.map(r => <ShelfRow key={r.Key} api={api} shelf={r} serverId={serverId} accent={accent} />)}
         </section>
     );
 };
 
-export const Recommendations: FC<{ api: Api, serverId?: string, parentId?: string }> = ({ api, serverId, parentId }) => {
-    const { data } = useMovieRecommendations({ parentId, categoryLimit: parentId ? 2 : 3, itemLimit: 20 }, true);
-    return (
-        <div>
-            {data?.filter(r => r.Items?.length).map(r => (
-                <Row key={`${r.CategoryId}-${r.BaselineItemName}`} title={recommendationTitle(r.RecommendationType, r.BaselineItemName)} accent='#66bb6a'>
-                    {r.Items?.filter(i => i.ImageTags?.Primary).map(i => <Card key={i.Id} api={api} card={toCard(i)} shape='poster' serverId={serverId} />)}
-                </Row>
-            ))}
-        </div>
-    );
+/** Libraries with recommendations of their own: movies, series, and both (anime, kids, cartoons). */
+export const hasRecommendations = (type?: string | null) => !type || type === 'movies' || type === 'tvshows';
+
+/**
+ * "Because you watched / liked …" of one library: titles of that same library like the ones the user watched
+ * last or liked. Asked when it is drawn (library blocks are drawn when they get near the screen).
+ */
+export const LibraryRecommendations: FC<{ api: Api, libraryId: string, count: number, accent?: string, serverId?: string }> = ({ api, libraryId, count, accent, serverId }) => {
+    const { user } = useApi();
+    const { data } = useQuery({
+        queryKey: [ 'QuickHome', user?.Id, 'recommendations', libraryId, count ],
+        queryFn: ({ signal }) => get<Shelf[]>(api, `/HomeFeed/Library/${libraryId}/Recommendations?count=${count}`, signal),
+        enabled: !!user?.Id,
+        staleTime: 10 * 60 * 1000
+    });
+    return data?.map(r => <ShelfRow key={`${r.Key}-${r.Title ?? ''}`} api={api} shelf={r} serverId={serverId} accent={accent} />) ?? null;
 };

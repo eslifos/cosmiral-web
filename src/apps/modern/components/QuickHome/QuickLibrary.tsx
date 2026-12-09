@@ -5,7 +5,8 @@
  *    we watch / read today?", rows, genres, upcoming). Cheap and shown first.
  *  - /HomeFeed/Library/{id}/Personal: continue watching or listening, next up, music played and favorites of
  *    the user in this library.
- *  - In theaters / coming soon (TMDb) and recommendations: movies only, when scrolled to them.
+ *  - In theaters / coming soon (TMDb): movies only; "because you watched …" of movies and series: when
+ *    scrolled to them.
  * Rows below the screen are drawn when they get near, so phones stay fast.
  */
 import { useQuery } from '@tanstack/react-query';
@@ -19,8 +20,8 @@ import { queryClient } from 'utils/query/queryClient';
 
 import { ExternalCard, type UpcomingRelease } from '../HomeFeed/FeedWidgets';
 import {
-    type Block, Card, Hero, ICONS, Lazy, type Personal, type ProgressCard, Recommendations, Row, type Shape, ShelfRow, Spotlight,
-    UpcomingCard, Wide, accentOf, get, isBook
+    type Block, Card, Hero, ICONS, Lazy, LibraryRecommendations, type Personal, type ProgressCard, Row, type Shape, ShelfRow, Spotlight,
+    UpcomingCard, Wide, accentOf, get, hasRecommendations, isBook
 } from './parts';
 import { useTvRows } from './useTvRows';
 
@@ -141,7 +142,7 @@ const QuickLibrary: FC<{ libraryId: string, name?: string, accent?: string, them
     const block = page.Block;
     const type = block?.CollectionType ?? undefined;
     const accent = themeAccent ?? accentOf(type, block?.Name ?? name ?? '');
-    // Movies alone or with series (anime, kids): what is in theaters and recommendations
+    // Movies alone or with series (anime, kids): what is in theaters
     const hasMovies = !!block && (!type || type === 'movies');
     const playedRows = personal?.LibraryRows.find(b => b.LibraryId === libraryId)?.Rows ?? [];
 
@@ -200,9 +201,9 @@ const QuickLibrary: FC<{ libraryId: string, name?: string, accent?: string, them
                 </Lazy>
             ))}
 
-            {hasMovies && page.Ready && (
+            {block && hasRecommendations(type) && (
                 <Lazy height={120}>
-                    <Recommendations api={api} serverId={serverId} parentId={libraryId} />
+                    <LibraryRecommendations api={api} libraryId={libraryId} count={3} accent={accent} serverId={serverId} />
                 </Lazy>
             )}
 

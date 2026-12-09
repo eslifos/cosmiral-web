@@ -3,7 +3,7 @@
  *  - /HomeFeed/Page: what the server prepared with a scheduled task (banner, one block of rows per library,
  *    upcoming releases, genres). Cheap and shown first.
  *  - /HomeFeed/Personal: the rows of the user (continue, next up, listening, favorites, music played).
- *  - Recommendations: only when scrolled to them.
+ *  - Each library block asks for its own "because you watched …" rows when it is drawn.
  * Library blocks are drawn when they get near the screen; cards are plain links with small lazy images, so
  * the page is light for the server, the network and phones alike. The order and the hidden sections are the
  * ones chosen in Settings → Home.
@@ -21,7 +21,7 @@ import { isLibKey, loadHomeSections, orderSections } from '../HomeFeed/homeSecti
 import ContinueRow from './ContinueRow';
 import HomeEmptyState from './HomeEmptyState';
 import {
-    Card, Hero, Lazy, LibraryBlock, type ProgressCard, Recommendations, Row, Spotlight, UpcomingCard, Wide,
+    Card, Hero, Lazy, LibraryBlock, type ProgressCard, Row, Spotlight, UpcomingCard, Wide,
     hashColor, isBook, useHomePage, usePersonal
 } from './parts';
 import { useTvRows } from './useTvRows';
@@ -122,12 +122,6 @@ const QuickHome: FC<{ nav?: ReactNode }> = ({ nav }) => {
                 <Row title={globalize.translate('QhUpcoming')} hint={globalize.translate('QhUpcomingHint')} accent='#26c6da'>
                     {page.Upcoming.map(r => <UpcomingCard api={api} key={`${r.Kind}-${r.SeriesId ?? r.RelatedItemId}-${r.ReleaseDate}-${r.Title}`} release={r} serverId={serverId} />)}
                 </Row>
-            </Lazy>
-        ) : null),
-        // Heavy for the server: only asked when scrolled to, and never while the server prepares the page
-        recommendations: () => (page.Ready ? (
-            <Lazy key='recommendations' id='qh-recommendations' height={120}>
-                <Recommendations api={api} serverId={serverId} />
             </Lazy>
         ) : null),
         genres: () => (page.Genres.length ? (

@@ -14,7 +14,6 @@ import HeadphonesRoundedIcon from '@mui/icons-material/HeadphonesRounded';
 import HistoryRoundedIcon from '@mui/icons-material/HistoryRounded';
 import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown';
 import KeyboardArrowUpIcon from '@mui/icons-material/KeyboardArrowUp';
-import RecommendRoundedIcon from '@mui/icons-material/RecommendRounded';
 import SkipNextRoundedIcon from '@mui/icons-material/SkipNextRounded';
 import React, { type FC, type ReactNode, useCallback } from 'react';
 
@@ -31,7 +30,6 @@ const ICONS: Record<string, [ReactNode, string]> = {
     listening: [ <HeadphonesRoundedIcon key='i' />, '#ff7043' ],
     spotlight: [ <CasinoRoundedIcon key='i' />, '#ffca28' ],
     upcoming: [ <EventRoundedIcon key='i' />, '#26c6da' ],
-    recommendations: [ <RecommendRoundedIcon key='i' />, '#66bb6a' ],
     genres: [ <CategoryRoundedIcon key='i' />, '#ff7043' ],
     favorites: [ <FavoriteRoundedIcon key='i' />, '#ef5350' ]
 };
