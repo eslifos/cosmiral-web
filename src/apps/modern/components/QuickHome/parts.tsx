@@ -866,7 +866,6 @@ export const LibraryBlock: FC<{ api: Api, block: Block, extra?: Shelf[], serverI
             {block.Spotlight && block.Spotlight.length > 0 && (
                 <Spotlight api={api} items={block.Spotlight} title={globalize.translate(type === 'books' ? 'QhListenTodayIn' : 'QhSpotlightIn', block.Name)} accent={accent} serverId={serverId} />
             )}
-            {hasRecommendations(type) && <LibraryRecommendations api={api} libraryId={block.LibraryId} count={2} accent={accent} serverId={serverId} />}
             {block.Rows.slice(1).map(r => <ShelfRow key={r.Key} api={api} shelf={r} serverId={serverId} accent={accent} />)}
             {extra?.map(r => <ShelfRow key={r.Key} api={api} shelf={r} serverId={serverId} accent={accent} />)}
         </section>
