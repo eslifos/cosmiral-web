@@ -4,6 +4,7 @@
  *  - no library: administrators can add one, everyone else is told who can;
  *  - libraries without content: administrators go to their libraries, everyone else is told who can help;
  *  - the server still preparing the home screen: the usual notice.
+ * The page of a library uses it too, when it has nothing to show yet.
  * The scan progress is the dashboard's (useLibraryScans / ScanRow).
  */
 import AddRoundedIcon from '@mui/icons-material/AddRounded';
@@ -34,6 +35,8 @@ interface HomeEmptyStateProps {
     hasLibraries: boolean;
     /** The server has prepared the home screen (HomeFeed). */
     ready: boolean;
+    /** On the page of a library: that page is the one asked again while a scan runs (the home screen otherwise). */
+    libraryId?: string;
 }
 
 const Panel: FC<{ icon: ReactNode, title: string, text: string, children?: ReactNode }> = ({ icon, title, text, children }) => (
@@ -66,7 +69,7 @@ const buttonSx = {
     background: 'linear-gradient(135deg, #00a4dc, #0077b6)'
 } as const;
 
-const HomeEmptyState: FC<HomeEmptyStateProps> = ({ hasLibraries, ready }) => {
+const HomeEmptyState: FC<HomeEmptyStateProps> = ({ hasLibraries, ready, libraryId }) => {
     const { user } = useApi();
     const isAdmin = !!user?.Policy?.IsAdministrator;
     // Only administrators get the scans from the server (empty for everyone else)
@@ -76,11 +79,12 @@ const HomeEmptyState: FC<HomeEmptyStateProps> = ({ hasLibraries, ready }) => {
 
     useEffect(() => {
         if (!scanning) return;
+        const queryKey = libraryId ? [ 'QuickLibrary', user?.Id, libraryId ] : [ 'QuickHome', user?.Id ];
         const timer = setInterval(() => {
-            void queryClient.invalidateQueries({ queryKey: [ 'QuickHome', user?.Id ] });
+            void queryClient.invalidateQueries({ queryKey });
         }, REFRESH_WHILE_SCANNING);
         return () => clearInterval(timer);
-    }, [ scanning, user?.Id ]);
+    }, [ scanning, user?.Id, libraryId ]);
 
     if (scanning) {
         return (

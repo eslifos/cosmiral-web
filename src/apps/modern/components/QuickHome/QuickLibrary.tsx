@@ -19,6 +19,7 @@ import globalize from 'lib/globalize';
 import { queryClient } from 'utils/query/queryClient';
 
 import { ExternalCard, type UpcomingRelease } from '../HomeFeed/FeedWidgets';
+import HomeEmptyState from './HomeEmptyState';
 import {
     type Block, Card, Hero, ICONS, Lazy, LibraryRecommendations, type Personal, type ProgressCard, Row, type Shape, ShelfRow, Spotlight,
     UpcomingCard, Wide, accentOf, get, hasRecommendations, isBook
@@ -155,6 +156,9 @@ const QuickLibrary: FC<{ libraryId: string, name?: string, accent?: string, them
     const rows = block?.Rows ?? [];
     const extra = block?.Extra ?? [];
     const upcoming = block?.Upcoming ?? [];
+    // A library just created (or being scanned) has nothing yet: say so, with the scan progress, instead of a blank page
+    const hasPersonal = !!personal && (personal.Continue.length + personal.NextUp.length + personal.Listening.length + personal.Favorites.length + playedRows.length) > 0;
+    const empty = page.Ready && !!personal && !rows.length && !extra.length && !upcoming.length && !block?.Hero?.length && !block?.Spotlight?.length && !hasPersonal;
 
     return (
         <div ref={root} data-tv-own-scroll='' className='qh qh-library' style={{ '--qh-accent': accent } as React.CSSProperties}>
@@ -162,6 +166,7 @@ const QuickLibrary: FC<{ libraryId: string, name?: string, accent?: string, them
                 <Hero api={api} items={block.Hero} serverId={serverId} /> :
                 <LibraryTitle name={block?.Name ?? name ?? ''} type={type} />}
             {!page.Ready && <p className='qh-preparing'>{globalize.translate('QhPreparing')}</p>}
+            {empty && <HomeEmptyState hasLibraries ready libraryId={libraryId} />}
 
             {progressRow('resume', personal?.Continue, 'QhContinue', '#00a4dc')}
             {progressRow('reading', personal?.Listening.filter(isBook), 'ContinueReading', '#e0a458')}
