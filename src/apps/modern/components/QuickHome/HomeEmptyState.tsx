@@ -113,7 +113,7 @@ const HomeEmptyState: FC<HomeEmptyStateProps> = ({ hasLibraries, ready, libraryI
     }
 
     return hasLibraries ? (
-        <Panel icon={<MovieFilterRoundedIcon />} title={globalize.translate('QhEmptyTitle')} text={globalize.translate('QhEmptyLibrariesText')}>
+        <Panel icon={<MovieFilterRoundedIcon />} title={globalize.translate('QhEmptyTitle')} text={globalize.translate(libraryId ? 'QhEmptyLibraryText' : 'QhEmptyLibrariesText')}>
             <Button component={RouterLink} to='/dashboard/libraries' variant='contained' endIcon={<ArrowForwardRoundedIcon />} sx={buttonSx}>
                 {globalize.translate('QhOpenLibraries')}
             </Button>

@@ -189,6 +189,7 @@
     "QhEmptyAskAdmin": "Pide a quien administra el servidor que agregue contenido.",
     "QhEmptyAddText": "Agrega una biblioteca para que Cosmiral sepa dónde están tus películas, series y música.",
     "QhEmptyLibrariesText": "Tus bibliotecas todavía no tienen contenido. Escanéalas o revisa sus carpetas.",
+    "QhEmptyLibraryText": "Esta biblioteca todavía no tiene contenido. Escanéala o revisa sus carpetas.",
     "QhAddLibrary": "Agregar biblioteca",
     "QhOpenLibraries": "Ir a las bibliotecas",
     "SetupTitle": "Tu servidor en 5 pasos",

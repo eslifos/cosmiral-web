@@ -189,6 +189,7 @@
     "QhEmptyAskAdmin": "Ask the person who runs the server to add content.",
     "QhEmptyAddText": "Add a library so Cosmiral knows where your movies, shows and music are.",
     "QhEmptyLibrariesText": "Your libraries have no content yet. Scan them or check their folders.",
+    "QhEmptyLibraryText": "This library has no content yet. Scan it or check its folders.",
     "QhAddLibrary": "Add library",
     "QhOpenLibraries": "Go to libraries",
     "SetupTitle": "Your server in 5 steps",
