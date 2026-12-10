@@ -10,11 +10,20 @@ const LAN_BITRATE = 140000000;
 const BITRATETEST_TIMEOUT = 5000;
 /** Bitrate cache time in milliseconds */
 export const BITRATE_CACHE_DURATION = 3600000;
+/**
+ * The automatic quality never goes below this (bits per second, about 480p): a single bad measurement (a slow start
+ * of the connection, a busy server) chose 0.19 Mbps and a 173p picture nobody can watch.
+ */
+export const MIN_AUTO_BITRATE = 1500000;
+/** Below this a measurement is suspicious: it is kept only a few minutes, so the next playback measures again. */
+export const LOW_BITRATE = 3000000;
+export const LOW_BITRATE_CACHE_DURATION = 600000;
 /** Where the last result of each server is kept, so a reload does not measure again. */
 const STORAGE_PREFIX = 'jfBitrateTest:';
 
 let lastDetectedBitrate: number;
 let lastDetectedBitrateTime: number;
+let lastDetectedBitrateTtl = BITRATE_CACHE_DURATION;
 let pendingBitrateDetection: Promise<number> | null = null;
 
 export interface BitrateTest {
@@ -62,10 +71,18 @@ export const PROFILE_CAPS: Record<NetworkProfile, number> = {
 
 export const capForProfile = (bitrate: number, profile: NetworkProfile) => Math.min(bitrate, PROFILE_CAPS[profile]);
 
+/** A measured bitrate raised to the minimum (0, "unknown", is left as it is). */
+export const withFloor = (bitrate: number) => (bitrate > 0 ? Math.max(bitrate, MIN_AUTO_BITRATE) : bitrate);
+
+/** How long a measurement is trusted: a low one only a few minutes. */
+export const cacheDurationFor = (measured: number) => (measured < LOW_BITRATE ? LOW_BITRATE_CACHE_DURATION : BITRATE_CACHE_DURATION);
+
 interface StoredBitrate {
     bitrate: number;
     at: number;
     profile: NetworkProfile;
+    /** How long it is trusted (older results: an hour). */
+    ttl?: number;
 }
 
 const storageKey = (serverAddress: string) => STORAGE_PREFIX + serverAddress;
@@ -75,16 +92,16 @@ export const readStoredBitrate = (serverAddress: string, profile: NetworkProfile
     try {
         const stored = JSON.parse(localStorage.getItem(storageKey(serverAddress)) ?? 'null') as StoredBitrate | null;
         if (!stored || typeof stored.bitrate !== 'number' || stored.bitrate <= 0) return undefined;
-        if (stored.profile !== profile || now - stored.at > BITRATE_CACHE_DURATION || stored.at > now) return undefined;
+        if (stored.profile !== profile || now - stored.at > (stored.ttl ?? BITRATE_CACHE_DURATION) || stored.at > now) return undefined;
         return stored.bitrate;
     } catch {
         return undefined;
     }
 };
 
-export const storeBitrate = (serverAddress: string, bitrate: number, profile: NetworkProfile, now = Date.now()) => {
+export const storeBitrate = (serverAddress: string, bitrate: number, profile: NetworkProfile, now = Date.now(), ttl = BITRATE_CACHE_DURATION) => {
     try {
-        localStorage.setItem(storageKey(serverAddress), JSON.stringify({ bitrate, at: now, profile } satisfies StoredBitrate));
+        localStorage.setItem(storageKey(serverAddress), JSON.stringify({ bitrate, at: now, profile, ttl } satisfies StoredBitrate));
     } catch {
         // Storage blocked: the result is kept for this page only
     }
@@ -237,14 +254,17 @@ const detectBitrateWithEndpointInfo = (api: Api, endpointInfo: EndPointInfo, pro
     return detectBitrateInternal(api, testsFor(profile), 0, undefined).then(result => {
         const bitrateInMbps = (result / 1048576).toFixed(2);
         console.debug(`[bitratetest] bitrate detected as ${bitrateInMbps} Mbps (${profile} network)`);
+        let ttl = cacheDurationFor(result);
         // A mobile network is never the server's own network, whatever the address says
         if (endpointInfo.IsInNetwork && profile === 'normal') {
             result = Math.max(result || 0, LAN_BITRATE);
+            ttl = BITRATE_CACHE_DURATION;
         }
-        result = capForProfile(result, profile);
+        result = capForProfile(withFloor(result), profile);
         lastDetectedBitrate = result;
         lastDetectedBitrateTime = Date.now();
-        if (result > 0) storeBitrate(api.basePath, result, profile, lastDetectedBitrateTime);
+        lastDetectedBitrateTtl = ttl;
+        if (result > 0) storeBitrate(api.basePath, result, profile, lastDetectedBitrateTime, ttl);
         return result;
     });
 };
@@ -261,7 +281,7 @@ export const detectBitrate = (api: Api, force = false) => {
     const profile = getNetworkProfile();
 
     if (!force) {
-        if (lastDetectedBitrate && Date.now() - (lastDetectedBitrateTime || 0) <= BITRATE_CACHE_DURATION) {
+        if (lastDetectedBitrate && Date.now() - (lastDetectedBitrateTime || 0) <= lastDetectedBitrateTtl) {
             return Promise.resolve(capForProfile(lastDetectedBitrate, profile));
         }
         const stored = readStoredBitrate(api.basePath, profile);

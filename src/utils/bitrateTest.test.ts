@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
 import {
-    BITRATE_CACHE_DURATION, PROFILE_CAPS, capForProfile, getNetworkProfile, readStoredBitrate, storeBitrate, testsFor
+    BITRATE_CACHE_DURATION, LOW_BITRATE, LOW_BITRATE_CACHE_DURATION, MIN_AUTO_BITRATE, PROFILE_CAPS, cacheDurationFor, capForProfile,
+    getNetworkProfile, readStoredBitrate, storeBitrate, testsFor, withFloor
 } from './bitrateTest';
 
 const SERVER = 'https://media.example';
@@ -48,5 +49,29 @@ describe('kept result per server', () => {
     it('ignores what cannot be read', () => {
         localStorage.setItem(`jfBitrateTest:${SERVER}`, '{oops');
         expect(readStoredBitrate(SERVER, 'normal')).toBeUndefined();
+    });
+});
+
+describe('bad measurements', () => {
+    afterEach(() => localStorage.clear());
+
+    it('never choose a quality nobody can watch', () => {
+        // 0.19 Mbps chose a 173p picture
+        expect(withFloor(192000)).toBe(MIN_AUTO_BITRATE);
+        expect(withFloor(8000000)).toBe(8000000);
+        // Unknown stays unknown
+        expect(withFloor(0)).toBe(0);
+        // The floor still respects the cap of a save-data network
+        expect(capForProfile(withFloor(192000), 'saveData')).toBeLessThanOrEqual(PROFILE_CAPS.saveData);
+    });
+
+    it('a low one is kept only a few minutes, so the next playback measures again', () => {
+        expect(cacheDurationFor(500000)).toBe(LOW_BITRATE_CACHE_DURATION);
+        expect(cacheDurationFor(LOW_BITRATE)).toBe(BITRATE_CACHE_DURATION);
+
+        const now = 1_000_000_000;
+        storeBitrate(SERVER, MIN_AUTO_BITRATE, 'cellular', now, cacheDurationFor(192000));
+        expect(readStoredBitrate(SERVER, 'cellular', now + 5 * 60 * 1000)).toBe(MIN_AUTO_BITRATE);
+        expect(readStoredBitrate(SERVER, 'cellular', now + LOW_BITRATE_CACHE_DURATION + 1)).toBeUndefined();
     });
 });
