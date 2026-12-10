@@ -1405,6 +1405,8 @@
     "Ascending": "Ascendente",
     "Audio": "Audio",
     "Auto": "Auto",
+    "QualityOriginal": "Original",
+    "QualityOriginalWith": "Original ({0})",
     "Backdrop": "Fondo",
     "AllowHWTranscodingHelp": "Permitir que el sintonizador transcodifique transmisiones sobre la marcha. Esto puede ayudar a reducir la transcodificación requerida por el servidor.",
     "AllowedRemoteAddressesHelp": "Lista separada por comas de direcciones IP o IP/máscara de red para redes a las que se les va a permitir conectarse de forma remota. Si se deja vacía, todas las direcciones remotas van a ser permitidas.",

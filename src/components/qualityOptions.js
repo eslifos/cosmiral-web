@@ -1,5 +1,8 @@
 import globalize from '../lib/globalize';
 
+/** "Original" in the settings: above any real video, so it never makes the server convert one for its bitrate. */
+export const ORIGINAL_BITRATE = 1000000000;
+
 export function getVideoQualityOptions(options) {
     const maxStreamingBitrate = options.currentMaxBitrate;
     const videoBitRate = options.videoBitRate ?? -1;
@@ -43,9 +46,13 @@ export function getVideoQualityOptions(options) {
         if (videoCodec && ['hevc', 'av1', 'vp9'].includes(videoCodec) && referenceBitRate <= 20000000) {
             referenceBitRate *= 1.5;
         }
-        // Push one entry that has higher limit than video bitrate to allow using source bitrate when Auto is also limited
+        // Push one entry that has higher limit than video bitrate to allow using source bitrate when Auto is also limited.
+        // It plays the video as it is: called "Original" so people find it.
         const sourceOptions = bitrateConfigurations.filter((c) => c.bitrate > referenceBitRate).pop();
-        qualityOptions.push(sourceOptions);
+        qualityOptions.push({ ...sourceOptions, name: globalize.translate('QualityOriginalWith', sourceOptions.name), original: true });
+    } else if (videoBitRate <= 0 && options.enableOriginal) {
+        // Settings (no video yet): "Original" never limits the video, whatever its bitrate
+        qualityOptions.push({ name: globalize.translate('QualityOriginal'), bitrate: ORIGINAL_BITRATE, original: true });
     }
 
     bitrateConfigurations.forEach((c) => {

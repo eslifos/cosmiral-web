@@ -2304,6 +2304,8 @@
     "Yesterday": "Ayer",
     "Audio": "Audio",
     "Auto": "Auto",
+    "QualityOriginal": "Original",
+    "QualityOriginalWith": "Original ({0})",
     "ButtonInfo": "Info",
     "ButtonOk": "Aceptar",
     "ButtonTrailer": "Trailer",

@@ -2458,6 +2458,8 @@
     "Backdrops": "Imágenes de fondo",
     "Backdrop": "Imagen de fondo",
     "Auto": "Auto",
+    "QualityOriginal": "Original",
+    "QualityOriginalWith": "Original ({0})",
     "AuthProviderHelp": "Selecciona un proveedor de autenticación que se utilizará para autenticar la contraseña de este usuario.",
     "Audio": "Audio",
     "AspectRatio": "Relación de aspecto",

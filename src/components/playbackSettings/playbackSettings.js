@@ -100,6 +100,7 @@ function fillQuality(select, isInNetwork, mediatype, maxVideoWidth) {
         currentMaxBitrate: appSettings.maxStreamingBitrate(isInNetwork, mediatype),
         isAutomaticBitrateEnabled: appSettings.enableAutomaticBitrateDetection(isInNetwork, mediatype),
         enableAuto: true,
+        enableOriginal: true,
         maxVideoWidth
 
     });

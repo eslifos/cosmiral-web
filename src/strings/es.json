@@ -2241,6 +2241,8 @@
     "Ascending": "Ascendente",
     "Audio": "Audio",
     "Auto": "Automático",
+    "QualityOriginal": "Original",
+    "QualityOriginalWith": "Original ({0})",
     "Banner": "Pancarta",
     "BurnSubtitlesHelp": "Determina si el servidor debe incrustar los subtítulos. Evitarlo mejorará considerablemente el rendimiento. Selecciona Auto para incrustar formatos basados en imágenes (VobSub, PGS, SUB, IDX, etc.) y ciertos subtítulos ASS o SSA.",
     "ButtonInfo": "Información",

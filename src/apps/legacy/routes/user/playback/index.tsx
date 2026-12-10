@@ -97,7 +97,9 @@ const qualityOptionsFor = (mediaType: string, isInNetwork: boolean) => {
     const opts = {
         currentMaxBitrate: appSettings.maxStreamingBitrate(isInNetwork, mediaType),
         isAutomaticBitrateEnabled: appSettings.enableAutomaticBitrateDetection(isInNetwork, mediaType),
-        enableAuto: true
+        enableAuto: true,
+        // Video: "Original", never converted for its bitrate
+        enableOriginal: mediaType !== 'Audio'
     };
     return toQualityItems(mediaType === 'Audio' ? qualityoptions.getAudioQualityOptions(opts) : qualityoptions.getVideoQualityOptions(opts));
 };
