@@ -10,6 +10,11 @@ export default defineConfig({
             include: [ 'src' ]
         },
         environment: 'jsdom',
+        // Node 25+ has a localStorage of its own that, without --localstorage-file, is empty and hides the one
+        // of jsdom: the tests that keep things in localStorage fail
+        poolOptions: {
+            forks: { execArgv: [ '--no-experimental-webstorage' ] }
+        },
         restoreMocks: true
     }
 });
