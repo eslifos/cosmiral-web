@@ -1,3 +1,4 @@
+import AutoAwesome from '@mui/icons-material/AutoAwesome';
 import Dashboard from '@mui/icons-material/Dashboard';
 import ExpandLess from '@mui/icons-material/ExpandLess';
 import ExpandMore from '@mui/icons-material/ExpandMore';
@@ -161,6 +162,14 @@ const ServerDrawerSection = () => (
                     <Palette />
                 </ListItemIcon>
                 <ListItemText primary={globalize.translate('HeaderBranding')} />
+            </ListItemLink>
+        </ListItem>
+        <ListItem disablePadding>
+            <ListItemLink to='/dashboard/assistant'>
+                <ListItemIcon>
+                    <AutoAwesome />
+                </ListItemIcon>
+                <ListItemText primary={globalize.translate('AiDashTitle')} />
             </ListItemLink>
         </ListItem>
         <ListItem disablePadding>

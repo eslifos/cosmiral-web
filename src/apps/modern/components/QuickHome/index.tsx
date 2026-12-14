@@ -18,6 +18,7 @@ import { formatNumber } from 'utils/localeNumber';
 import { queryClient } from 'utils/query/queryClient';
 
 import { isLibKey, loadHomeSections, orderSections } from '../HomeFeed/homeSections';
+import AssistantBar from '../Assistant/AssistantBar';
 import ContinueRow from './ContinueRow';
 import HomeEmptyState from './HomeEmptyState';
 import {
@@ -171,6 +172,7 @@ const QuickHome: FC<{ nav?: ReactNode }> = ({ nav }) => {
             {/* The banner always goes on top, edge to edge, then the one row of libraries and universes */}
             {page.Hero.length > 0 && <Hero api={api} items={page.Hero} serverId={serverId} />}
             {nav}
+            {api && <AssistantBar api={api} serverId={serverId} />}
             {intro}
             {order.map(render)}
         </div>

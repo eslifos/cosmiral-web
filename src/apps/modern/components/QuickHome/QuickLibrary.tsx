@@ -19,6 +19,7 @@ import globalize from 'lib/globalize';
 import { queryClient } from 'utils/query/queryClient';
 
 import { ExternalCard, type UpcomingRelease } from '../HomeFeed/FeedWidgets';
+import AssistantBar from '../Assistant/AssistantBar';
 import HomeEmptyState from './HomeEmptyState';
 import {
     type Block, Card, Hero, ICONS, Lazy, LibraryRecommendations, type Personal, type ProgressCard, Row, type Shape, ShelfRow, Spotlight,
@@ -165,6 +166,7 @@ const QuickLibrary: FC<{ libraryId: string, name?: string, accent?: string, them
             {block?.Hero && block.Hero.length > 0 ?
                 <Hero api={api} items={block.Hero} serverId={serverId} /> :
                 <LibraryTitle name={block?.Name ?? name ?? ''} type={type} />}
+            {api && <AssistantBar api={api} serverId={serverId} libraryId={libraryId} libraryName={block?.Name ?? name} collectionType={type} />}
             {!page.Ready && <p className='qh-preparing'>{globalize.translate('QhPreparing')}</p>}
             {empty && <HomeEmptyState hasLibraries ready libraryId={libraryId} />}
 
