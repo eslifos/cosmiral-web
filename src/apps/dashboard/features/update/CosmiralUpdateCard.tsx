@@ -1,20 +1,19 @@
 /**
- * "A new version is available" at the top of the dashboard (administrators): what is installed, what was
- * published, and installing it from here when the kind of installation allows it (Windows installer, .deb
- * package with its update service). Docker and the portable folder get the steps to do it by hand.
+ * Updates of Cosmiral at the top of the dashboard (administrators): the installed version and looking for a new
+ * one; when there is one, what changed and downloading and installing it from here, without leaving the app
+ * (Windows installer, .deb package with its update service, and Docker and the portable folder through their
+ * launcher). Only installations from before this existed get the steps to do it once by hand.
  * While it installs the server restarts: the card keeps asking until the new version answers.
  */
 import CheckCircleRoundedIcon from '@mui/icons-material/CheckCircleRounded';
 import ContentCopyRoundedIcon from '@mui/icons-material/ContentCopyRounded';
 import DownloadRoundedIcon from '@mui/icons-material/DownloadRounded';
-import OpenInNewRoundedIcon from '@mui/icons-material/OpenInNewRounded';
 import RefreshRoundedIcon from '@mui/icons-material/RefreshRounded';
 import SystemUpdateAltRoundedIcon from '@mui/icons-material/SystemUpdateAltRounded';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import LinearProgress from '@mui/material/LinearProgress';
-import Link from '@mui/material/Link';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import React, { type FC, useCallback, useEffect, useState } from 'react';
@@ -34,6 +33,7 @@ const ERRORS: Record<string, string> = {
     NoChecksum: 'UpdErrorNoChecksum',
     NoFile: 'UpdErrorNoFile',
     NotAvailable: 'UpdErrorNotAvailable',
+    BadPackage: 'UpdErrorBadPackage',
     TaskFailed: 'UpdErrorTaskFailed',
     Timeout: 'UpdErrorTimeout'
 };
@@ -96,7 +96,7 @@ const ManualSteps: FC<{ info: CosmiralUpdateInfo }> = ({ info }) => {
     );
 };
 
-/** The new version, the installed one, the date and the release notes. */
+/** The new version, the installed one and the date it was published. */
 const Heading: FC<{ info: CosmiralUpdateInfo, version: string }> = ({ info, version }) => (
     <Box sx={{ mb: 1.5 }}>
         <Typography component='h4' sx={{ fontSize: '1.05rem', fontWeight: 800 }}>
@@ -104,17 +104,71 @@ const Heading: FC<{ info: CosmiralUpdateInfo, version: string }> = ({ info, vers
         </Typography>
         <Typography sx={{ fontSize: '0.82rem', color: TEXT_SECONDARY }}>
             {info.CurrentVersion && globalize.translate('UpdCurrentPublished', info.CurrentVersion, formatDate(info.PublishedAt))}
-            {info.ReleaseUrl && (
-                <>
-                    {' '}
-                    <Link href={info.ReleaseUrl} target='_blank' rel='noopener noreferrer' sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.25 }}>
-                        {globalize.translate('UpdWhatsNew')}<OpenInNewRoundedIcon sx={{ fontSize: '0.85rem' }} />
-                    </Link>
-                </>
-            )}
         </Typography>
     </Box>
 );
+
+/** How many changes are shown before "see all". */
+const CHANGES_SHOWN = 6;
+
+/** What changed in every version after the installed one, inside the card. */
+const WhatsNew: FC<{ info: CosmiralUpdateInfo }> = ({ info }) => {
+    const [ all, setAll ] = useState(false);
+    const onAll = useCallback(() => setAll(true), []);
+    const versions = info.Changes ?? [];
+    const total = versions.reduce((n, v) => n + v.Items.length, 0);
+    if (!total) return null;
+
+    let left = all ? Infinity : CHANGES_SHOWN;
+    const grouped = versions.length > 1;
+    return (
+        <Box sx={{ mb: 2 }}>
+            <Typography component='h5' sx={{ fontSize: '0.9rem', fontWeight: 700, mb: 0.5 }}>{globalize.translate('UpdWhatsNew')}</Typography>
+            {versions.map(v => {
+                if (left <= 0) return null;
+                const items = v.Items.slice(0, left);
+                left -= items.length;
+                return (
+                    <Box key={v.Version} sx={{ mb: grouped ? 1 : 0 }}>
+                        {grouped && (
+                            <Typography sx={{ fontSize: '0.8rem', fontWeight: 700, color: TEXT_SECONDARY }}>
+                                {globalize.translate('UpdVersionOn', v.Version, formatDate(v.PublishedAt))}
+                            </Typography>
+                        )}
+                        <Box component='ul' sx={{ m: 0, pl: 2.5, fontSize: '0.86rem', '& li': { mb: 0.25 } }}>
+                            {items.map(item => <li key={item}>{item}</li>)}
+                        </Box>
+                    </Box>
+                );
+            })}
+            {!all && total > CHANGES_SHOWN && (
+                <Button size='small' onClick={onAll} sx={{ mt: 0.5 }}>{globalize.translate('UpdSeeAllChanges', total)}</Button>
+            )}
+        </Box>
+    );
+};
+
+/** No new version: the installed one, when it was looked for, and looking again now. */
+const UpToDate: FC<{ info: CosmiralUpdateInfo }> = ({ info }) => {
+    const check = useCheckUpdate();
+    const onCheck = useCallback(() => check.mutate(), [ check ]);
+    let status = '';
+    if (check.isPending) status = globalize.translate('UpdChecking');
+    else if (info.CheckError) status = globalize.translate('UpdCheckFailed');
+    else if (info.CheckedAt) status = globalize.translate('UpdCheckedOn', formatDate(info.CheckedAt));
+    return (
+        <Stack direction='row' spacing={1.5} alignItems='center' flexWrap='wrap' useFlexGap>
+            <CheckCircleRoundedIcon sx={{ color: ACCENT }} />
+            <Box sx={{ flex: 1, minWidth: 200 }}>
+                <Typography sx={{ fontWeight: 700 }}>
+                    {info.CurrentVersion ? globalize.translate('UpdUpToDate', info.CurrentVersion) : globalize.translate('UpdUpToDateUnknown')}
+                </Typography>
+                {status && <Typography sx={{ fontSize: '0.82rem', color: TEXT_SECONDARY }} aria-live='polite'>{status}</Typography>}
+            </Box>
+            <Button onClick={onCheck} disabled={check.isPending} startIcon={<RefreshRoundedIcon />}>{globalize.translate('UpdCheckNow')}</Button>
+        </Stack>
+    );
+};
 
 /** Downloading (with how much) or installing while the server restarts. */
 const Progress: FC<{ info: CosmiralUpdateInfo }> = ({ info }) => {
@@ -187,18 +241,20 @@ const CosmiralUpdateCard: FC = () => {
 
     if (!info) return null;
     const busy = info.State === 'Downloading' || info.State === 'Installing' || (!!target && !done);
-    if (!info.UpdateAvailable && !busy && !done && info.State !== 'Failed') return null;
+    const upToDate = !info.UpdateAvailable && !busy && !done && info.State !== 'Failed';
 
     let body: React.ReactNode;
     if (done) body = <Done version={target ?? ''} />;
     else if (busy) body = <Progress info={info} />;
+    else if (upToDate) body = <UpToDate info={info} />;
     else body = <Actions info={info} onInstall={onAsk} installing={install.isPending} />;
 
     return (
         <Box sx={{ mb: 3 }}>
             <Widget title={globalize.translate('UpdTitle')} icon={<SystemUpdateAltRoundedIcon />} accentColor={ACCENT}>
                 <Box sx={{ px: 1, pb: 1 }} aria-live='polite'>
-                    {!done && <Heading info={info} version={info.LatestVersion ?? target ?? ''} />}
+                    {!done && !upToDate && <Heading info={info} version={info.LatestVersion ?? target ?? ''} />}
+                    {!done && !upToDate && !busy && <WhatsNew info={info} />}
                     {body}
                 </Box>
             </Widget>

@@ -10,6 +10,7 @@ import RestartAltIcon from '@mui/icons-material/RestartAlt';
 import PowerSettingsNewIcon from '@mui/icons-material/PowerSettingsNew';
 import React from 'react';
 
+import { useCosmiralUpdate } from 'apps/dashboard/features/update/api';
 import { useSystemInfo } from 'hooks/useSystemInfo';
 import globalize from 'lib/globalize';
 
@@ -52,7 +53,10 @@ const ServerInfoWidget = ({
 }: ServerInfoWidgetProps) => {
     const { data: systemInfo, isPending } = useSystemInfo();
 
-    const displayServerVersion = getDisplayVersion(systemInfo?.Version);
+    // The full version of Cosmiral that is running (12.4.0-19), as the update module reads it; the Jellyfin
+    // version it is built on (12.4.0) is shown apart
+    const { data: update, isPending: isUpdatePending } = useCosmiralUpdate();
+    const cosmiralVersion = update?.CurrentVersion ?? getDisplayVersion(systemInfo?.Version);
     const displayWebVersion = getDisplayVersion(__PACKAGE_JSON_VERSION__);
 
     return (
@@ -65,9 +69,9 @@ const ServerInfoWidget = ({
             <Box sx={{ px: 1 }}>
                 <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr 1fr', sm: 'repeat(4, 1fr)' }, gap: 1.25, mb: 2 }}>
                     <InfoTile label={globalize.translate('LabelServerName')} value={isPending ? undefined : systemInfo?.ServerName} />
-                    <InfoTile label={globalize.translate('LabelServerVersion')} value={isPending ? undefined : displayServerVersion} />
+                    <InfoTile label={globalize.translate('LabelCosmiralVersion')} value={isPending || isUpdatePending ? undefined : cosmiralVersion} />
+                    <InfoTile label={globalize.translate('LabelJellyfinBase')} value={isPending ? undefined : systemInfo?.Version} />
                     <InfoTile label={globalize.translate('LabelWebVersion')} value={displayWebVersion} />
-                    <InfoTile label={globalize.translate('LabelBuildVersion')} value={__JF_BUILD_VERSION__} />
                 </Box>
 
                 <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.25}>

@@ -1,6 +1,6 @@
 /**
- * New versions of Cosmiral (server: Cosmiral/Update): the installed version, the newest one published on
- * GitHub, and installing it from the control panel when the kind of installation allows it.
+ * New versions of Cosmiral (server: Cosmiral/Update): the installed version, the newest one published, what
+ * changed, and downloading and installing it from the control panel.
  */
 import { useMutation, useQuery } from '@tanstack/react-query';
 
@@ -10,12 +10,21 @@ import { queryClient } from 'utils/query/queryClient';
 export type InstallKind = 'Unknown' | 'Windows' | 'Debian' | 'Docker' | 'Portable';
 export type UpdateState = 'Idle' | 'Downloading' | 'Installing' | 'Failed';
 
+/** What changed in one version (the "## Novedades" list of its release). */
+export interface CosmiralReleaseChanges {
+    Version: string;
+    PublishedAt?: string | null;
+    Items: string[];
+}
+
 export interface CosmiralUpdateInfo {
     CurrentVersion?: string | null;
     LatestVersion?: string | null;
     UpdateAvailable: boolean;
     ReleaseUrl?: string | null;
     ReleaseNotes?: string | null;
+    /** What changed in each version after the installed one, newest first. */
+    Changes?: CosmiralReleaseChanges[] | null;
     PublishedAt?: string | null;
     CheckedAt?: string | null;
     CheckError?: string | null;
