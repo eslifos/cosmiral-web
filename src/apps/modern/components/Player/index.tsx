@@ -40,7 +40,7 @@ import { type OnlineVideo, StudioChips, StudioPanel, type StudioTab, VideoSlot, 
 import { SongAura, type SongColors, SongVisualizer, SongWave, decodeWave, standInWave, useCoverColors } from './MusicVisual';
 import PlayerShortcutsHelp from './PlayerShortcutsHelp';
 import CarMode from './CarMode';
-import { above } from './focusAbove';
+import { above, across } from './focusAbove';
 import QueuePanel, { type QueueEdit } from './QueuePanel';
 import { songVideoMode } from './songVideoMode';
 import { useSwipeDownToClose } from './swipeDown';
@@ -1348,6 +1348,32 @@ const useUpStaysInColumn = () => {
     }, []);
 };
 
+/**
+ * TV: left and right in the header of the full player go along it (list, radio and DJ voice, "⋯", minimize)
+ * instead of falling down to the controls below.
+ */
+const useHeaderAcross = () => {
+    useEffect(() => {
+        if (!layoutManager.tv) return;
+        const onKey = (e: KeyboardEvent) => {
+            if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.defaultPrevented) return;
+            const from = document.activeElement as HTMLElement | null;
+            const header = from?.closest<HTMLElement>('.abp .abp-top');
+            if (!from || !header) return;
+            const row = [ ...header.querySelectorAll<HTMLElement>(FOCUSABLE) ]
+                .filter(el => el !== from && el.offsetParent !== null)
+                .map(el => ({ el, rect: el.getBoundingClientRect() }));
+            const target = across(from.getBoundingClientRect(), row, e.key === 'ArrowRight');
+            // At an end of the row: nothing moves (right from minimize does not jump into the queue)
+            e.preventDefault();
+            e.stopPropagation();
+            target?.focus();
+        };
+        document.addEventListener('keydown', onKey, true);
+        return () => document.removeEventListener('keydown', onKey, true);
+    }, []);
+};
+
 /** The control of `root` nearest to where `rect` was (the one with the focus, gone). */
 const nearestControl = (root: HTMLElement, rect: DOMRect | null) => {
     const controls = [ ...root.querySelectorAll<HTMLElement>(FOCUSABLE) ].filter(el => el.offsetParent !== null);
@@ -1528,6 +1554,7 @@ const FullPlayer: FC<FullProps> = ({ view, state, queue, sleepLabel, sleepOn, on
     const { item, isBook, isVideo, title, subtitle, partLine, cover, background, playing, percent, canPrev, canNext, queueTitle, bookLine } = view;
     useListWithDj(queue, onToggleQueue);
     useUpStaysInColumn();
+    useHeaderAcross();
     const icon = iconOf(view);
     const label = topLabel(view, state);
     const isSong = item.Type === 'Audio';

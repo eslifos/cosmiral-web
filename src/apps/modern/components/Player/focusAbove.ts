@@ -23,3 +23,19 @@ export const above = <T>(from: Box, candidates: { rect: Box, el: T }[]) => {
     }
     return best?.el ?? null;
 };
+
+/**
+ * Which of `candidates` is next to `from` in one row (the header of the player), going left or right: the nearest
+ * one on that side. Null at the end of the row.
+ */
+export const across = <T>(from: Box, candidates: { rect: Box, el: T }[], right: boolean) => {
+    const middle = from.left + (from.width / 2);
+    let best: { el: T, dx: number } | null = null;
+    for (const { rect, el } of candidates) {
+        if (rect.width === 0) continue;
+        const dx = (rect.left + (rect.width / 2) - middle) * (right ? 1 : -1);
+        if (dx <= 1) continue;
+        if (!best || dx < best.dx) best = { el, dx };
+    }
+    return best?.el ?? null;
+};
