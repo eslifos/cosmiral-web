@@ -131,7 +131,8 @@ const startWithDj = async (api: Api, seed: RadioSeed, serverId: string, dj: Radi
     const rest = await fetchItems(api, { ...seed, dj }, seedItem?.Id ? [ seedItem.Id ] : [], talkEvery * TALK_BLOCKS);
     const songs = seedItem?.Id ? [ seedItem, ...rest ] : rest;
     if (!songs.length) return null;
-    const items = await withTalks(api, { title: seed.title, dj, serverId }, songs, { every: talkEvery, intro: true });
+    const { NaturalVoice } = await djStatus(api);
+    const items = await withTalks(api, { title: seed.title, dj, serverId }, songs, { every: talkEvery, intro: true, songFirst: !!NaturalVoice });
     return { ids: songsOf(songs), items };
 };
 

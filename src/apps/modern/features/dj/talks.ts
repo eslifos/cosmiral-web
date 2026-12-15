@@ -15,6 +15,8 @@ import { planTalks } from './plan';
 export interface DjStatus {
     Enabled: boolean;
     SongsPerTalk: number;
+    /** The natural voice reads the talks (each one takes a while): the radio opens with a song, then the DJ. */
+    NaturalVoice?: boolean;
 }
 
 export interface DjTalk {
@@ -121,8 +123,20 @@ export interface DjRadio {
 /**
  * The songs of a radio with the talks of the DJ among them: one before each few songs (the first one opens the radio
  * when it starts). The talks are asked in order, so the server prepares first the one that plays first.
+ * With `songFirst` (the natural voice, slow to read) the radio opens with its first song and the DJ greets after it,
+ * so nothing waits in silence for the voice.
  */
-export const withTalks = async (api: Api, radio: DjRadio, songs: BaseItemDto[], options: { every: number, intro: boolean, previousId?: string }) => {
+export const withTalks = async (
+    api: Api,
+    radio: DjRadio,
+    songs: BaseItemDto[],
+    options: { every: number, intro: boolean, previousId?: string, songFirst?: boolean }
+): Promise<BaseItemDto[]> => {
+    if (options.intro && options.songFirst && songs.length > 1) {
+        const [ first, ...rest ] = songs;
+        const after = await withTalks(api, radio, rest, { ...options, songFirst: false, previousId: first.Id ?? options.previousId });
+        return [ first, ...after ];
+    }
     const items: BaseItemDto[] = [];
     for (const slot of planTalks(songs.length, options.every)) {
         const block = songs.slice(slot.start, slot.end);
