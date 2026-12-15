@@ -4460,6 +4460,7 @@
     "DjTestLlmOk": "The model wrote the talk.",
     "DjTestLlmFail": "The model did not answer; a fixed sentence is used.",
     "DjTestVoiceOk": "The natural voice read it.",
+    "DjTestVoiceNotSet": "No natural voice is set up, so Piper reads it. To use one, write its address above.",
     "DjTestVoiceFail": "The natural voice did not answer.",
     "DjTestFallbackOk": "Piper read it.",
     "DjTestFallbackFail": "Piper did not answer.",

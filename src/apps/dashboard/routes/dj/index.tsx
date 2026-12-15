@@ -54,7 +54,9 @@ const TestResult: FC<{ result: DjTestResult }> = ({ result }) => {
     return (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
             {line(result.LlmOk, 'DjTestLlmOk', 'DjTestLlmFail', result.LlmError)}
-            {line(result.VoiceOk, 'DjTestVoiceOk', 'DjTestVoiceFail', result.VoiceError)}
+            {!result.VoiceOk && result.VoiceError === 'NotSet' ?
+                <Alert severity='info' sx={{ py: 0 }}>{globalize.translate('DjTestVoiceNotSet')}</Alert> :
+                line(result.VoiceOk, 'DjTestVoiceOk', 'DjTestVoiceFail', result.VoiceError)}
             {line(result.FallbackOk, 'DjTestFallbackOk', 'DjTestFallbackFail', result.FallbackError)}
             {result.Talk.Text && <Typography sx={{ fontStyle: 'italic' }}>“{result.Talk.Text}”</Typography>}
             {/* eslint-disable-next-line jsx-a11y/media-has-caption -- the text it reads is right above */}
@@ -81,9 +83,23 @@ export const Component = () => {
         const value = Math.max(1, Math.min(10, Number(e.target.value) || 1));
         setDraft(d => (d ? { ...d, SongsPerTalk: value } : d));
     }, []);
-    const onToggleUser = useCallback((id: string, on: boolean) => {
-        setDraft(d => (d ? { ...d, EnabledUserIds: on ? [ ...d.EnabledUserIds, id ] : d.EnabledUserIds.filter(u => u !== id) } : d));
-    }, []);
+    const [ userNotice, setUserNotice ] = useState<{ ok: boolean, text: string } | null>(null);
+    // A user is turned on or off right away: there is no second step to forget
+    const onToggleUser = useCallback(async (id: string, on: boolean) => {
+        if (!saved) return;
+        const before = draft?.EnabledUserIds ?? saved.EnabledUserIds;
+        const ids = on ? [ ...before.filter(u => u !== id), id ] : before.filter(u => u !== id);
+        setDraft(d => (d ? { ...d, EnabledUserIds: ids } : d));
+        setUserNotice(null);
+        try {
+            const stored = await save.mutateAsync({ ...saved, EnabledUserIds: ids });
+            setDraft(d => (d ? { ...d, EnabledUserIds: stored.EnabledUserIds } : d));
+            setUserNotice({ ok: true, text: globalize.translate('AiSaved') });
+        } catch {
+            setDraft(d => (d ? { ...d, EnabledUserIds: before } : d));
+            setUserNotice({ ok: false, text: globalize.translate('AiSaveFailed') });
+        }
+    }, [ draft, saved, save ]);
 
     const send = useCallback(async () => {
         if (!draft) return null;
@@ -182,9 +198,7 @@ export const Component = () => {
                                 onToggle={onToggleUser}
                             />
                         ))}
-                        <Box>
-                            <Button variant='contained' onClick={onSave} disabled={busy} sx={{ mt: 1 }}>{globalize.translate('Save')}</Button>
-                        </Box>
+                        {userNotice && <Alert severity={userNotice.ok ? 'success' : 'error'}>{userNotice.text}</Alert>}
                     </Box>
                 </SectionCard>
 

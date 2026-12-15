@@ -4460,6 +4460,7 @@
     "DjTestLlmOk": "El modelo escribió la intervención.",
     "DjTestLlmFail": "El modelo no respondió; se usa una frase fija.",
     "DjTestVoiceOk": "La voz natural la leyó.",
+    "DjTestVoiceNotSet": "No hay voz natural configurada, así que la lee Piper. Para usar una, escribe su dirección arriba.",
     "DjTestVoiceFail": "La voz natural no respondió.",
     "DjTestFallbackOk": "Piper la leyó.",
     "DjTestFallbackFail": "Piper no respondió.",
