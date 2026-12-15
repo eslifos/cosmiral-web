@@ -139,3 +139,16 @@ export const withTalks = async (api: Api, radio: DjRadio, songs: BaseItemDto[], 
     }
     return items;
 };
+
+/**
+ * The talks still to come in a queue (after the item playing), to drop them when the voice of the DJ is turned off,
+ * and whether the item playing is a talk (then it is skipped).
+ */
+export const talksAhead = (items: (BaseItemDto & { PlaylistItemId?: string | null })[], currentId?: string | null) => {
+    const at = items.findIndex(i => i.PlaylistItemId === currentId);
+    const ahead = items.slice(at + 1)
+        .filter(isDjTalk)
+        .map(i => i.PlaylistItemId)
+        .filter((id): id is string => !!id);
+    return { ahead, playing: at >= 0 && isDjTalk(items[at]) };
+};

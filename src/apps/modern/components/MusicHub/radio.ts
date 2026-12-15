@@ -12,7 +12,7 @@ import { playbackManager } from 'components/playback/playbackmanager';
 import toast from 'components/toast/toast';
 import globalize from 'lib/globalize';
 
-import { djStatus, djVoiceStore, withTalks } from '../../features/dj/talks';
+import { djStatus, djVoiceStore, talksAhead, withTalks } from '../../features/dj/talks';
 
 import { get } from '../QuickHome/parts';
 
@@ -174,10 +174,30 @@ export const setRadioDj = (dj: RadioDj) => {
 export const stopRadio = () => setSession(null);
 
 /** Turns the voice of the DJ on or off for the next songs of the radio playing (and of the next radios). */
+type QueueItem = BaseItemDto & { PlaylistItemId?: string | null };
+const playing = playbackManager as unknown as {
+    getPlaylist: () => Promise<QueueItem[]>;
+    getCurrentPlaylistItemId: () => string | null;
+    removeFromPlaylist: (ids: string[]) => unknown;
+    nextTrack: () => void;
+};
+
+/** Without the voice: the talks already in the queue go too, and if the DJ is talking, the next song plays. */
+const dropTalks = async () => {
+    try {
+        const { ahead, playing: talking } = talksAhead(await playing.getPlaylist(), playing.getCurrentPlaylistItemId());
+        if (ahead.length) await playing.removeFromPlaylist(ahead);
+        if (talking) playing.nextTrack();
+    } catch {
+        // Another player (a cast): its queue keeps them, the new songs come without talks
+    }
+};
+
 export const setRadioVoice = async (api: Api, on: boolean) => {
     djVoiceStore.set(on);
     const radio = session;
     if (!radio) return;
+    if (!on) await dropTalks();
     const talkEvery = on ? await talkEveryFor(api, true) : undefined;
     if (session === radio) setSession({ ...radio, talkEvery });
 };
