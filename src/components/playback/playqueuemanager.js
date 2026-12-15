@@ -233,23 +233,24 @@ class PlayQueueManager {
         return this._shuffleMode;
     }
 
-    getNextItemInfo() {
+    /** The item after `fromIndex` (by default the one playing), as the repeat mode has it. */
+    getNextItemInfo(fromIndex = this.getCurrentPlaylistIndex()) {
         let newIndex;
         const playlist = this.getPlaylist();
         const playlistLength = playlist.length;
 
         switch (this.getRepeatMode()) {
             case 'RepeatOne':
-                newIndex = this.getCurrentPlaylistIndex();
+                newIndex = fromIndex;
                 break;
             case 'RepeatAll':
-                newIndex = this.getCurrentPlaylistIndex() + 1;
+                newIndex = fromIndex + 1;
                 if (newIndex >= playlistLength) {
                     newIndex = 0;
                 }
                 break;
             default:
-                newIndex = this.getCurrentPlaylistIndex() + 1;
+                newIndex = fromIndex + 1;
                 break;
         }
 

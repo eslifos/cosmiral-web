@@ -2522,12 +2522,32 @@ export class PlaybackManager {
             }
         }
 
-        function playInternal(item, playOptions, onPlaybackStartedFn, prevSource) {
+        // Each item asked to play counts one: an item asked before that is slower to load (a DJ talk can take a
+        // while) must not start over, nor take the place in the queue of, the one asked after it
+        let playRequest = 0;
+        // The queue item a next/previous still loading goes to: a press meanwhile moves on from there, not from the
+        // song still playing (the remote would ask for the same item again, and seem to do nothing)
+        let skipTarget = null;
+
+        /** Where next/previous count from: the item a skip still loading goes to, or else the one playing. */
+        function skipFrom(player) {
+            const index = skipTarget ? self._playQueueManager.getPlaylist().findIndex(i => i.PlaylistItemId === skipTarget) : -1;
+            return index >= 0 ? index : self.getCurrentPlaylistIndex(player);
+        }
+
+        function playInternal(item, playOptions, onStarted, prevSource) {
             if (item.IsPlaceHolder) {
                 loading.hide();
                 showPlaybackInfoErrorMessage(self, 'PlaybackErrorPlaceHolder');
                 return Promise.reject();
             }
+
+            const request = ++playRequest;
+            const isStale = () => request !== playRequest;
+            const onPlaybackStartedFn = () => {
+                if (!isStale()) onStarted();
+            };
+            skipTarget = null;
 
             // Normalize defaults to simplfy checks throughout the process
             normalizePlayOptions(playOptions);
@@ -2554,13 +2574,16 @@ export class PlaybackManager {
                 .then(() => playOptions.maxBitrate || detectBitrate(item, mediaType))
                 .then((bitrate) => {
                     attempt.maxBitrate = bitrate;
-                    return playAfterBitrateDetect(bitrate, item, playOptions, onPlaybackStartedFn, prevSource)
+                    return playAfterBitrateDetect(bitrate, item, playOptions, onPlaybackStartedFn, prevSource, isStale)
                         .catch(onPlaybackRejection);
                 })
                 .catch(() => {
                     if (playOptions.fullscreen) {
                         loading.hide();
                     }
+                })
+                .finally(() => {
+                    if (!isStale()) skipTarget = null;
                 });
         }
 
@@ -2787,7 +2810,7 @@ export class PlaybackManager {
                 .catch(() => getSavedMaxStreamingBitrate(apiClient, mediaType));
         }
 
-        function playAfterBitrateDetect(maxBitrate, item, playOptions, onPlaybackStartedFn, prevSource) {
+        function playAfterBitrateDetect(maxBitrate, item, playOptions, onPlaybackStartedFn, prevSource, isStale = () => false) {
             const startPosition = playOptions.startPositionTicks;
 
             const player = getPlayer(item, playOptions);
@@ -2814,14 +2837,18 @@ export class PlaybackManager {
 
             if (!isServerItem(item) || item.MediaType === 'Book') {
                 return promise.then(function () {
+                    if (isStale()) return;
                     const streamInfo = createStreamInfoFromUrlItem(item);
                     streamInfo.fullscreen = playOptions.fullscreen;
                     getPlayerData(player).isChangingStream = false;
                     return player.play(streamInfo).then(() => {
+                        if (isStale()) return;
                         loading.hide();
                         onPlaybackStartedFn();
                         onPlaybackStarted(player, playOptions, streamInfo);
                     }).catch((errorCode) => {
+                        // Left for an item asked after it: that one plays, nothing failed
+                        if (isStale()) return;
                         self.stop(player);
                         loading.hide();
                         showPlaybackInfoErrorMessage(self, errorCode || 'ErrorDefault');
@@ -2905,7 +2932,7 @@ export class PlaybackManager {
                     const fallback = getNativeFallback(player, item, playOptions, mediaSource);
                     if (fallback) {
                         console.info(`[playbackManager] ${item.Id} needs transcoding here (${transcodeReasons(mediaSource).join(', ')}): playing it with ${fallback.name}`);
-                        return playAfterBitrateDetect(maxBitrate, item, { ...playOptions, items: listItems, nativeFallback: true }, onPlaybackStartedFn, prevSource);
+                        return playAfterBitrateDetect(maxBitrate, item, { ...playOptions, items: listItems, nativeFallback: true }, onPlaybackStartedFn, prevSource, isStale);
                     }
 
                     if (trackOptions.DefaultSecondarySubtitleStreamIndex != null) {
@@ -2928,6 +2955,7 @@ export class PlaybackManager {
                     }
 
                     const playedItem = await getItemOfMediaSource(apiClient, item, mediaSource, sourceItem);
+                    if (isStale()) return;
 
                     const streamInfo = createStreamInfo(apiClient, item.MediaType, playedItem, mediaSource, startPosition, player);
                     streamInfo.aspectRatio = playOptions.aspectRatio;
@@ -2940,10 +2968,12 @@ export class PlaybackManager {
                     playerData.streamInfo = streamInfo;
 
                     return player.play(streamInfo).then(function () {
+                        if (isStale()) return;
                         loading.hide();
                         onPlaybackStartedFn();
                         onPlaybackStarted(player, playOptions, streamInfo, mediaSource);
                     }, function (err) {
+                        if (isStale()) return;
                         // TODO: Improve this because it will report playback start on a failure
                         onPlaybackStartedFn();
                         onPlaybackStarted(player, playOptions, streamInfo, mediaSource);
@@ -3488,7 +3518,7 @@ export class PlaybackManager {
                 return player.nextTrack();
             }
 
-            const newItemInfo = self._playQueueManager.getNextItemInfo();
+            const newItemInfo = self._playQueueManager.getNextItemInfo(skipFrom(player));
 
             if (newItemInfo) {
                 console.debug('playing next track');
@@ -3504,6 +3534,7 @@ export class PlaybackManager {
                 playInternal(newItemInfo.item, newItemPlayOptions, function () {
                     setPlaylistState(newItemInfo.item.PlaylistItemId, newItemInfo.index);
                 }, prevSource);
+                skipTarget = newItemInfo.item.PlaylistItemId;
             }
         };
 
@@ -3513,7 +3544,7 @@ export class PlaybackManager {
                 return player.previousTrack();
             }
 
-            const newIndex = self.getCurrentPlaylistIndex(player) - 1;
+            const newIndex = skipFrom(player) - 1;
             if (newIndex >= 0) {
                 const playlist = self._playQueueManager.getPlaylist();
                 const newItem = playlist[newIndex];
@@ -3531,6 +3562,7 @@ export class PlaybackManager {
                     playInternal(newItem, newItemPlayOptions, function () {
                         setPlaylistState(newItem.PlaylistItemId, newIndex);
                     }, prevSource);
+                    skipTarget = newItem.PlaylistItemId;
                 }
             }
         };
