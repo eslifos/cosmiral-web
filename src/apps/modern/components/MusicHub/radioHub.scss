@@ -14,6 +14,13 @@
     }
 }
 
+/* The DJ that talks: the whole row, in the colors of Cosmiral */
+.rh-top .rh-card.is-dj {
+    grid-column: 1 / -1;
+    background: linear-gradient(120deg, #2b1055, #6d28d9 55%, #0891b2);
+    color: #fff;
+}
+
 .rh-card {
     display: flex;
     gap: 16px;

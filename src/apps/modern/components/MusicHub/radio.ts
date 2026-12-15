@@ -1,7 +1,8 @@
 /**
  * Endless radios (the server chooses with the analysis of the music: /MusicHub/Radio/{kind}): by song, artist,
  * album, the whole library, deep cuts, years, from one song to another, mood and genre. While a radio plays, the queue
- * fills itself when only a few songs are left; playing something else ends it.
+ * fills itself when only a few songs are left; playing something else ends it. When the user hears the DJ, a talk of
+ * it goes before each few songs (features/dj).
  */
 import type { Api } from '@jellyfin/sdk';
 import type { BaseItemDto } from '@jellyfin/sdk/lib/generated-client/models/base-item-dto';
@@ -10,6 +11,8 @@ import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { playbackManager } from 'components/playback/playbackmanager';
 import toast from 'components/toast/toast';
 import globalize from 'lib/globalize';
+
+import { djStatus, djVoiceStore, withTalks } from '../../features/dj/talks';
 
 import { get } from '../QuickHome/parts';
 
@@ -45,6 +48,8 @@ export interface RadioSession extends RadioSeed {
     ids: string[];
     /** When it started: until its first song plays, what plays is still the song before. */
     startedAt: number;
+    /** Songs between two talks of the DJ; none when the DJ does not talk in this radio. */
+    talkEvery?: number;
 }
 
 /** How long a radio that just started waits for its first song before what plays counts as something else. */
@@ -56,10 +61,15 @@ const BATCH = 20;
 // The server keeps the artists apart with the last songs of the queue; more than these make a long address for nothing
 const MAX_EXCLUDED = 120;
 
+type QueueOptions = { ids: string[], serverId: string } | { items: BaseItemDto[] };
+
 const queue = playbackManager as unknown as {
-    play: (options: { ids: string[], serverId: string }) => Promise<void>;
-    queue: (options: { ids: string[], serverId: string }) => Promise<void>;
+    play: (options: QueueOptions) => Promise<void>;
+    queue: (options: QueueOptions) => Promise<void>;
 };
+
+// Blocks of songs a radio with the DJ asks at once: each block has a talk, and the machines of the DJ are small
+const TALK_BLOCKS = 3;
 
 /** The address of the next songs of a radio, the queue in order to keep it from coming back. */
 export const radioPath = (seed: RadioSeed & { dj: RadioDj }, excludeIds: string[], limit = BATCH) => {
@@ -96,15 +106,50 @@ export const useRadio = () => useSyncExternalStore(radioStore.subscribe, radioSt
 
 const songsOf = (items: BaseItemDto[]) => items.flatMap(s => (s.Id && s.Type === 'Audio' ? [ s.Id ] : []));
 
-const fetchSongs = async (api: Api, radio: RadioSeed & { dj: RadioDj }, excludeIds: string[]) => {
+const fetchItems = async (api: Api, radio: RadioSeed & { dj: RadioDj }, excludeIds: string[], limit = BATCH) => {
     // eslint-disable-next-line compat/compat
-    const songs = await get<BaseItemDto[]>(api, radioPath(radio, excludeIds), new AbortController().signal);
-    return songsOf(songs);
+    const songs = await get<BaseItemDto[]>(api, radioPath(radio, excludeIds, limit), new AbortController().signal);
+    return songs.filter(s => s.Id && s.Type === 'Audio');
+};
+
+const fetchSongs = async (api: Api, radio: RadioSeed & { dj: RadioDj }, excludeIds: string[]) => songsOf(await fetchItems(api, radio, excludeIds));
+
+/** Songs between two talks when the DJ talks in a new radio (the user hears it and did not turn its voice off). */
+const talkEveryFor = async (api: Api, voice?: boolean) => {
+    if (voice === false || (voice === undefined && !djVoiceStore.get())) return undefined;
+    const status = await djStatus(api);
+    return status.Enabled ? Math.max(1, status.SongsPerTalk) : undefined;
+};
+
+/** A radio with the DJ: its first songs with the talks among them, the first one opening it. */
+const startWithDj = async (api: Api, seed: RadioSeed, serverId: string, dj: RadioDj, talkEvery: number) => {
+    // A song radio starts with its song
+    let seedItem: BaseItemDto | null = null;
+    if (seed.kind === 'track' && seed.seedId) {
+        seedItem = await get<BaseItemDto>(api, `/Items/${seed.seedId}`, new AbortController().signal).catch(() => null);
+    }
+    const rest = await fetchItems(api, { ...seed, dj }, seedItem?.Id ? [ seedItem.Id ] : [], talkEvery * TALK_BLOCKS);
+    const songs = seedItem?.Id ? [ seedItem, ...rest ] : rest;
+    if (!songs.length) return null;
+    const items = await withTalks(api, { title: seed.title, dj, serverId }, songs, { every: talkEvery, intro: true });
+    return { ids: songsOf(songs), items };
 };
 
 /** Starts a radio: its first songs play now, and the queue goes on filling itself. Says why when it has nothing. */
-export const startRadio = async (api: Api, seed: RadioSeed, serverId: string, dj: RadioDj = session?.dj ?? 'faithful') => {
+export const startRadio = async (api: Api, seed: RadioSeed, serverId: string, dj: RadioDj = session?.dj ?? 'faithful', options: { voice?: boolean } = {}) => {
     try {
+        const talkEvery = await talkEveryFor(api, options.voice);
+        if (talkEvery) {
+            const started = await startWithDj(api, seed, serverId, dj, talkEvery);
+            if (!started) {
+                toast(globalize.translate('MhRadioEmpty'));
+                return false;
+            }
+            setSession({ ...seed, dj, serverId, ids: started.ids, startedAt: Date.now(), talkEvery });
+            await queue.play({ items: started.items });
+            return true;
+        }
+
         const ids = await fetchSongs(api, { ...seed, dj }, seed.seedId && seed.kind === 'track' ? [ seed.seedId ] : []);
         // A song radio starts with its song
         const first = seed.kind === 'track' && seed.seedId ? [ seed.seedId, ...ids ] : ids;
@@ -128,20 +173,43 @@ export const setRadioDj = (dj: RadioDj) => {
 
 export const stopRadio = () => setSession(null);
 
+/** Turns the voice of the DJ on or off for the next songs of the radio playing (and of the next radios). */
+export const setRadioVoice = async (api: Api, on: boolean) => {
+    djVoiceStore.set(on);
+    const radio = session;
+    if (!radio) return;
+    const talkEvery = on ? await talkEveryFor(api, true) : undefined;
+    if (session === radio) setSession({ ...radio, talkEvery });
+};
+
+/** The next songs of a radio with the DJ, with its talks among them. */
+const refillWithDj = async (api: Api, radio: RadioSession, talkEvery: number, playlistIds: string[]) => {
+    const fresh = (await fetchItems(api, radio, playlistIds, talkEvery * TALK_BLOCKS)).filter(s => !playlistIds.includes(s.Id ?? ''));
+    if (!fresh.length || session !== radio) return;
+    const items = await withTalks(api, { title: radio.title, dj: radio.dj, serverId: radio.serverId }, fresh, {
+        every: talkEvery,
+        intro: false,
+        previousId: playlistIds[playlistIds.length - 1]
+    });
+    if (session !== radio) return;
+    setSession({ ...radio, ids: [ ...radio.ids, ...songsOf(fresh) ] });
+    await queue.queue({ items });
+};
+
 let filling: Promise<void> | null = null;
 
 /** Adds the next songs of the radio, keeping out those already in the queue. */
 const refill = (api: Api, playlistIds: string[]) => {
     const radio = session;
     if (!radio) return Promise.resolve();
-    filling ??= fetchSongs(api, radio, playlistIds)
+    filling ??= (radio.talkEvery ? refillWithDj(api, radio, radio.talkEvery, playlistIds) : fetchSongs(api, radio, playlistIds)
         .then(async ids => {
             const fresh = ids.filter(id => !playlistIds.includes(id));
             // The radio may have ended or changed while it was asked
             if (!fresh.length || session !== radio) return;
             setSession({ ...radio, ids: [ ...radio.ids, ...fresh ] });
             await queue.queue({ ids: fresh, serverId: radio.serverId });
-        })
+        }))
         .catch(() => undefined)
         .finally(() => {
             filling = null;

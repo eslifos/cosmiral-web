@@ -46,6 +46,8 @@ import { songVideoMode } from './songVideoMode';
 import { useSwipeDownToClose } from './swipeDown';
 import { TICKS_PER_MS, clock } from './time';
 import { isLiveRadio, type LiveRadioItem } from '../MusicHub/liveStations';
+import { type DjTalkItem, isDjTalk } from '../../features/dj/api';
+import DjCaption from './DjCaption';
 import { type Speech, type VoiceMeter, openVoiceMeter, simulateSpeech } from './voiceMeter';
 
 import './player.scss';
@@ -524,6 +526,8 @@ const coverOf = (basePath: string, item?: BaseItemDto | null, width = 600) => {
     if (!item) return undefined;
     // A live station: its logo, through the server
     if (isLiveRadio(item)) return (item as LiveRadioItem).ImageUrl;
+    // A talk of the DJ: its picture
+    if (isDjTalk(item)) return (item as DjTalkItem).ImageUrl;
     if (item.AlbumId && item.AlbumPrimaryImageTag) return `${basePath}/Items/${item.AlbumId}/Images/Primary?tag=${item.AlbumPrimaryImageTag}&maxWidth=${width}&quality=90`;
     const tag = item.ImageTags?.Primary;
     return tag ? `${basePath}/Items/${item.Id}/Images/Primary?tag=${tag}&maxWidth=${width}&quality=90` : undefined;
@@ -1564,7 +1568,7 @@ const FullPlayer: FC<FullProps> = ({ view, state, queue, sleepLabel, sleepOn, on
             <div className={panelClassOf(showSide, isSong && showSide, !!studio)}>
                 <header className='abp-top'>
                     <QueueButton on={queue} title={queueTitle} onClick={onToggleQueue} />
-                    <TopLabel itemId={item.Id} icon={state.remote ? '📡' : icon} label={label} />
+                    <TopLabel itemId={item.Id} talk={isDjTalk(item)} icon={state.remote ? '📡' : icon} label={label} />
                     {/* Keyboard help, also for those without a keyboard to press "?" */}
                     <button type='button' className='abp-round abp-keys' onClick={openKeys} aria-label={globalize.translate('ApKeysOpen')} title={globalize.translate('ApKeysOpen')} aria-haspopup='dialog'>
                         <span aria-hidden='true'>?</span>
@@ -1596,12 +1600,13 @@ const FullPlayer: FC<FullProps> = ({ view, state, queue, sleepLabel, sleepOn, on
                             <h2 className='abp-title'>{title}</h2>
                             {subtitle && <p className='abp-author'>{subtitle}</p>}
                             {partLine && <p className='abp-part'>{partLine}</p>}
+                            {isDjTalk(item) && <DjCaption api={api} item={item as DjTalkItem} />}
                         </div>
                         {isSong && <LikeButton item={item} />}
                     </div>
 
                     {!videoHost && <PlayerWave view={view} isSong={isSong} wave={songWave} durationMs={state.durationMs} onSeekTo={onSeekTo} />}
-                    <SeekBar positionMs={state.positionMs} durationMs={state.durationMs} percent={percent} bookLine={bookLine} wavy={isSong} playing={playing} live={isLiveRadio(item)} onSeek={onSeek} />
+                    <SeekBar positionMs={state.positionMs} durationMs={state.durationMs} percent={percent} bookLine={bookLine} wavy={isSong} playing={playing} live={isLiveRadio(item) || isDjTalk(item)} onSeek={onSeek} />
                     <Controls isBook={isBook} isSong={isSong} skips={isBook || isVideo} playing={playing} canPrev={canPrev} canNext={canNext} shuffle={state.shuffle} repeat={state.repeat} {...actions} />
 
                     <div ref={extras} className='abp-extras'>

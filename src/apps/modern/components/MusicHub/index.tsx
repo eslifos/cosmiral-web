@@ -18,6 +18,7 @@ import { imageOf, type Mood, MoodTile, Section } from './hubParts';
 import { MusicRow, MusicRows, OnThisDayCard, playFrom } from './MusicRows';
 import { onThisDay } from './onThisDay';
 import { type Mix, type MixKind, MixCard, mixName, playMix, useMixes, useMixSongs } from './Mixes';
+import { useDjStatus } from '../../features/dj/api';
 import { type RadioSeed, startRadio } from './radio';
 import { ArtistRadio, TimeTravelChips, useRadioArtists } from './RadioHub';
 import { NewSmartList, type SmartList, SmartListCard, SmartListEditor, useSmartLists } from './SmartLists';
@@ -192,6 +193,15 @@ const MusicHub: FC<{ parentId: string, name: string }> = ({ parentId, name }) =>
             .finally(() => setBusy(false));
     }, [ api, serverId ]);
     const onLibraryRadio = useCallback(() => onStart({ kind: 'library', title: globalize.translate('MhRadioLibrary') }), [ onStart ]);
+    // The DJ that talks between the songs: the radio of the library with its voice, even if it was turned off
+    const { data: dj } = useDjStatus();
+    const onDjRadio = useCallback(() => {
+        if (!api || !serverId) return;
+        setBusy(true);
+        startRadio(api, { kind: 'library', title: globalize.translate('DjRadioTitle') }, serverId, 'faithful', { voice: true })
+            .catch(err => console.error('[MusicHub] could not start the DJ', err))
+            .finally(() => setBusy(false));
+    }, [ api, serverId ]);
     const onMood = useCallback((key: string) => onStart({ kind: 'mood', mood: key, title: globalize.translate(`MhMood_${key}`) }), [ onStart ]);
     const playHistory = useCallback((song: BaseItemDto) => playFrom(history, song, serverId), [ history, serverId ]);
 
@@ -210,6 +220,7 @@ const MusicHub: FC<{ parentId: string, name: string }> = ({ parentId, name }) =>
                     <p>{name}</p>
                     <h1>{globalize.translate(greetingKey())}</h1>
                     <div className='mh-hero-actions'>
+                        {dj?.Enabled && <button type='button' className='mh-shuffle mh-dj' onClick={onDjRadio} disabled={busy}>🎙️ {globalize.translate('DjName')}</button>}
                         <button type='button' className='mh-shuffle' onClick={onLibraryRadio} disabled={busy}>📻 {globalize.translate('MhRadioLibrary')}</button>
                         <span className='mh-bars' aria-hidden='true'><i /><i /><i /><i /><i /><i /></span>
                     </div>

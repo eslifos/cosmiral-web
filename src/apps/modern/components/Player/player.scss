@@ -461,6 +461,21 @@ html.abp-open body {
     text-overflow: ellipsis;
 }
 
+/* What the DJ says, under its name while it talks */
+.abp-dj-caption {
+    margin: 8px auto 0;
+    max-width: 38em;
+    font-size: 0.95rem;
+    font-weight: 600;
+    font-style: italic;
+    line-height: 1.4;
+    color: var(--abp-soft);
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
 .abp-eq {
     display: inline-flex;
     align-items: flex-end;

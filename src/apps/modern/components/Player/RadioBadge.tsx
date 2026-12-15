@@ -1,16 +1,32 @@
 /**
- * In the full player while a radio plays: its name ("Radio of Ed Sheeran") and the personality of its DJ, which
- * decides how the next songs are chosen (faithful, explorer, energy, decades, calm).
+ * In the full player while a radio plays: its name ("Radio of Ed Sheeran"), the personality of its DJ, which decides
+ * how the next songs are chosen (faithful, explorer, energy, decades, calm), and whether the DJ talks among them.
  */
 import React, { type FC, useCallback, useRef } from 'react';
 
 import actionSheet from 'components/actionSheet/actionSheet';
+import { useApi } from 'hooks/useApi';
 import globalize from 'lib/globalize';
 
-import { RADIO_DJS, type RadioDj, type RadioSession, setRadioDj, useRadio } from '../MusicHub/radio';
+import { useDjStatus } from '../../features/dj/api';
+import { RADIO_DJS, type RadioDj, type RadioSession, setRadioDj, setRadioVoice, useRadio } from '../MusicHub/radio';
 
-const RadioBadge: FC<{ radio: RadioSession }> = ({ radio }) => {
+/** The voice of the DJ on or off, for the next songs (those already in the queue keep their talks). */
+const VoiceButton: FC<{ on: boolean }> = ({ on }) => {
+    const { api } = useApi();
+    const onClick = useCallback(() => {
+        if (api) void setRadioVoice(api, !on);
+    }, [ api, on ]);
+    return (
+        <button type='button' className={on ? 'abp-chip abp-radio-dj is-on' : 'abp-chip abp-radio-dj'} onClick={onClick} aria-pressed={on}>
+            🎙️ {globalize.translate(on ? 'DjVoiceOn' : 'DjVoiceOff')}
+        </button>
+    );
+};
+
+const RadioBadge: FC<{ radio: RadioSession, talking?: boolean }> = ({ radio, talking }) => {
     const button = useRef<HTMLButtonElement>(null);
+    const { data: dj } = useDjStatus();
     const current = RADIO_DJS.find(d => d.id === radio.dj) ?? RADIO_DJS[0];
     const djName = globalize.translate(current.label);
 
@@ -23,7 +39,7 @@ const RadioBadge: FC<{ radio: RadioSession }> = ({ radio }) => {
 
     return (
         <span className='abp-top-label abp-radio'>
-            <span aria-hidden='true'>📻</span> <span className='abp-radio-name'>{radio.title}</span>
+            <span aria-hidden='true'>{talking ? '🎙️' : '📻'}</span> <span className='abp-radio-name'>{radio.title}</span>
             <button
                 ref={button}
                 type='button'
@@ -34,13 +50,15 @@ const RadioBadge: FC<{ radio: RadioSession }> = ({ radio }) => {
             >
                 {globalize.translate('MhRadioDj', djName)}
             </button>
+            {dj?.Enabled && <VoiceButton on={!!radio.talkEvery} />}
         </span>
     );
 };
 
-/** What plays: the radio with its DJ while one of its songs plays, else what the player is doing. */
-export const TopLabel: FC<{ itemId?: string | null, icon: string, label: string }> = ({ itemId, icon, label }) => {
+/** What plays: the radio with its DJ while one of its songs (or a talk of the DJ) plays, else what the player is doing. */
+export const TopLabel: FC<{ itemId?: string | null, talk?: boolean, icon: string, label: string }> = ({ itemId, talk, icon, label }) => {
     const radio = useRadio();
+    if (radio && talk) return <RadioBadge radio={radio} talking />;
     if (radio && itemId && radio.ids.includes(itemId)) return <RadioBadge radio={radio} />;
     return <span className='abp-top-label'>{icon} {label}</span>;
 };

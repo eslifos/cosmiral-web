@@ -14,6 +14,7 @@ import globalize from 'lib/globalize';
 import { get } from '../QuickHome/parts';
 import { Cover, type Mood, MoodTile, Section } from './hubParts';
 import LiveRadio from './LiveRadio';
+import { useDjStatus } from '../../features/dj/api';
 import { type RadioSeed, startRadio } from './radio';
 
 import './musicHub.scss';
@@ -77,12 +78,12 @@ export const TimeTravelChips: FC<{ busy: boolean, onStart: (seed: RadioSeed) => 
     );
 };
 
-const RadioCard: FC<{ seed: RadioSeed, icon: string, help?: string, big?: boolean, busy: boolean, onStart: (seed: RadioSeed) => void }> = ({
-    seed, icon, help, big, busy, onStart
+const RadioCard: FC<{ seed: RadioSeed, icon: string, help?: string, big?: boolean, dj?: boolean, busy: boolean, onStart: (seed: RadioSeed) => void }> = ({
+    seed, icon, help, big, dj, busy, onStart
 }) => {
     const onClick = useCallback(() => onStart(seed), [ seed, onStart ]);
     return (
-        <button type='button' className={big ? 'rh-card is-big' : 'rh-card'} onClick={onClick} disabled={busy}>
+        <button type='button' className={[ 'rh-card', big && 'is-big', dj && 'is-dj' ].filter(Boolean).join(' ')} onClick={onClick} disabled={busy}>
             <span className='rh-card-icon' aria-hidden='true'>{icon}</span>
             <span className='rh-card-text'>
                 <b>{seed.title}</b>
@@ -195,6 +196,7 @@ const RadioHub: FC<{ parentId: string }> = ({ parentId }) => {
         staleTime: 15 * 60 * 1000
     });
     const { data: artists } = useRadioArtists(api, user?.Id, parentId);
+    const { data: dj } = useDjStatus();
 
     const onStart = useCallback((seed: RadioSeed) => {
         if (!api) return;
@@ -202,6 +204,13 @@ const RadioHub: FC<{ parentId: string }> = ({ parentId }) => {
         void startRadio(api, seed, serverId).finally(() => setBusy(false));
     }, [ api, serverId ]);
     const onMood = useCallback((key: string) => onStart({ kind: 'mood', mood: key, title: globalize.translate(`MhMood_${key}`) }), [ onStart ]);
+    // The radio of the library with the voice of the DJ, even if it was turned off
+    const onDj = useCallback((seed: RadioSeed) => {
+        if (!api) return;
+        setBusy(true);
+        void startRadio(api, seed, serverId, 'faithful', { voice: true }).finally(() => setBusy(false));
+    }, [ api, serverId ]);
+    const djSeed = useMemo<RadioSeed>(() => ({ kind: 'library', title: globalize.translate('DjRadioTitle') }), []);
 
     const library = useMemo<RadioSeed>(() => ({ kind: 'library', title: globalize.translate('MhRadioLibrary') }), []);
     const deepCuts = useMemo<RadioSeed>(() => ({ kind: 'deepcuts', title: globalize.translate('MhRadioDeepCuts') }), []);
@@ -215,6 +224,7 @@ const RadioHub: FC<{ parentId: string }> = ({ parentId }) => {
     return (
         <div className='mh rh'>
             <div className='rh-top'>
+                {dj?.Enabled && <RadioCard seed={djSeed} icon='🎙️' help={globalize.translate('DjRadioHelp')} big dj busy={busy} onStart={onDj} />}
                 <RadioCard seed={library} icon='📻' help={globalize.translate('MhRadioLibraryHelp')} big busy={busy} onStart={onStart} />
                 <RadioCard seed={deepCuts} icon='💎' help={globalize.translate('MhRadioDeepCutsHelp')} busy={busy} onStart={onStart} />
             </div>

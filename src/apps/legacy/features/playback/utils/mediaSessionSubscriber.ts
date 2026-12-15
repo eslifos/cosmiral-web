@@ -24,9 +24,9 @@ const hasNativeShell = !!window.NativeShell;
 /** A live station has no image of the server: its logo, through the server. */
 const ownImage = (item: ItemDto) => (item as { ImageUrl?: string }).ImageUrl;
 
-/** The lines of the item; a live station: its name above, its country and genres below. */
+/** The lines of the item; a live station or a talk of the DJ: its name above, its country and genres (or the radio) below. */
 const textLines = (item: ItemDto): string[] => {
-    if ((item.Type as string) === 'LiveRadio') return [ item.Name ?? '', item.AlbumArtist || ' ' ];
+    if ((item.Type as string) === 'LiveRadio' || (item.Type as string) === 'DjTalk') return [ item.Name ?? '', item.AlbumArtist || ' ' ];
     return getItemTextLines(item, false) || [];
 };
 

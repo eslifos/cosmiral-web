@@ -3,6 +3,7 @@ import Dashboard from '@mui/icons-material/Dashboard';
 import ExpandLess from '@mui/icons-material/ExpandLess';
 import ExpandMore from '@mui/icons-material/ExpandMore';
 import LibraryAdd from '@mui/icons-material/LibraryAdd';
+import MicRounded from '@mui/icons-material/MicRounded';
 import Palette from '@mui/icons-material/Palette';
 import People from '@mui/icons-material/People';
 import PlayCircle from '@mui/icons-material/PlayCircle';
@@ -170,6 +171,14 @@ const ServerDrawerSection = () => (
                     <AutoAwesome />
                 </ListItemIcon>
                 <ListItemText primary={globalize.translate('AiDashTitle')} />
+            </ListItemLink>
+        </ListItem>
+        <ListItem disablePadding>
+            <ListItemLink to='/dashboard/dj'>
+                <ListItemIcon>
+                    <MicRounded />
+                </ListItemIcon>
+                <ListItemText primary={globalize.translate('DjDashTitle')} />
             </ListItemLink>
         </ListItem>
         <ListItem disablePadding>
