@@ -78,19 +78,4 @@ export const useTestAssistant = () => {
     });
 };
 
-/** The models offered for each provider; any other name can be typed. */
-export const MODELS: Record<AssistantProvider, { id: string, labelKey: string }[]> = {
-    claude: [
-        { id: 'claude-opus-5-5', labelKey: 'AiModelOpus' },
-        { id: 'claude-sonnet-5-5', labelKey: 'AiModelSonnet' },
-        { id: 'claude-haiku-5-5', labelKey: 'AiModelHaiku' }
-    ],
-    gemini: [
-        { id: 'gemini-2.5-flash', labelKey: 'AiModelGeminiFlash' },
-        { id: 'gemini-2.5-pro', labelKey: 'AiModelGeminiPro' }
-    ],
-    openai: [
-        { id: 'gpt-5-mini', labelKey: 'AiModelGptMini' },
-        { id: 'gpt-5', labelKey: 'AiModelGpt' }
-    ]
-};
+export { MODELS, withCurrentModels } from './models';

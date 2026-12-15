@@ -26,7 +26,8 @@ import {
     MODELS,
     useAssistantSettings,
     useSaveAssistantSettings,
-    useTestAssistant
+    useTestAssistant,
+    withCurrentModels
 } from '../../features/assistant/api';
 
 const ACCENT = '#a78bfa';
@@ -92,7 +93,7 @@ export const Component = () => {
     const [ notice, setNotice ] = useState<{ ok: boolean, text: string } | null>(null);
 
     useEffect(() => {
-        if (saved && !draft) setDraft(saved);
+        if (saved && !draft) setDraft(withCurrentModels(saved));
     }, [ saved, draft ]);
 
     const provider = draft?.Provider ?? 'claude';
