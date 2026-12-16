@@ -40,6 +40,7 @@ import globalize from 'lib/globalize';
 import { getMediaError } from 'utils/mediaError';
 import { AUDIO_RETRY_MS, audioRecovery, isRetryableFailure } from './audioRecovery';
 import { bindSkipSegment } from './skipsegment.ts';
+import { nextPastTalks, previousPastTalks } from './skipTalks';
 import * as bitrateTest from 'utils/bitrateTest';
 
 const UNLIMITED_ITEMS = -1;
@@ -2877,7 +2878,17 @@ export class PlaybackManager {
             if (activePlayer) {
                 // TODO: if changing players within the same playlist, this will cause nextItem to be null
                 self._playNextAfterEnded = false;
-                promise = onPlaybackChanging(activePlayer, player, item);
+                // A failure stopping the previous item must not keep the new one
+                // from playing: otherwise every later skip hits the same wall.
+                try {
+                    promise = onPlaybackChanging(activePlayer, player, item);
+                } catch (err) {
+                    promise = Promise.reject(err);
+                }
+                promise = promise.catch(err => {
+                    console.error('[playbackmanager] stopping the previous item failed', err);
+                    bindStopped(activePlayer);
+                });
             } else {
                 promise = Promise.resolve();
             }
@@ -3573,13 +3584,19 @@ export class PlaybackManager {
             return mediaSources.find(source => source.Name === versionName);
         }
 
-        self.nextTrack = function (player) {
+        self.nextTrack = function (player, { keepTalks = false } = {}) {
             player = player || self._currentPlayer;
             if (player && !enableLocalPlaylistManagement(player)) {
                 return player.nextTrack();
             }
 
-            const newItemInfo = self._playQueueManager.getNextItemInfo(skipFrom(player));
+            const queueManager = self._playQueueManager;
+            let newItemInfo = queueManager.getNextItemInfo(skipFrom(player));
+            if (newItemInfo && !keepTalks) {
+                // A jump by hand goes past the talks of the DJ: they speak of what was just heard
+                const index = nextPastTalks(queueManager.getPlaylist(), newItemInfo.index, i => queueManager.getNextItemInfo(i)?.index ?? -1);
+                if (index !== newItemInfo.index) newItemInfo = { item: queueManager.getPlaylist()[index], index };
+            }
 
             if (newItemInfo) {
                 console.debug('playing next track');
@@ -3605,9 +3622,10 @@ export class PlaybackManager {
                 return player.previousTrack();
             }
 
-            const newIndex = skipFrom(player) - 1;
-            if (newIndex >= 0) {
+            const before = skipFrom(player) - 1;
+            if (before >= 0) {
                 const playlist = self._playQueueManager.getPlaylist();
+                const newIndex = previousPastTalks(playlist, before);
                 const newItem = playlist[newIndex];
 
                 if (newItem) {
@@ -3982,7 +4000,8 @@ export class PlaybackManager {
 
                 apiClient.getCurrentUser().then(function (user) {
                     if (user.Configuration.EnableNextEpisodeAutoPlay || nextMediaType !== MediaType.Video) {
-                        self.nextTrack();
+                        // The song ended by itself: the talk of the DJ after it plays
+                        self.nextTrack(undefined, { keepTalks: true });
 
                         if (newPlayer !== player) {
                             Events.trigger(self, 'playbackstop', [{
@@ -4000,7 +4019,10 @@ export class PlaybackManager {
         function onPlaybackChanging(activePlayer, newPlayer, newItem) {
             const state = self.getPlayerState(activePlayer);
 
-            const serverId = self.currentItem(activePlayer).ServerId;
+            // A quick skip can arrive after an earlier skip already stopped the
+            // player and cleared its stream, so there may be nothing playing.
+            const currentItem = self.currentItem(activePlayer);
+            const serverId = currentItem?.ServerId;
 
             // User started playing something new while existing content is playing
             let promise;
@@ -4021,6 +4043,9 @@ export class PlaybackManager {
                 getPlayerData(activePlayer).streamInfo = null;
 
                 bindStopped(activePlayer);
+
+                // Its stop was already reported when it was cleared
+                if (!currentItem) return;
 
                 if (enableLocalPlaylistManagement(activePlayer)) {
                     reportPlayback(self, state, activePlayer, true, serverId, 'reportPlaybackStopped');
