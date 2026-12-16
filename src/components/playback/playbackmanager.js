@@ -38,6 +38,7 @@ import { OutboundWebSocketMessageType } from '@jellyfin/sdk/lib/websocket';
 import { MediaError } from 'types/mediaError';
 import globalize from 'lib/globalize';
 import { getMediaError } from 'utils/mediaError';
+import { AUDIO_RETRY_MS, audioRecovery, isRetryableFailure } from './audioRecovery';
 import { bindSkipSegment } from './skipsegment.ts';
 import * as bitrateTest from 'utils/bitrateTest';
 
@@ -773,7 +774,9 @@ function truncatePlayOptions(playOptions) {
         subtitleStreamIndex: playOptions.subtitleStreamIndex,
         startPositionTicks: playOptions.startPositionTicks,
         // Only for this play (an error dialog trying a lower quality): the saved quality is not changed
-        maxBitrate: playOptions.maxBitrate
+        maxBitrate: playOptions.maxBitrate,
+        // A song already tried a second time after it failed: the next failure goes on with the queue
+        audioRetry: playOptions.audioRetry
     };
 }
 
@@ -2535,6 +2538,53 @@ export class PlaybackManager {
             return index >= 0 ? index : self.getCurrentPlaylistIndex(player);
         }
 
+        // Music that failed in a row (reset when something starts): after a few the queue stops trying
+        let audioFailures = 0;
+
+        /**
+         * A song or a talk of the DJ of the queue failed: tries it again, or goes on with the next one, so a radio
+         * does not stop on a dialog (with the screen off nobody sees it). False when it is not music of the queue or
+         * it is time to stop: the caller shows the error as always.
+         */
+        function recoverAudio(item, playOptions, prevSource, error) {
+            if (item?.MediaType !== MediaType.Audio || !item.PlaylistItemId) return false;
+            const index = self._playQueueManager.getPlaylist().findIndex(i => i.PlaylistItemId === item.PlaylistItemId);
+            if (index < 0) return false;
+            const next = self._playQueueManager.getNextItemInfo(index);
+            const step = audioRecovery({
+                isTalk: item.Type === 'DjTalk',
+                retried: !!playOptions?.audioRetry,
+                retryable: isRetryableFailure(error),
+                failures: audioFailures,
+                hasNext: !!next && next.index !== index
+            });
+            audioFailures++;
+            if (step === 'stop') {
+                audioFailures = 0;
+                return false;
+            }
+
+            const request = playRequest;
+            if (step === 'retry') {
+                console.warn('[playbackmanager] song failed, trying it again', item.Name, error);
+                setTimeout(() => {
+                    // Something else was asked meanwhile: that one plays
+                    if (request !== playRequest) return;
+                    playInternal(item, { ...playOptions, audioRetry: true }, () => setPlaylistState(item.PlaylistItemId, index), prevSource);
+                }, AUDIO_RETRY_MS);
+                return true;
+            }
+
+            console.warn('[playbackmanager] item failed, going on with the next one', item.Name, error);
+            // After whoever reported the failure is done with it (a stop in the middle of a song)
+            void Promise.resolve().then(() => {
+                if (request !== playRequest) return;
+                playInternal(next.item, next.item.playOptions || getDefaultPlayOptions(), () => setPlaylistState(next.item.PlaylistItemId, next.index), prevSource);
+                skipTarget = next.item.PlaylistItemId;
+            });
+            return true;
+        }
+
         function playInternal(item, playOptions, onStarted, prevSource) {
             if (item.IsPlaceHolder) {
                 loading.hide();
@@ -2575,7 +2625,10 @@ export class PlaybackManager {
                 .then((bitrate) => {
                     attempt.maxBitrate = bitrate;
                     return playAfterBitrateDetect(bitrate, item, playOptions, onPlaybackStartedFn, prevSource, isStale)
-                        .catch(onPlaybackRejection);
+                        .catch((e) => {
+                            if (!isStale() && recoverAudio(item, playOptions, prevSource, e)) return Promise.reject();
+                            return onPlaybackRejection(e);
+                        });
                 })
                 .catch(() => {
                     if (playOptions.fullscreen) {
@@ -2849,6 +2902,11 @@ export class PlaybackManager {
                     }).catch((errorCode) => {
                         // Left for an item asked after it: that one plays, nothing failed
                         if (isStale()) return;
+                        // A talk of the DJ (or a song by address) of the queue: the radio goes on
+                        if (recoverAudio(item, playOptions, prevSource, errorCode)) {
+                            loading.hide();
+                            return;
+                        }
                         self.stop(player);
                         loading.hide();
                         showPlaybackInfoErrorMessage(self, errorCode || 'ErrorDefault');
@@ -3671,6 +3729,8 @@ export class PlaybackManager {
             }
 
             setCurrentPlayerInternal(player);
+            // Something played: the failures of music in a row start over
+            audioFailures = 0;
 
             const playerData = getPlayerData(player);
 
@@ -3878,9 +3938,24 @@ export class PlaybackManager {
                 reportPlayback(self, state, player, true, streamInfo.item.ServerId, 'reportPlaybackStopped');
             }
 
-            state.NextItem = playbackStopInfo.nextItem;
+            // Failed while playing: a new try starts where it stopped, with the version that was playing
+            const attempt = self._lastPlayAttempt;
+            if (errorOccurred && attempt && streamInfo?.item && attempt.item?.Id === streamInfo.item.Id) {
+                attempt.playOptions = {
+                    ...attempt.playOptions,
+                    startPositionTicks: state.PlayState?.PositionTicks || attempt.playOptions.startPositionTicks,
+                    mediaSourceId: streamInfo.mediaSource?.Id || attempt.playOptions.mediaSourceId
+                };
+            }
 
-            if (!nextItem) {
+            // Music of the queue that failed (the connection dropped with the screen off): it is tried again or the
+            // queue goes on, so the queue, the player and the notification stay
+            const recovering = errorOccurred && !!streamInfo?.item
+                && recoverAudio(streamInfo.item, attempt?.item?.Id === streamInfo.item.Id ? attempt.playOptions : {}, getPreviousSource(player), displayErrorCode);
+
+            state.NextItem = recovering ? streamInfo.item : playbackStopInfo.nextItem;
+
+            if (!nextItem && !recovering) {
                 self._playQueueManager.reset();
             }
 
@@ -3888,7 +3963,8 @@ export class PlaybackManager {
             Events.trigger(self, 'playbackstop', [playbackStopInfo]);
 
             const nextItemPlayOptions = nextItem ? (nextItem.item.playOptions || getDefaultPlayOptions()) : getDefaultPlayOptions();
-            const newPlayer = nextItem ? getPlayer(nextItem.item, nextItemPlayOptions) : null;
+            let newPlayer = nextItem ? getPlayer(nextItem.item, nextItemPlayOptions) : null;
+            if (recovering) newPlayer = player;
 
             if (!newPlayer) {
                 data.streamInfo = null;
@@ -3897,16 +3973,7 @@ export class PlaybackManager {
             }
 
             if (errorOccurred) {
-                // Failed while playing: a new try starts where it stopped, with the version that was playing
-                const attempt = self._lastPlayAttempt;
-                if (attempt && streamInfo?.item && attempt.item?.Id === streamInfo.item.Id) {
-                    attempt.playOptions = {
-                        ...attempt.playOptions,
-                        startPositionTicks: state.PlayState?.PositionTicks || attempt.playOptions.startPositionTicks,
-                        mediaSourceId: streamInfo.mediaSource?.Id || attempt.playOptions.mediaSourceId
-                    };
-                }
-                showPlaybackInfoErrorMessage(self, 'PlaybackError' + displayErrorCode);
+                if (!recovering) showPlaybackInfoErrorMessage(self, 'PlaybackError' + displayErrorCode);
             } else if (newPlayer) {
                 const apiClient = ServerConnections.getApiClient(nextItem.item.ServerId);
 

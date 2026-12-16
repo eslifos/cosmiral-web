@@ -213,7 +213,15 @@ class MediaSessionSubscriber extends PlaybackSubscriber {
         this.onMediaSessionUpdate(e, state);
     }
 
-    onPlayerPlaybackStop() {
+    onPlayerPlaybackStop(_e: Event, state?: PlayerState) {
+        // Between two items of the queue the notification stays: on Android, without it the app leaves the
+        // foreground and, with the screen off, the system freezes it before the next song starts
+        if (state?.NextItem) return;
+        resetMediaSession();
+    }
+
+    onPlaybackCancelled() {
+        // The next item did not start after all
         resetMediaSession();
     }
 
