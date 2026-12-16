@@ -119,8 +119,9 @@ function triggerPlayerChange(playbackManagerInstance, newPlayer, newTarget, prev
 }
 
 function reportPlayback(playbackManagerInstance, state, player, reportPlaylist, serverId, method, progressEventName) {
-    if (!serverId) {
-        // Not a server item
+    if (!serverId || state.NowPlayingItem?.Type === 'DjTalk') {
+        // Not a server item (a talk of the DJ is not in the library either: reported, the server and its
+        // plugins see a playback without an item, once a second)
         // We can expand on this later and possibly report them
         Events.trigger(playbackManagerInstance, 'reportplayback', [false]);
         return;
