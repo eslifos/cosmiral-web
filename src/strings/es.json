@@ -1494,6 +1494,7 @@
     "TvKeyDelete": "Borrar",
     "TvKeyClear": "Vaciar",
     "TvKeyNumbers": "Números y símbolos",
+    "TvSearching": "Buscando «{0}»…",
     "TvKeyLetters": "Letras",
     "TvVoiceSearch": "Buscar por voz",
     "TvPhoneSignIn": "Inicia sesión con tu celular",

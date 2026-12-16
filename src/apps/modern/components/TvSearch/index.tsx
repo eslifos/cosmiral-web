@@ -94,7 +94,7 @@ const TvSearch: FC = () => {
     const [ symbols, setSymbols ] = useState(false);
     const keyboard = useRef<HTMLDivElement>(null);
     const letters = useMemo(lettersOfLocale, []);
-    const { data, isFetching } = useTvSearchResults(term);
+    const { data, isFetching, isPlaceholderData } = useTvSearchResults(term);
     const lyrics = useLyricsSearch(term);
     const [ voice ] = useState(hasVoice);
 
@@ -150,6 +150,8 @@ const TvSearch: FC = () => {
     const keys = symbols ? [ ...SYMBOLS ] : letters;
     const card = (item: BaseItemDto) => toCard(item);
     const empty = !!term && !isFetching && data && !data.movies.length && !data.series.length && !data.people.length && !data.genres.length && !lyrics.length;
+    // Still waiting for this term: nothing yet, or what is shown is of the term before (kept so the screen doesn't jump)
+    const waiting = !!term && isFetching && (!data || isPlaceholderData);
 
     let results: React.ReactNode;
     if (!term) {
@@ -158,7 +160,7 @@ const TvSearch: FC = () => {
         results = <p className='tvs-empty'>{globalize.translate('SearchResultsEmpty', term)}</p>;
     } else if (api && data) {
         results = (
-            <div className='qh qh-search' onClickCapture={onResultOpened}>
+            <div className={waiting ? 'qh qh-search tvs-stale' : 'qh qh-search'} onClickCapture={onResultOpened}>
                 <LyricsMatches found={lyrics} />
                 {data.movies.length > 0 && (
                     <Row title={globalize.translate('Movies')} accent='#00a4dc'>
@@ -210,7 +212,10 @@ const TvSearch: FC = () => {
                 </div>
                 <PhoneControlCard />
             </div>
-            <div className='tvs-results'>{results}</div>
+            <div className='tvs-results'>
+                {waiting && <p className='tvs-searching' role='status'>{globalize.translate('TvSearching', term)}</p>}
+                {results}
+            </div>
         </div>
     );
 };

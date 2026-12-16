@@ -1708,6 +1708,7 @@
     "TvKeyDelete": "Delete",
     "TvKeyClear": "Clear",
     "TvKeyNumbers": "Numbers and symbols",
+    "TvSearching": "Searching for “{0}”…",
     "TvKeyLetters": "Letters",
     "TvVoiceSearch": "Search by voice",
     "TvPhoneSignIn": "Sign in with your phone",

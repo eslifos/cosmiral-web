@@ -106,6 +106,40 @@
     }
 }
 
+// While the results of what was just typed arrive (a slow server can take seconds)
+.tvs-searching {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin: 6px 0 18px;
+    color: rgba(255, 255, 255, 0.85);
+    font-size: 26px;
+    font-weight: 600;
+
+    &::before {
+        content: '';
+        flex-shrink: 0;
+        width: 22px;
+        height: 22px;
+        border: 3px solid rgba(0, 164, 220, 0.3);
+        border-top-color: #00a4dc;
+        border-radius: 50%;
+        animation: tvs-spin 0.9s linear infinite;
+    }
+}
+
+@keyframes tvs-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+// The results of the term before, dimmed until the new ones replace them
+.tvs-stale {
+    opacity: 0.4;
+    transition: opacity 0.2s;
+}
+
 .tvs-empty {
     margin: 40px 0;
     color: rgba(255, 255, 255, 0.7);
