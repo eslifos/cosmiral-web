@@ -9,6 +9,7 @@ export const MODELS: Record<AssistantProvider, { id: string, labelKey: string }[
     ],
     // Google's aliases follow the current model; fixed versions get retired (2.5 no longer works for new keys)
     gemini: [
+        { id: 'gemini-flash-lite-latest', labelKey: 'AiModelGeminiFlashLite' },
         { id: 'gemini-flash-latest', labelKey: 'AiModelGeminiFlash' },
         { id: 'gemini-pro-latest', labelKey: 'AiModelGeminiPro' }
     ],
