@@ -2567,11 +2567,14 @@ export class PlaybackManager {
             const request = playRequest;
             if (step === 'retry') {
                 console.warn('[playbackmanager] song failed, trying it again', item.Name, error);
-                setTimeout(() => {
+                const retry = () => {
                     // Something else was asked meanwhile: that one plays
                     if (request !== playRequest) return;
                     playInternal(item, { ...playOptions, audioRetry: true }, () => setPlaylistState(item.PlaylistItemId, index), prevSource);
-                }, AUDIO_RETRY_MS);
+                };
+                // With the screen off the page is hidden and its timers wait up to a minute: there it is tried at once
+                if (document.hidden) void Promise.resolve().then(retry);
+                else setTimeout(retry, AUDIO_RETRY_MS);
                 return true;
             }
 
