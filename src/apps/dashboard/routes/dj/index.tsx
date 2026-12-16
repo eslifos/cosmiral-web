@@ -1,6 +1,7 @@
 /**
- * Dashboard: the DJ that talks between the songs of the radios. Where the language model (Ollama) and the voices are
- * (the natural one on a computer with a GPU, Piper next to the server), how often it talks, and who hears it.
+ * Dashboard: the DJ that talks between the songs of the radios. A button finds and sets up what it uses; by hand, where
+ * the model that writes (Ollama, or Gemini) and the voices are (a natural one, Piper that comes with Cosmiral), how
+ * often it talks, and who hears it.
  */
 import MicRounded from '@mui/icons-material/MicRounded';
 import PeopleRounded from '@mui/icons-material/PeopleRounded';
@@ -18,6 +19,8 @@ import { useUsers } from 'hooks/useUsers';
 import globalize from 'lib/globalize';
 
 import { PageHeader, SectionCard, ToggleRow } from '../../components/cosmic';
+import { AutoSetup } from './AutoSetup';
+import { Guide } from './Guide';
 import { type DjSettings, type DjTestResult, useDjSettings, useSaveDjSettings, useTalkAudioUrl, useTestDj } from '../../features/dj/api';
 
 const ACCENT = '#22d3ee';
@@ -101,11 +104,12 @@ export const Component = () => {
         }
     }, [ draft, saved, save ]);
 
-    const send = useCallback(async () => {
-        if (!draft) return null;
+    const send = useCallback(async (settings?: DjSettings) => {
+        const toSave = settings ?? draft;
+        if (!toSave) return null;
         setNotice(null);
         try {
-            const saved2 = await save.mutateAsync(draft);
+            const saved2 = await save.mutateAsync(toSave);
             setDraft(saved2);
             return saved2;
         } catch {
@@ -113,6 +117,9 @@ export const Component = () => {
             return null;
         }
     }, [ draft, save ]);
+
+    // The settings found by the automatic setup, saved right away
+    const onApply = useCallback(async (settings: DjSettings) => !!await send(settings), [ send ]);
 
     const onSave = useCallback(async () => {
         if (await send()) setNotice({ ok: true, text: globalize.translate('AiSaved') });
@@ -150,6 +157,9 @@ export const Component = () => {
         <Page id='djPage' title={title} className='mainAnimatedPage type-interior'>
             <Box className='content-primary' sx={{ display: 'flex', flexDirection: 'column', gap: 2.5, maxWidth: 900 }}>
                 <PageHeader title={title} subtitle={globalize.translate('DjDashSubtitle')} />
+
+                <AutoSetup draft={draft} disabled={busy} onApply={onApply} />
+                <Guide />
 
                 <SectionCard title={globalize.translate('DjWriterTitle')} icon={<MicRounded />} accentColor={ACCENT} description={globalize.translate('DjWriterHint')}>
                     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>

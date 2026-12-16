@@ -9,6 +9,7 @@ import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import ButtonBase from '@mui/material/ButtonBase';
+import Link from '@mui/material/Link';
 import MenuItem from '@mui/material/MenuItem';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
@@ -49,6 +50,12 @@ const MODEL_FIELD: Record<AssistantProvider, 'ClaudeModel' | 'GeminiModel' | 'Op
 };
 const KEY_WHERE: Record<AssistantProvider, string> = {
     claude: 'AiKeyWhereClaude', gemini: 'AiKeyWhereGemini', openai: 'AiKeyWhereOpenAi'
+};
+// Where each provider makes the keys, opened in a new tab
+const KEY_URL: Record<AssistantProvider, string> = {
+    claude: 'https://platform.claude.com/settings/keys',
+    gemini: 'https://aistudio.google.com/apikey',
+    openai: 'https://platform.openai.com/api-keys'
 };
 
 const ProviderChoice: FC<{ provider: typeof PROVIDERS[number], selected: boolean, onPick: (id: AssistantProvider) => void }> = ({ provider, selected, onPick }) => {
@@ -185,6 +192,9 @@ export const Component = () => {
 
                 <SectionCard title={globalize.translate('AiKeyAndModel')} icon={<KeyRounded />} accentColor={ACCENT} description={globalize.translate(KEY_WHERE[provider])}>
                     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                        <Link href={KEY_URL[provider]} target='_blank' rel='noopener noreferrer' sx={{ alignSelf: 'flex-start' }}>
+                            {globalize.translate('AiKeyOpen', PROVIDERS.find(p => p.id === provider)?.name ?? '')}
+                        </Link>
                         <TextField
                             type='password'
                             label={globalize.translate('AiKey')}
