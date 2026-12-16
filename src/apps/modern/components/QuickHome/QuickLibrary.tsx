@@ -20,10 +20,11 @@ import { queryClient } from 'utils/query/queryClient';
 
 import { ExternalCard, type UpcomingRelease } from '../HomeFeed/FeedWidgets';
 import AssistantBar from '../Assistant/AssistantBar';
+import ContinueRow, { type ProgressKind } from './ContinueRow';
 import HomeEmptyState from './HomeEmptyState';
 import {
     type Block, Card, Hero, ICONS, Lazy, LibraryRecommendations, type Personal, type ProgressCard, Row, type Shape, ShelfRow, Spotlight,
-    UpcomingCard, Wide, accentOf, get, hasRecommendations, isBook
+    UpcomingCard, accentOf, get, hasRecommendations, isBook
 } from './parts';
 import { useTvRows } from './useTvRows';
 
@@ -148,10 +149,9 @@ const QuickLibrary: FC<{ libraryId: string, name?: string, accent?: string, them
     const hasMovies = !!block && (!type || type === 'movies');
     const playedRows = personal?.LibraryRows.find(b => b.LibraryId === libraryId)?.Rows ?? [];
 
-    const progressRow = (key: string, cards: ProgressCard[] | undefined, title: string, color: string): ReactNode => (cards?.length ? (
-        <Row key={key} title={globalize.translate(title)} accent={color}>
-            {cards.map(c => <Wide key={c.Id} api={api} card={c} serverId={serverId} />)}
-        </Row>
+    // Each with its menu: open the series or album, mark it, or take it out of the row (with undo)
+    const progressRow = (key: ProgressKind, cards: ProgressCard[] | undefined, title: string, color: string): ReactNode => (cards?.length ? (
+        <ContinueRow key={key} kind={key} api={api} cards={cards} title={globalize.translate(title)} accent={color} serverId={serverId} />
     ) : null);
 
     const rows = block?.Rows ?? [];

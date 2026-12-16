@@ -444,6 +444,32 @@
 .qh-wide-wrap {
     position: relative;
     flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+// Phone, tablet and computer: the picture plays and the name below opens the series, the movie, the album or the book
+.qh-wide-text {
+    width: var(--qh-wide);
+    min-height: 44px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    color: inherit;
+    text-decoration: none;
+    border-radius: 8px;
+
+    &:hover .qh-card-title,
+    &:focus-visible .qh-card-title {
+        text-decoration: underline;
+        text-underline-offset: 3px;
+    }
+
+    &:focus-visible {
+        outline: 2px solid #fff;
+        outline-offset: 2px;
+    }
 }
 
 .qh-wide-more {

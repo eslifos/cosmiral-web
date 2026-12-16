@@ -53,6 +53,10 @@ export interface ProgressCard {
     ImageItemId: string;
     ImageType: string;
     ImageTag?: string | null;
+    /** The series of an episode, to open it. */
+    SeriesId?: string | null;
+    /** The album of a song or of a chapter of an audiobook, to open it. */
+    AlbumId?: string | null;
 }
 
 export type Shape = 'poster' | 'rank' | 'square' | 'round' | 'wide';
@@ -653,6 +657,13 @@ const LONG_PRESS_MS = 550;
 /** A book to read (not an audiobook to listen to). */
 export const isBook = (card: ProgressCard) => card.Type === 'Book';
 
+/** Where the name of a card goes: the series of an episode, the album of a song or chapter, else the item itself. */
+export const cardDetails = (card: ProgressCard, serverId?: string) => {
+    if (card.Type === 'Episode' && card.SeriesId) return href({ Id: card.SeriesId, Type: 'Series' }, serverId);
+    if (card.Type === 'Audio' && card.AlbumId) return href({ Id: card.AlbumId, Type: 'MusicAlbum' }, serverId);
+    return href({ Id: card.Id, Type: card.Type as BaseItemDto['Type'] }, serverId);
+};
+
 export const Wide: FC<{ api: Api, card: ProgressCard, serverId?: string, onMenu?: (card: ProgressCard, anchor: HTMLElement) => void }> = ({ api, card, serverId, onMenu }) => {
     // A long press opened the menu: the click that follows it does not play
     const pressed = useRef(false);
@@ -693,12 +704,22 @@ export const Wide: FC<{ api: Api, card: ProgressCard, serverId?: string, onMenu?
     // Audiobooks, books and songs only have their square cover: shown whole
     const cover = card.ImageType === 'Primary' && ![ 'Episode', 'Movie', 'Video' ].includes(card.Type);
 
+    const text = (
+        <>
+            <span className='qh-card-title'>{card.Name}</span>
+            <span className='qh-card-sub'>{[ card.Subtitle, left ].filter(Boolean).join(' · ')}</span>
+        </>
+    );
+    // TV: the whole card is one stop of the remote and plays (the menu opens the series or the album). Elsewhere the
+    // picture plays and the name opens the series, the movie, the album or the book
+    const tv = layoutManager.tv;
     const button = (
         <button
             type='button'
-            className='qh-wide'
+            className={tv ? 'qh-wide' : 'qh-wide qh-wide-split'}
             onClick={onPlay}
             title={card.Name}
+            aria-label={tv ? undefined : globalize.translate('QhPlayName', card.Name)}
             {...{ [ITEM_ATTRIBUTE]: card.Id }}
             {...(onMenu ? { onContextMenu, onTouchStart, onTouchEnd: cancelPress, onTouchMove: cancelPress, onTouchCancel: cancelPress } : {})}
         >
@@ -717,19 +738,20 @@ export const Wide: FC<{ api: Api, card: ProgressCard, serverId?: string, onMenu?
                 <span className='qh-play' aria-hidden='true'>▶</span>
                 {progress > 0 && <span className='qh-progress'><span style={{ width: `${progress}%` }} /></span>}
             </span>
-            <span className='qh-card-title'>{card.Name}</span>
-            <span className='qh-card-sub'>{[ card.Subtitle, left ].filter(Boolean).join(' · ')}</span>
+            {tv && text}
         </button>
     );
-    if (!onMenu) return button;
 
-    // A menu of its own (a button cannot hold another one): over the picture, top right
+    // The menu has its own button (a button cannot hold another one): over the picture, top right
     return (
         <div className='qh-wide-wrap'>
             {button}
-            <button type='button' className='qh-wide-more' onClick={onMore} aria-haspopup='menu' aria-label={globalize.translate('QhCardMenu', card.Name)} title={globalize.translate('QhCardMenu', card.Name)}>
-                <span aria-hidden='true'>⋮</span>
-            </button>
+            {!tv && <a className='qh-wide-text' href={cardDetails(card, serverId)}>{text}</a>}
+            {onMenu && (
+                <button type='button' className='qh-wide-more' onClick={onMore} aria-haspopup='menu' aria-label={globalize.translate('QhCardMenu', card.Name)} title={globalize.translate('QhCardMenu', card.Name)}>
+                    <span aria-hidden='true'>⋮</span>
+                </button>
+            )}
         </div>
     );
 };

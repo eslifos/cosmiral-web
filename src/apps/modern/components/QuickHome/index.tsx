@@ -19,10 +19,10 @@ import { queryClient } from 'utils/query/queryClient';
 
 import { isLibKey, loadHomeSections, orderSections } from '../HomeFeed/homeSections';
 import AssistantBar from '../Assistant/AssistantBar';
-import ContinueRow from './ContinueRow';
+import ContinueRow, { type ProgressKind } from './ContinueRow';
 import HomeEmptyState from './HomeEmptyState';
 import {
-    Card, Hero, Lazy, LibraryBlock, type ProgressCard, Row, Spotlight, UpcomingCard, Wide,
+    Card, Hero, Lazy, LibraryBlock, type ProgressCard, Row, Spotlight, UpcomingCard,
     hashColor, isBook, useHomePage, usePersonal
 } from './parts';
 import { useTvRows } from './useTvRows';
@@ -91,10 +91,9 @@ const QuickHome: FC<{ nav?: ReactNode }> = ({ nav }) => {
 
     const personalFailed = !personal && personalQuery.isError;
 
-    const progressRow = (key: string, cards: ProgressCard[] | undefined, title: string, accent: string): ReactNode => (cards?.length ? (
-        <Row key={key} id={`qh-${key}`} title={globalize.translate(title)} accent={accent}>
-            {cards.map(c => <Wide key={c.Id} api={api} card={c} serverId={serverId} />)}
-        </Row>
+    // Each with its menu: open the series or album, mark it, or take it out of the row (with undo)
+    const progressRow = (key: ProgressKind, cards: ProgressCard[] | undefined, title: string, accent: string): ReactNode => (cards?.length ? (
+        <ContinueRow key={key} id={`qh-${key}`} kind={key} api={api} cards={cards} title={globalize.translate(title)} accent={accent} serverId={serverId} />
     ) : null);
 
     // One small piece per section, drawn in the user's order
