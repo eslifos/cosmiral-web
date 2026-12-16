@@ -4418,6 +4418,8 @@
     "AiTestLimit": "El proveedor dice que se acabó el límite o el saldo de la cuenta, o que tu plan no incluye ese modelo (la capa gratuita de Gemini no incluye Pro).",
     "AiTestRefused": "El proveedor no respondió la pregunta de prueba. Inténtalo de nuevo.",
     "AiTestProvider": "No se pudo conectar con el proveedor. Inténtalo más tarde.",
+    "AiTestBusy": "El proveedor dice que ese modelo está saturado en este momento. Inténtalo en unos minutos o elige uno más ligero (Gemini Flash Lite suele estar disponible).",
+    "AiTestTimeout": "El proveedor tardó demasiado en responder. Inténtalo en unos minutos o elige un modelo más rápido.",
     "AiSaved": "Guardado.",
     "AiSaveFailed": "No se pudo guardar. Inténtalo de nuevo.",
     "AiUsers": "Quién puede usarlo",

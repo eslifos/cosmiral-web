@@ -4418,6 +4418,8 @@
     "AiTestLimit": "The provider says the limit or the credit of the account ran out, or your plan does not include that model (the Gemini free tier has no Pro).",
     "AiTestRefused": "The provider declined the test question. Try again.",
     "AiTestProvider": "The provider could not be reached. Try again later.",
+    "AiTestBusy": "The provider says that model is overloaded right now. Try again in a few minutes, or pick a lighter model (Gemini Flash Lite is usually available).",
+    "AiTestTimeout": "The provider took too long to answer. Try again in a few minutes, or pick a faster model.",
     "AiSaved": "Saved.",
     "AiSaveFailed": "Could not save. Try again.",
     "AiUsers": "Who can use it",

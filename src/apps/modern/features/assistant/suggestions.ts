@@ -9,7 +9,7 @@ export const suggestionKeys = (collectionType?: string | null, followUp = false)
 };
 
 /** Why the assistant could not answer (the code the server sends, or Network when it was not reached). */
-export type AssistantError = 'Disabled' | 'Empty' | 'DailyLimit' | 'Key' | 'Model' | 'Limit' | 'Refused' | 'Provider' | 'Network';
+export type AssistantError = 'Disabled' | 'Empty' | 'DailyLimit' | 'Key' | 'Model' | 'Limit' | 'Busy' | 'Refused' | 'Provider' | 'Network';
 
 /** The text to show for each error. */
 export const ERROR_KEYS: Record<AssistantError, string> = {
@@ -19,6 +19,7 @@ export const ERROR_KEYS: Record<AssistantError, string> = {
     Key: 'AiErrorConfig',
     Model: 'AiErrorConfig',
     Limit: 'AiErrorBusy',
+    Busy: 'AiErrorBusy',
     Refused: 'AiErrorRefused',
     Provider: 'AiErrorProvider',
     Network: 'AiErrorNetwork'
