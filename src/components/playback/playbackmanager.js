@@ -40,7 +40,7 @@ import globalize from 'lib/globalize';
 import { getMediaError } from 'utils/mediaError';
 import { AUDIO_RETRY_MS, audioRecovery, isRetryableFailure } from './audioRecovery';
 import { bindSkipSegment } from './skipsegment.ts';
-import { nextPastTalks, previousPastTalks } from './skipTalks';
+import { nextFittingTalk, nextPastTalks, previousPastTalks } from './skipTalks';
 import * as bitrateTest from 'utils/bitrateTest';
 
 const UNLIMITED_ITEMS = -1;
@@ -3592,10 +3592,14 @@ export class PlaybackManager {
 
             const queueManager = self._playQueueManager;
             let newItemInfo = queueManager.getNextItemInfo(skipFrom(player));
-            if (newItemInfo && !keepTalks) {
-                // A jump by hand goes past the talks of the DJ: they speak of what was just heard
-                const index = nextPastTalks(queueManager.getPlaylist(), newItemInfo.index, i => queueManager.getNextItemInfo(i)?.index ?? -1);
-                if (index !== newItemInfo.index) newItemInfo = { item: queueManager.getPlaylist()[index], index };
+            if (newItemInfo) {
+                // A jump by hand goes past the talks of the DJ: they speak of what was just heard. A song that ended
+                // goes on to the talk after it, unless the queue was reordered or shuffled and it speaks of other songs
+                const playlist = queueManager.getPlaylist();
+                const following = i => queueManager.getNextItemInfo(i)?.index ?? -1;
+                const skip = keepTalks ? nextFittingTalk : nextPastTalks;
+                const index = skip(playlist, newItemInfo.index, following);
+                if (index !== newItemInfo.index) newItemInfo = { item: playlist[index], index };
             }
 
             if (newItemInfo) {

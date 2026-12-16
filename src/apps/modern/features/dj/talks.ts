@@ -34,8 +34,11 @@ export interface DjTalkRequest {
     Personality?: string | null;
 }
 
-/** What the queue knows of a talk: no id of the server, the address of its audio and the picture of the DJ. */
-export type DjTalkItem = BaseItemDto & { Url: string, ImageUrl: string, TalkId: string };
+/**
+ * What the queue knows of a talk: no id of the server, the address of its audio, the picture of the DJ and the songs it
+ * was written between (it speaks of them: if the queue changes around it, it no longer plays).
+ */
+export type DjTalkItem = BaseItemDto & { Url: string, ImageUrl: string, TalkId: string, TalkAfter?: string | null, TalkBefore?: string | null };
 
 export const DJ_TALK_TYPE = 'DjTalk';
 
@@ -103,7 +106,7 @@ export const createTalk = async (api: Api, request: DjTalkRequest): Promise<DjTa
 export const getTalk = async (api: Api, id: string, signal?: AbortSignal) =>
     (await api.axiosInstance.get<DjTalk>(`${api.basePath}/Cosmiral/Dj/Talks/${encodeURIComponent(id)}`, { ...auth(api), signal })).data;
 
-export const talkItem = (api: Api, talk: DjTalk, serverId: string, radioTitle: string): DjTalkItem => ({
+export const talkItem = (api: Api, talk: DjTalk, serverId: string, radioTitle: string, place: { after?: string | null, before?: string | null } = {}): DjTalkItem => ({
     Name: globalize.translate('DjName'),
     Type: DJ_TALK_TYPE as BaseItemDto['Type'],
     MediaType: 'Audio',
@@ -111,7 +114,9 @@ export const talkItem = (api: Api, talk: DjTalk, serverId: string, radioTitle: s
     AlbumArtist: radioTitle,
     Url: `${api.basePath}/Cosmiral/Dj/Talks/${encodeURIComponent(talk.Id)}/Audio?ApiKey=${encodeURIComponent(api.accessToken)}`,
     ImageUrl: djImage,
-    TalkId: talk.Id
+    TalkId: talk.Id,
+    TalkAfter: place.after ?? null,
+    TalkBefore: place.before ?? null
 });
 
 export interface DjRadio {
@@ -148,7 +153,7 @@ export const withTalks = async (
             RadioTitle: radio.title,
             Personality: radio.dj
         });
-        if (talk) items.push(talkItem(api, talk, radio.serverId, radio.title));
+        if (talk) items.push(talkItem(api, talk, radio.serverId, radio.title, { after: previous, before: block[0]?.Id }));
         items.push(...block);
     }
     return items;
