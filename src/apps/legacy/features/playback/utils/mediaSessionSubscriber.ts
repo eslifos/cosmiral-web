@@ -51,6 +51,9 @@ const getArtwork = (item: ItemDto): MediaImage[] => {
 /** How often the position is told while it plays (the lock screen moves its bar on its own in between). */
 const POSITION_EVERY_MS = 5000;
 
+/** How long the notification waits for the next item of the queue before it goes anyway. */
+const NEXT_ITEM_WAIT_MS = 120_000;
+
 const resetMediaSession = () => {
     if (hasNavigatorSession) {
         navigator.mediaSession.metadata = null;
@@ -63,6 +66,8 @@ const resetMediaSession = () => {
 /** A PlaybackSubscriber that manages MediaSession state and events. */
 class MediaSessionSubscriber extends PlaybackSubscriber {
     private positionToldAt = 0;
+    /** When the queue went to its next item and it has not started yet (0: not waiting). */
+    private waitingNextSince = 0;
 
     constructor(playbackManager: PlaybackManager) {
         super(playbackManager);
@@ -111,22 +116,20 @@ class MediaSessionSubscriber extends PlaybackSubscriber {
         }
     }
 
+    /** The state of the active player, or nothing when there is none. */
+    private currentState(stateOverride?: PlayerState): PlayerState | undefined {
+        if (!this.player) return undefined;
+        return stateOverride || this.playbackManager.getPlayerState(this.player);
+    }
+
     private onMediaSessionUpdate(
         { type: action }: Event,
         stateOverride?: PlayerState
     ) {
-        if (!this.player) {
-            console.debug('[MediaSessionSubscriber] no active player; resetting media session');
-            return resetMediaSession();
-        }
+        const state = this.currentState(stateOverride);
+        const item = state?.NowPlayingItem;
 
-        const state: PlayerState = stateOverride || this.playbackManager.getPlayerState(this.player);
-        const item = state.NowPlayingItem;
-
-        if (!item) {
-            console.debug('[MediaSessionSubscriber] no now playing item; resetting media session', state);
-            return resetMediaSession();
-        }
+        if (!state || !item) return this.resetUnlessWaiting();
 
         const isVideo = item.MediaType === MediaType.Video;
         const isLocalPlayer = !!this.player?.isLocalPlayer;
@@ -210,19 +213,41 @@ class MediaSessionSubscriber extends PlaybackSubscriber {
     }
 
     onPlayerPlaybackStart(e: Event, state: PlayerState) {
+        this.waitingNextSince = 0;
         this.onMediaSessionUpdate(e, state);
     }
 
     onPlayerPlaybackStop(_e: Event, state?: PlayerState) {
         // Between two items of the queue the notification stays: on Android, without it the app leaves the
         // foreground and, with the screen off, the system freezes it before the next song starts
-        if (state?.NextItem) return;
+        if (state?.NextItem) {
+            this.waitingNextSince = Date.now();
+            return;
+        }
+        this.waitingNextSince = 0;
         resetMediaSession();
     }
 
     onPlaybackCancelled() {
         // The next item did not start after all
+        this.waitingNextSince = 0;
         resetMediaSession();
+    }
+
+    /**
+     * Nothing plays: the notification goes, except between two items, when the player has nothing playing and still
+     * tells it (pause, state). On Android without it the app leaves the foreground and, with the screen off, loses the
+     * network before the next one
+     */
+    private resetUnlessWaiting() {
+        if (this.isWaitingNext()) return;
+        console.debug('[MediaSessionSubscriber] nothing playing; resetting media session');
+        resetMediaSession();
+    }
+
+    /** Waiting for the next item of the queue, for a while: if it never starts, the notification goes. */
+    private isWaitingNext() {
+        return this.waitingNextSince > 0 && Date.now() - this.waitingNextSince < NEXT_ITEM_WAIT_MS;
     }
 
     onPlayerStateChange(e: Event, state: PlayerState) {
