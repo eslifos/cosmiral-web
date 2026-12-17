@@ -30,36 +30,67 @@ const player = playbackManager as unknown as { play: (options: { ids: string[], 
 
 const albumCount = (count: number) => (count === 1 ? globalize.translate('MhOneAlbum') : globalize.translate('MhAlbums', count));
 
+/** How many songs of the day are tried to find an artist with a photo and at least three songs. */
+const ARTIST_TRIES = 8;
+
 interface ArtistDay {
     artist: BaseItemDto;
     songs: BaseItemDto[];
     songTotal: number;
     albumTotal: number;
+    /** How their songs are asked for: as the artist of the song, or (when only the albums name them) of the album. */
+    filter: 'artistIds' | 'albumArtistIds';
 }
+
+/** Their five most played songs: as the artist of the song, or else as the artist of the album. */
+const topSongs = async (api: Api, songs: string, artistId: string, signal: AbortSignal) => {
+    const top = 'sortBy=PlayCount,CommunityRating,SortName&sortOrder=Descending&limit=5&enableUserData=true';
+    const asArtist = await get<Items>(api, `${songs}&artistIds=${artistId}&${top}`, signal);
+    if ((asArtist.TotalRecordCount ?? 0) >= 3) return { songsOf: asArtist, filter: 'artistIds' as const };
+    const asAlbumArtist = await get<Items>(api, `${songs}&albumArtistIds=${artistId}&${top}`, signal);
+    return (asAlbumArtist.TotalRecordCount ?? 0) > (asArtist.TotalRecordCount ?? 0) ?
+        { songsOf: asAlbumArtist, filter: 'albumArtistIds' as const } :
+        { songsOf: asArtist, filter: 'artistIds' as const };
+};
 
 /**
  * The artist of the day: one with a photo and at least three songs, the same all day for each listener; "another"
- * moves to the next one.
+ * moves to the next one. It comes from a song of the library picked for the day, not from the list of artists:
+ * most album artists there have a single or two (or no song of their own), and five tries among them could all fail,
+ * leaving no card; through a song, an artist with many songs is the likeliest.
  */
 const useArtistOfTheDay = (api: Api, userId: string, parentId: string, turn: number) => useQuery({
     queryKey: [ 'MusicHub', userId, parentId, 'artist-of-day', dayNumber(), turn ],
     queryFn: async ({ signal }): Promise<ArtistDay | null> => {
-        const base = `/Artists/AlbumArtists?userId=${userId}&parentId=${parentId}&imageTypes=Primary`;
-        const total = (await get<Items>(api, `${base}&limit=0`, signal)).TotalRecordCount ?? 0;
+        const songs = `/Items?userId=${userId}&parentId=${parentId}&recursive=true&includeItemTypes=Audio`;
+        const total = (await get<Items>(api, `${songs}&limit=0`, signal)).TotalRecordCount ?? 0;
         if (!total) return null;
         const start = pick(`${userId}-${dayNumber()}-${turn}`, total);
-        // A few tries: an artist with one or two songs makes a poor artist of the day
-        for (let attempt = 0; attempt < 5; attempt++) {
-            const index = (start + attempt * 7) % total;
-            const artist = (await get<Items>(api, `${base}&sortBy=SortName&startIndex=${index}&limit=1&fields=Genres`, signal)).Items?.[0];
+        const tried = new Set<string>();
+        let fallback: ArtistDay | null = null;
+        for (let attempt = 0; attempt < ARTIST_TRIES; attempt++) {
+            const index = (start + attempt * 7919) % total;
+            const song = (await get<Items>(api, `${songs}&sortBy=SortName&startIndex=${index}&limit=1`, signal)).Items?.[0];
+            const artistId = song?.AlbumArtists?.[0]?.Id;
+            if (!artistId || tried.has(artistId)) continue;
+            tried.add(artistId);
+            const artist = await get<BaseItemDto>(api, `/Items/${artistId}?userId=${userId}`, signal);
             if (!artist?.Id) continue;
-            const songsOf = await get<Items>(api, `/Items?userId=${userId}&parentId=${parentId}&recursive=true&includeItemTypes=Audio&artistIds=${artist.Id}&sortBy=PlayCount,CommunityRating,SortName&sortOrder=Descending&limit=5&enableUserData=true`, signal);
+            const { songsOf, filter } = await topSongs(api, songs, artist.Id, signal);
             const songTotal = songsOf.TotalRecordCount ?? 0;
-            if (songTotal < 3 && attempt < 4) continue;
-            const albums = await get<Items>(api, `/Items?userId=${userId}&parentId=${parentId}&recursive=true&includeItemTypes=MusicAlbum&albumArtistIds=${artist.Id}&limit=0`, signal);
-            return { artist, songs: songsOf.Items ?? [], songTotal, albumTotal: albums.TotalRecordCount ?? 0 };
+            if (!songTotal) continue;
+            const day: ArtistDay = { artist, songs: songsOf.Items ?? [], songTotal, albumTotal: artist.AlbumCount ?? 0, filter };
+            if (songTotal >= 3 && artist.ImageTags?.Primary) {
+                if (!day.albumTotal) {
+                    const albums = await get<Items>(api, `/Items?userId=${userId}&parentId=${parentId}&recursive=true&includeItemTypes=MusicAlbum&albumArtistIds=${artist.Id}&limit=0`, signal);
+                    day.albumTotal = albums.TotalRecordCount ?? 0;
+                }
+                return day;
+            }
+            // Without a photo or with few songs: kept in case no better one turns up
+            fallback ??= day;
         }
-        return null;
+        return fallback;
     },
     enabled: !!api && !!userId,
     staleTime: 6 * 60 * 60 * 1000
@@ -84,14 +115,14 @@ export const ArtistOfTheDay: FC<{
     const onShuffle = useCallback(() => {
         if (!artist?.Id || !serverId) return;
         setShuffling(true);
-        getOnce<Items>(api, `/Items?userId=${userId}&parentId=${parentId}&recursive=true&includeItemTypes=Audio&artistIds=${artist.Id}&sortBy=Random&limit=100`)
+        getOnce<Items>(api, `/Items?userId=${userId}&parentId=${parentId}&recursive=true&includeItemTypes=Audio&${data?.filter ?? 'artistIds'}=${artist.Id}&sortBy=Random&limit=100`)
             .then(found => {
                 const ids = (found.Items ?? []).flatMap(s => (s.Id ? [ s.Id ] : []));
                 return ids.length ? player.play({ ids, serverId }) : undefined;
             })
             .catch(err => console.error('[MusicHub] could not shuffle the artist', err))
             .finally(() => setShuffling(false));
-    }, [ api, userId, parentId, artist, serverId ]);
+    }, [ api, userId, parentId, artist, serverId, data?.filter ]);
     const playSong = useCallback((song: BaseItemDto) => playFrom(songs ?? [], song, serverId), [ songs, serverId ]);
 
     if (!artist || !songs?.length) return null;
