@@ -6,7 +6,8 @@
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-auto-flow: row dense;
-    align-items: start;
+    // The two cards of a row as tall as each other: the shorter one left a dark gap under it
+    align-items: stretch;
     gap: clamp(14px, 1.8vw, 24px);
 
     // Every piece is as wide as the board but the cards in half
