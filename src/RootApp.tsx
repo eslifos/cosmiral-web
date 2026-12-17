@@ -18,7 +18,9 @@ const RootApp = () => (
     <PersistQueryClientProvider
         client={queryClient}
         persistOptions={{
-            buster: __JF_BUILD_VERSION__,
+            // With the commit too: builds made outside a release are all "Release", and the answers kept by an older
+            // build (on TVs that stay open for days) were reused by the new one
+            buster: `${__JF_BUILD_VERSION__}-${__COMMIT_SHA__}`,
             persister
         }}
     >

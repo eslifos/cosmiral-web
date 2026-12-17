@@ -60,7 +60,8 @@ const topSongs = async (api: Api, songs: string, artistId: string, signal: Abort
  * leaving no card; through a song, an artist with many songs is the likeliest.
  */
 const useArtistOfTheDay = (api: Api, userId: string, parentId: string, turn: number) => useQuery({
-    queryKey: [ 'MusicHub', userId, parentId, 'artist-of-day', dayNumber(), turn ],
+    // "by-song": the way of picking changed, so what the old way kept for today is not reused
+    queryKey: [ 'MusicHub', userId, parentId, 'artist-of-day', 'by-song', dayNumber(), turn ],
     queryFn: async ({ signal }): Promise<ArtistDay | null> => {
         const songs = `/Items?userId=${userId}&parentId=${parentId}&recursive=true&includeItemTypes=Audio`;
         const total = (await get<Items>(api, `${songs}&limit=0`, signal)).TotalRecordCount ?? 0;
@@ -93,7 +94,8 @@ const useArtistOfTheDay = (api: Api, userId: string, parentId: string, turn: num
         return fallback;
     },
     enabled: !!api && !!userId,
-    staleTime: 6 * 60 * 60 * 1000
+    // Kept for the day only when there is an artist: with none (the server was busy) it is asked again next time
+    staleTime: query => (query.state.data ? 6 * 60 * 60 * 1000 : 0)
 });
 
 /** The artist of the day, in a card as wide as the screen: their photo, their best songs and what to do with them. */
