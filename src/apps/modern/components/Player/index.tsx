@@ -1412,8 +1412,9 @@ const useTvFocusInside = (rootRef: React.RefObject<HTMLDivElement>) => {
                 lastRect = target.getBoundingClientRect();
                 return;
             }
-            // A menu or a window opened from the player (⋯, the search of lyrics) is over it: the focus is its own
-            if (target.closest('.dialogContainer, .MuiDialog-root, .MuiPopover-root, .MuiModal-root')) return;
+            // A menu or a window opened from the player (⋯, the search of lyrics) or the screen of a song's video is over
+            // it: the focus is its own
+            if (target.closest('.dialogContainer, .MuiDialog-root, .MuiPopover-root, .MuiModal-root, .abp-vs')) return;
             back();
         };
         // A removed element leaves the focus on the body without any event
