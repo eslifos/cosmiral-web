@@ -44,6 +44,7 @@ import { above, across } from './focusAbove';
 import QueuePanel, { type QueueEdit } from './QueuePanel';
 import { songVideoMode } from './songVideoMode';
 import { useSwipeDownToClose } from './swipeDown';
+import VideoScreen from './VideoScreen';
 import { TICKS_PER_MS, clock } from './time';
 import { isLiveRadio, type LiveRadioItem } from '../MusicHub/liveStations';
 import { type DjTalkItem, isDjTalk } from '../../features/dj/api';
@@ -1960,8 +1961,70 @@ const useSongVideo = (api: Api | undefined, state: State, { act, stopAll, sleep,
         if (on && video) songOnly();
     }, [ on, video, songOnly ]);
     const clearVideo = useCallback(() => setVideo(null), []);
+    // Out of the video's screen: the song goes on from where the video was
+    const leave = useCallback(() => {
+        const media = element.current;
+        if (media && video) {
+            const seconds = media.currentTime;
+            act(p => {
+                const limit = durationMs > 1000 ? durationMs - 1000 : 0;
+                pm.seek(Math.min(seconds * 1000, limit) * TICKS_PER_MS, p);
+            });
+        }
+        songOnly();
+    }, [ video, durationMs, act, songOnly ]);
 
-    return { video: shownVideo, on, hasVideo: !!info?.HasVideo, videoChecked: !!info && !info.VideoSearching, onlineVideo: info?.OnlineVideo ?? null, preparing: !!itemId && requested === itemId, element, host, progress, songOnly, onEnded, onError, onProgress, seek, onFullscreen, toggle, watch, onMode, clearVideo };
+    return { video: shownVideo, on, hasVideo: !!info?.HasVideo, videoChecked: !!info && !info.VideoSearching, onlineVideo: info?.OnlineVideo ?? null, preparing: !!itemId && requested === itemId, element, host, progress, songOnly, leave, onEnded, onError, onProgress, seek, onFullscreen, toggle, watch, onMode, clearVideo };
+};
+
+/** Between two songs with video: the screen waits this long for the next one before going back to the player. */
+const VIDEO_SCREEN_GAP_MS = 2500;
+
+/**
+ * A song's video always on the whole screen. Between one video and the next (the songs of "prefer videos") the screen
+ * stays, so it does not flash the player nor give up the full screen; leaving it goes back to the song at once.
+ */
+const useVideoScreen = (video: string | null, leave: () => void) => {
+    // Shown with the video from its first frame (never small in the player first); after it, a moment more
+    const [ linger, setLinger ] = useState(false);
+    const left = useRef(false);
+    const had = useRef(video);
+    useLayoutEffect(() => {
+        const before = had.current;
+        had.current = video;
+        if (video) {
+            left.current = false;
+            setLinger(false);
+        } else if (before && !left.current) {
+            setLinger(true);
+        }
+    }, [ video ]);
+    useEffect(() => {
+        if (!linger) return;
+        const timer = window.setTimeout(() => setLinger(false), VIDEO_SCREEN_GAP_MS);
+        return () => window.clearTimeout(timer);
+    }, [ linger ]);
+    const shown = !!video || linger;
+    // TV: the remote goes back to the player when the screen closes
+    const wasShown = useRef(false);
+    useEffect(() => {
+        if (shown || !wasShown.current) {
+            wasShown.current = shown;
+            return;
+        }
+        wasShown.current = false;
+        if (!layoutManager.tv) return;
+        const focusTimer = window.setTimeout(() => {
+            (document.querySelector<HTMLElement>('.abp [data-tv-autofocus]') ?? document.querySelector<HTMLElement>('.abp-mini'))?.focus({ preventScroll: true });
+        }, 60);
+        return () => window.clearTimeout(focusTimer);
+    }, [ shown ]);
+    const exit = useCallback(() => {
+        left.current = true;
+        setLinger(false);
+        leave();
+    }, [ leave ]);
+    return { shown, exit };
 };
 
 const Player: FC = () => {
@@ -2189,6 +2252,7 @@ const Player: FC = () => {
         paused: !songVideo.progress.playing
     } : state;
     const shownActions: Actions = playingVideo ? { ...actions, onPlayPause: songVideo.toggle } : actions;
+    const videoScreen = useVideoScreen(playingVideo, songVideo.leave);
     const view = api ? describe(api.basePath, shown, book) : null;
     // Something was just asked to play: its bar shows at once, while it starts (over what played before)
     const starting = pendingBar(pending, api, open, location.pathname);
@@ -2197,51 +2261,72 @@ const Player: FC = () => {
 
     // Drawn straight in the page body: inside the app a parent box would clip the fixed full player
     return starting ?? createPortal(
-        open ? (
-            <FullPlayer
-                view={view}
-                state={shown}
-                queue={queue}
-                sleepLabel={sleepText(timer.sleep, timer.sleepAt, view.item.Type === 'Audio')}
-                sleepOn={timer.sleep !== 0}
-                onClose={onClose}
-                onToggleQueue={onToggleQueue}
-                onSeek={onSeek}
-                onSpeed={onSpeed}
-                onSleep={timer.next}
-                onPick={onPick}
-                queueEdit={queueEdit}
-                api={api}
-                engine={playerRef.current}
-                onSeekTo={onSeekTo}
-                hasVideo={songVideo.hasVideo}
-                videoChecked={songVideo.videoChecked}
-                onlineVideo={songVideo.onlineVideo}
-                videoPreparing={songVideo.preparing}
-                videoMode={songVideo.on}
-                videoHost={playingVideo ? songVideo.host : null}
-                onWatch={songVideo.watch}
-                onSongOnly={songVideo.songOnly}
-                onFullscreen={songVideo.onFullscreen}
-                onVideoMode={songVideo.onMode}
-                {...shownActions}
-                {...remoteActions}
-            />
-        ) : (
-            <MiniBar
-                kind={kind}
-                title={view.title}
-                line={view.partLine || view.subtitle}
-                cover={coverOf(api.basePath, view.item, 120)}
-                videoHost={playingVideo ? songVideo.host : null}
-                percent={view.percent}
-                playing={view.playing}
-                canPrev={view.canPrev}
-                canNext={view.canNext}
-                onOpen={onOpen}
-                {...shownActions}
-            />
-        ),
+        <>
+            {open ? (
+                <FullPlayer
+                    view={view}
+                    state={shown}
+                    queue={queue}
+                    sleepLabel={sleepText(timer.sleep, timer.sleepAt, view.item.Type === 'Audio')}
+                    sleepOn={timer.sleep !== 0}
+                    onClose={onClose}
+                    onToggleQueue={onToggleQueue}
+                    onSeek={onSeek}
+                    onSpeed={onSpeed}
+                    onSleep={timer.next}
+                    onPick={onPick}
+                    queueEdit={queueEdit}
+                    api={api}
+                    engine={playerRef.current}
+                    onSeekTo={onSeekTo}
+                    hasVideo={songVideo.hasVideo}
+                    videoChecked={songVideo.videoChecked}
+                    onlineVideo={songVideo.onlineVideo}
+                    videoPreparing={songVideo.preparing}
+                    videoMode={songVideo.on}
+                    videoHost={null}
+                    onWatch={songVideo.watch}
+                    onSongOnly={songVideo.songOnly}
+                    onFullscreen={songVideo.onFullscreen}
+                    onVideoMode={songVideo.onMode}
+                    {...shownActions}
+                    {...remoteActions}
+                />
+            ) : (
+                <MiniBar
+                    kind={kind}
+                    title={view.title}
+                    line={view.partLine || view.subtitle}
+                    cover={coverOf(api.basePath, view.item, 120)}
+                    videoHost={null}
+                    percent={view.percent}
+                    playing={view.playing}
+                    canPrev={view.canPrev}
+                    canNext={view.canNext}
+                    onOpen={onOpen}
+                    {...shownActions}
+                />
+            )}
+            {/* A song's video always on the whole screen, over the player */}
+            {videoScreen.shown && (
+                <VideoScreen
+                    host={songVideo.host}
+                    waiting={!playingVideo}
+                    title={view.title}
+                    subtitle={view.subtitle}
+                    playing={view.playing}
+                    positionMs={shown.positionMs}
+                    durationMs={shown.durationMs}
+                    canPrev={view.canPrev}
+                    canNext={view.canNext}
+                    onPlayPause={shownActions.onPlayPause}
+                    onPrev={actions.onPrev}
+                    onNext={actions.onNext}
+                    onSeek={seekVideo}
+                    onExit={videoScreen.exit}
+                />
+            )}
+        </>,
         document.body
     );
 };
