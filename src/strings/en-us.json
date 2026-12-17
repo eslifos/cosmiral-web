@@ -4513,5 +4513,21 @@
     "DjTestFallbackFail": "Piper did not answer.",
     "DjUsers": "Who hears the DJ",
     "DjUsersHint": "Only these users see the DJ in their music and hear it in their radios. Each one can turn its voice off from the player.",
-    "DjPrivacy": "With Ollama, the natural voice and Piper, what the DJ says is written and read on your own machines: nothing goes to the internet. With Gemini, the names and data of the songs of each talk are sent to Google to write it."
+    "DjPrivacy": "With Ollama, the natural voice and Piper, what the DJ says is written and read on your own machines: nothing goes to the internet. With Gemini, the names and data of the songs of each talk are sent to Google to write it.",
+    "MhArtistOfDay": "Artist of the day",
+    "MhArtistPlayTop": "Their best songs",
+    "MhArtistAnother": "Another artist",
+    "MhOneAlbum": "1 album",
+    "MhAlbums": "{0} albums",
+    "MhRoulette": "Music roulette",
+    "MhRouletteHint": "Not sure what to play? Spin it and let chance pick an album.",
+    "MhRouletteSpin": "Spin",
+    "MhRouletteAgain": "Spin again",
+    "MhNumbers": "Your music in numbers",
+    "MhNumbersSongs": "songs",
+    "MhNumbersAlbums": "albums",
+    "MhNumbersArtists": "artists",
+    "MhNumbersGenres": "genres",
+    "MhNumbersNonstop": "To hear it all without a break you would need about {0} days.",
+    "MhArtistRadios": "Radios of your artists"
 }

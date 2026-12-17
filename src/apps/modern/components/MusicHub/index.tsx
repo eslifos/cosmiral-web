@@ -14,7 +14,8 @@ import { shortRelativeTime } from 'utils/relativeTime';
 import { GenreTile } from '../HomeFeed/FeedWidgets';
 import { get } from '../QuickHome/parts';
 import LikedSongs, { useLikedCount } from './LikedSongs';
-import { imageOf, type Mood, MoodTile, Section } from './hubParts';
+import { ArtistOfTheDay, LibraryNumbers, Roulette } from './Featured';
+import { type CardLook, imageOf, type Mood, MoodTile, Section } from './hubParts';
 import { MusicRow, MusicRows, OnThisDayCard, playFrom } from './MusicRows';
 import { onThisDay } from './onThisDay';
 import { type Mix, type MixKind, MixCard, mixName, playMix, useMixes, useMixSongs } from './Mixes';
@@ -27,6 +28,7 @@ import YearInMusic from './YearInMusic';
 import './musicHub.scss';
 import './mixes.scss';
 import './smartLists.scss';
+import './cards.scss';
 
 interface Items {
     Items?: BaseItemDto[];
@@ -39,6 +41,9 @@ interface MusicPlaylists {
 }
 
 const artistOf = (item: BaseItemDto) => item.AlbumArtist || item.Artists?.[0] || '';
+
+/** The rows of a list in a card of half the width: next to another card, both end about at the same height. */
+const HALF_ROWS = 6;
 
 const useMusicItems = (parentId: string, name: string, query: string, enabled = true, staleTime = 5 * 60 * 1000) => {
     const { api, user } = useApi();
@@ -107,7 +112,7 @@ export const topGenreNames = (played: BaseItemDto[], limit: number) => {
 };
 
 /** A mix shown by its songs: on repeat, rediscover, new releases. */
-const MixSongs: FC<{ api: Api, userId: string, mix?: Mix, serverId?: string | null }> = ({ api, userId, mix, serverId }) => {
+const MixSongs: FC<{ api: Api, userId: string, mix?: Mix, serverId?: string | null, look: CardLook }> = ({ api, userId, mix, serverId, look }) => {
     const { data: songs } = useMixSongs(api, userId, mix?.Id);
     const onPlayAll = useCallback(() => {
         if (mix) playMix(mix, serverId);
@@ -115,10 +120,10 @@ const MixSongs: FC<{ api: Api, userId: string, mix?: Mix, serverId?: string | nu
     const playSong = useCallback((song: BaseItemDto) => playFrom(songs ?? [], song, serverId), [ songs, serverId ]);
     if (!mix || !songs?.length) return null;
     return (
-        <Section title={mixName(mix)}>
+        <Section title={mixName(mix)} look={look} half>
             <button type='button' className='rh-chip mx-play-all' onClick={onPlayAll}>▶ {globalize.translate('HeaderPlayAll')}</button>
             <MusicRows>
-                {songs.slice(0, 8).map(song => <MusicRow key={song.Id} api={api} item={song} serverId={serverId ?? undefined} lines={[ artistOf(song) ]} onPlay={playSong} />)}
+                {songs.slice(0, HALF_ROWS).map(song => <MusicRow key={song.Id} api={api} item={song} serverId={serverId ?? undefined} lines={[ artistOf(song) ]} onPlay={playSong} />)}
             </MusicRows>
         </Section>
     );
@@ -227,106 +232,117 @@ const MusicHub: FC<{ parentId: string, name: string }> = ({ parentId, name }) =>
                 </div>
             </header>
 
-            {/* The first sections wait for what they show: appearing one by one, they pushed down what was read */}
-            {!ready && <div className='mh-wait' aria-busy='true' aria-label={globalize.translate('MhLoading')} role='status' />}
-            {ready && ownMixes.length > 0 && (
-                <Section title={globalize.translate('MhMixesForYou')}>
-                    <div className='mh-row focuscontainer-x'>{ownMixes.map(m => <MixCard key={m.Id} api={api} mix={m} serverId={serverId} />)}</div>
-                </Section>
-            )}
+            {/* The cards: some as wide as the screen, others in two columns on wide screens (one on phones) */}
+            <div className='mh-board'>
+                {/* The first cards wait for what they show: appearing one by one, they pushed down what was read */}
+                {!ready && <div className='mh-wait' aria-busy='true' aria-label={globalize.translate('MhLoading')} role='status' />}
+                {ready && ownMixes.length > 0 && (
+                    <Section title={globalize.translate('MhMixesForYou')} look='disco'>
+                        <div className='mh-row focuscontainer-x'>{ownMixes.map(m => <MixCard key={m.Id} api={api} mix={m} serverId={serverId} />)}</div>
+                    </Section>
+                )}
 
-            {ready && lately.length > 0 && (
-                <Section title={globalize.translate('MhRecentlyPlayed')}>
-                    <MusicRows>
-                        {lately.map(i => <MusicRow key={i.Id} api={api} item={i} serverId={serverId} lines={[ artistOf(i), shortRelativeTime(i.UserData?.LastPlayedDate) ]} />)}
-                    </MusicRows>
-                </Section>
-            )}
+                {ready && <ArtistOfTheDay api={api} userId={user.Id} parentId={parentId} serverId={serverId} busy={busy} onStart={onStart} />}
 
-            {/* The year of the listener, once they played music this year */}
-            <YearInMusic api={api} userId={user.Id} serverId={serverId} />
+                {ready && lately.length > 0 && (
+                    <Section title={globalize.translate('MhRecentlyPlayed')} look='ocean' half>
+                        <MusicRows>
+                            {lately.slice(0, HALF_ROWS).map(i => <MusicRow key={i.Id} api={api} item={i} serverId={serverId} lines={[ artistOf(i), shortRelativeTime(i.UserData?.LastPlayedDate) ]} />)}
+                        </MusicRows>
+                    </Section>
+                )}
 
-            {!!recent?.length && (
-                <Section title={globalize.translate('MhRecentlyAdded')} more={tab(0)}>
-                    <MusicRows>
-                        {recent.slice(0, 8).map(i => <MusicRow key={i.Id} api={api} item={i} serverId={serverId} lines={[ artistOf(i) ]} />)}
-                    </MusicRows>
-                </Section>
-            )}
+                {ready && !!recent?.length && (
+                    <Section title={globalize.translate('MhRecentlyAdded')} more={tab(0)} look='sunset' half>
+                        <MusicRows>
+                            {recent.slice(0, HALF_ROWS).map(i => <MusicRow key={i.Id} api={api} item={i} serverId={serverId} lines={[ artistOf(i) ]} />)}
+                        </MusicRows>
+                    </Section>
+                )}
 
-            {anniversaries.length > 0 && (
-                <Section title={globalize.translate('MhOnThisDay')}>
-                    <div className='mh-otds focuscontainer-x'>
-                        {anniversaries.map(a => <OnThisDayCard key={a.album.Id} api={api} item={a.album} serverId={serverId} years={a.years} />)}
+                {/* The year of the listener, once they played music this year */}
+                <YearInMusic api={api} userId={user.Id} serverId={serverId} />
+
+                <Roulette api={api} userId={user.Id} parentId={parentId} serverId={serverId} />
+                <LibraryNumbers api={api} userId={user.Id} parentId={parentId} />
+
+                {anniversaries.length > 0 && (
+                    <Section title={globalize.translate('MhOnThisDay')} look='gold' half>
+                        <div className='mh-otds focuscontainer-x'>
+                            {anniversaries.map(a => <OnThisDayCard key={a.album.Id} api={api} item={a.album} serverId={serverId} years={a.years} />)}
+                        </div>
+                    </Section>
+                )}
+
+                {!!playlists?.length && (
+                    <Section title={globalize.translate('MhRecentPlaylists')} more={tab(4)} look='grape' half>
+                        <MusicRows>
+                            {playlists.slice(0, HALF_ROWS).map(i => <MusicRow key={i.Id} api={api} item={i} serverId={serverId} lines={[ minutesOf(i) ]} />)}
+                        </MusicRows>
+                    </Section>
+                )}
+
+                {/* Drawn once its cards are known: added later, the browser would keep the row on its last card */}
+                {!likedPending && !smartPending && (
+                    <Section title={globalize.translate('MhSmartListsTitle')} look='night'>
+                        <div className='mh-row focuscontainer-x'>
+                            {!!liked && <LikedSongs compact />}
+                            {smartLists?.map(i => <SmartListCard key={i.List.Id} api={api} info={i} serverId={serverId} onEdit={setEditing} />)}
+                            <NewSmartList onNew={onNewSmart} />
+                        </div>
+                    </Section>
+                )}
+
+                {!!recommended?.length && (
+                    <Section title={globalize.translate('MhRecommendedPlaylists')} look='berry' half>
+                        <MusicRows>
+                            {recommended.slice(0, HALF_ROWS).map(r => <MusicRow key={r.Item.Id} api={api} item={r.Item} serverId={serverId} lines={[ r.OwnerName ? globalize.translate('MhByOwner', r.OwnerName) : '', minutesOf(r.Item) ]} />)}
+                        </MusicRows>
+                    </Section>
+                )}
+
+                {!!topGenre && !!moreOfGenre?.length && (
+                    <Section title={globalize.translate('MhMoreIn', topGenre)} look='fire' half>
+                        <MusicRows>
+                            {moreOfGenre.slice(0, HALF_ROWS).map(i => <MusicRow key={i.Id} api={api} item={i} serverId={serverId} lines={[ artistOf(i) ]} />)}
+                        </MusicRows>
+                    </Section>
+                )}
+
+                <Section title={globalize.translate('MhStations')} more={tab(8)} look='sky'>
+                    {!!moods?.length && (
+                        <div className='mh-moods focuscontainer-x'>{moods.map((m, i) => <MoodTile key={m.Key} mood={m} index={i} busy={busy} onPlay={onMood} />)}</div>
+                    )}
+                    {!!artists?.length && (
+                        <>
+                            <h3 className='mh-subhead'>{globalize.translate('MhArtistRadios')}</h3>
+                            <div className='mh-row focuscontainer-x'>{artists.map(a => <ArtistRadio key={a.Id} api={api} artist={a} busy={busy} onStart={onStart} />)}</div>
+                        </>
+                    )}
+                    <div className='mh-row-after'>
+                        <TimeTravelChips busy={busy} onStart={onStart} />
                     </div>
                 </Section>
-            )}
 
-            {!!playlists?.length && (
-                <Section title={globalize.translate('MhRecentPlaylists')} more={tab(4)}>
-                    <MusicRows>
-                        {playlists.slice(0, 8).map(i => <MusicRow key={i.Id} api={api} item={i} serverId={serverId} lines={[ minutesOf(i) ]} />)}
-                    </MusicRows>
-                </Section>
-            )}
+                <MixSongs api={api} userId={user.Id} mix={mixOf('OnRepeat')} serverId={serverId} look='mint' />
+                <MixSongs api={api} userId={user.Id} mix={mixOf('Rediscover')} serverId={serverId} look='sunset' />
+                <MixSongs api={api} userId={user.Id} mix={mixOf('NewReleases')} serverId={serverId} look='ocean' />
 
-            {/* Drawn once its cards are known: added later, the browser would keep the row on its last card */}
-            {!likedPending && !smartPending && (
-                <Section title={globalize.translate('MhSmartListsTitle')}>
-                    <div className='mh-row focuscontainer-x'>
-                        {!!liked && <LikedSongs compact />}
-                        {smartLists?.map(i => <SmartListCard key={i.List.Id} api={api} info={i} serverId={serverId} onEdit={setEditing} />)}
-                        <NewSmartList onNew={onNewSmart} />
-                    </div>
-                </Section>
-            )}
+                {history.length > 0 && (
+                    <Section title={globalize.translate('MhHistory')} look='grape' half>
+                        <MusicRows>
+                            {history.slice(0, HALF_ROWS).map(s => <MusicRow key={s.Id} api={api} item={s} serverId={serverId} lines={[ artistOf(s) ]} onPlay={playHistory} />)}
+                        </MusicRows>
+                    </Section>
+                )}
 
-            {!!recommended?.length && (
-                <Section title={globalize.translate('MhRecommendedPlaylists')}>
-                    <MusicRows>
-                        {recommended.slice(0, 8).map(r => <MusicRow key={r.Item.Id} api={api} item={r.Item} serverId={serverId} lines={[ r.OwnerName ? globalize.translate('MhByOwner', r.OwnerName) : '', minutesOf(r.Item) ]} />)}
-                    </MusicRows>
-                </Section>
-            )}
+                {!!mainGenres?.length && (
+                    <Section title={globalize.translate('MhTopGenres')} look='berry'>
+                        <div className='mh-row mh-genres focuscontainer-x'>{mainGenres.map(g => <GenreTile key={g.Id} genre={g} parentId={parentId} />)}</div>
+                    </Section>
+                )}
+            </div>
             {editing && <SmartListEditor api={api} userId={user.Id} list={editing === 'new' ? undefined : editing} onClose={onCloseSmart} />}
-
-            <Section title={globalize.translate('MhStations')} more={tab(8)}>
-                {!!moods?.length && (
-                    <div className='mh-moods focuscontainer-x'>{moods.map((m, i) => <MoodTile key={m.Key} mood={m} index={i} busy={busy} onPlay={onMood} />)}</div>
-                )}
-                {!!artists?.length && (
-                    <div className='mh-row mh-row-after focuscontainer-x'>{artists.map(a => <ArtistRadio key={a.Id} api={api} artist={a} busy={busy} onStart={onStart} />)}</div>
-                )}
-                <div className='mh-row-after'>
-                    <TimeTravelChips busy={busy} onStart={onStart} />
-                </div>
-            </Section>
-
-            {!!topGenre && !!moreOfGenre?.length && (
-                <Section title={globalize.translate('MhMoreIn', topGenre)}>
-                    <MusicRows>
-                        {moreOfGenre.map(i => <MusicRow key={i.Id} api={api} item={i} serverId={serverId} lines={[ artistOf(i) ]} />)}
-                    </MusicRows>
-                </Section>
-            )}
-
-            <MixSongs api={api} userId={user.Id} mix={mixOf('OnRepeat')} serverId={serverId} />
-            <MixSongs api={api} userId={user.Id} mix={mixOf('Rediscover')} serverId={serverId} />
-            <MixSongs api={api} userId={user.Id} mix={mixOf('NewReleases')} serverId={serverId} />
-
-            {history.length > 0 && (
-                <Section title={globalize.translate('MhHistory')}>
-                    <MusicRows>
-                        {history.map(s => <MusicRow key={s.Id} api={api} item={s} serverId={serverId} lines={[ artistOf(s) ]} onPlay={playHistory} />)}
-                    </MusicRows>
-                </Section>
-            )}
-
-            {!!mainGenres?.length && (
-                <Section title={globalize.translate('MhTopGenres')}>
-                    <div className='mh-row mh-genres focuscontainer-x'>{mainGenres.map(g => <GenreTile key={g.Id} genre={g} parentId={parentId} />)}</div>
-                </Section>
-            )}
         </div>
     );
 };

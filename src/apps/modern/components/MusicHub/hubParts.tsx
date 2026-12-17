@@ -31,8 +31,33 @@ export const imageOf = (api: Api, item: BaseItemDto, width = 320) => {
     return undefined;
 };
 
-/** A section comes in when it reaches the screen; with `more`, its title leads to everything it has. */
-export const Section: FC<{ title: string, more?: string, children: ReactNode }> = ({ title, more, children }) => {
+/**
+ * The backgrounds of the cards of the start of Music: a gradient (dark enough for white text) and a big emoji in a
+ * corner.
+ */
+export const CARD_LOOKS = {
+    spotlight: { colors: '#2a0f3d, #57206e 45%, #b8325f', emoji: '🎤' },
+    sunset: { colors: '#3b0f2e, #8a2348 50%, #c9503a', emoji: '🌅' },
+    ocean: { colors: '#06213f, #0b4d7a 50%, #13879a', emoji: '🎧' },
+    grape: { colors: '#1d1240, #4a2387 50%, #7539b4', emoji: '🎹' },
+    candy: { colors: '#3d0b35, #93205f 50%, #d2533f', emoji: '🎰' },
+    lime: { colors: '#0c2a26, #135f4c 50%, #3f7f22', emoji: '📊' },
+    fire: { colors: '#2b0b0b, #7d1b1b 50%, #c4521f', emoji: '🔥' },
+    night: { colors: '#0b1026, #1e2a5e 50%, #34449a', emoji: '🌙' },
+    mint: { colors: '#082b2b, #0f6363 50%, #1f8f80', emoji: '🎸' },
+    gold: { colors: '#2a1a05, #6e420c 50%, #a8741a', emoji: '⭐' },
+    berry: { colors: '#2a0820, #651249 50%, #a8174f', emoji: '💿' },
+    sky: { colors: '#0a1d3a, #1d4891 50%, #2f7fc0', emoji: '🎺' },
+    disco: { colors: '#160b2e, #3f1a7a 50%, #a12a8c', emoji: '🪩' }
+} as const;
+
+export type CardLook = keyof typeof CARD_LOOKS;
+
+/**
+ * A section comes in when it reaches the screen; with `more`, its title leads to everything it has. With `look` it is a
+ * card with its own background (the start of Music); `half` puts it in a column next to another one on wide screens.
+ */
+export const Section: FC<{ title: string, more?: string, look?: CardLook, half?: boolean, children: ReactNode }> = ({ title, more, look, half, children }) => {
     const box = useRef<HTMLElement>(null);
     const [ shown, setShown ] = useState(false);
     useEffect(() => {
@@ -50,8 +75,11 @@ export const Section: FC<{ title: string, more?: string, children: ReactNode }> 
         observer.observe(element);
         return () => observer.disconnect();
     }, []);
+    const card = look ? CARD_LOOKS[look] : undefined;
+    const classes = [ 'mh-section', 'mh-reveal', shown && 'is-in', card && `mh-card is-${look}`, half && 'is-half' ].filter(Boolean).join(' ');
+    const style = card ? { '--mh-card-bg': `linear-gradient(135deg, ${card.colors})`, '--mh-card-emoji': `"${card.emoji}"` } as React.CSSProperties : undefined;
     return (
-        <section ref={box} className={shown ? 'mh-section mh-reveal is-in' : 'mh-section mh-reveal'}>
+        <section ref={box} className={classes} style={style}>
             {more ? (
                 <a className='mh-section-head' href={more}>
                     <h2>{title}</h2>
