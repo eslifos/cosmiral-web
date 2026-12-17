@@ -4,7 +4,7 @@
  */
 import type { Api } from '@jellyfin/sdk';
 import type { BaseItemDto } from '@jellyfin/sdk/lib/generated-client/models/base-item-dto';
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import React, { type FC, useCallback, useMemo, useState } from 'react';
 
 import { playbackManager } from 'components/playback/playbackmanager';
@@ -94,6 +94,8 @@ const useArtistOfTheDay = (api: Api, userId: string, parentId: string, turn: num
         return fallback;
     },
     enabled: !!api && !!userId,
+    // "Another artist" keeps the card (and the focus of the remote on its button) while the next one comes
+    placeholderData: keepPreviousData,
     // Kept for the day only when there is an artist: with none (the server was busy) it is asked again next time
     staleTime: query => (query.state.data ? 6 * 60 * 60 * 1000 : 0)
 });
@@ -109,13 +111,13 @@ export const ArtistOfTheDay: FC<{
     const songs = data?.songs;
     const onAnother = useCallback(() => setTurn(t => t + 1), []);
     const onRadio = useCallback(() => {
-        if (artist?.Id) onStart({ kind: 'artist', seedId: artist.Id, title: globalize.translate('MhRadioOf', artist.Name ?? '') });
-    }, [ artist, onStart ]);
+        if (artist?.Id && !busy) onStart({ kind: 'artist', seedId: artist.Id, title: globalize.translate('MhRadioOf', artist.Name ?? '') });
+    }, [ artist, busy, onStart ]);
     const onPlayTop = useCallback(() => {
         if (songs?.length) playFrom(songs, songs[0], serverId);
     }, [ songs, serverId ]);
     const onShuffle = useCallback(() => {
-        if (!artist?.Id || !serverId) return;
+        if (!artist?.Id || !serverId || shuffling) return;
         setShuffling(true);
         getOnce<Items>(api, `/Items?userId=${userId}&parentId=${parentId}&recursive=true&includeItemTypes=Audio&${data?.filter ?? 'artistIds'}=${artist.Id}&sortBy=Random&limit=100`)
             .then(found => {
@@ -124,7 +126,7 @@ export const ArtistOfTheDay: FC<{
             })
             .catch(err => console.error('[MusicHub] could not shuffle the artist', err))
             .finally(() => setShuffling(false));
-    }, [ api, userId, parentId, artist, serverId, data?.filter ]);
+    }, [ api, userId, parentId, artist, serverId, data?.filter, shuffling ]);
     const playSong = useCallback((song: BaseItemDto) => playFrom(songs ?? [], song, serverId), [ songs, serverId ]);
 
     if (!artist || !songs?.length) return null;
@@ -143,10 +145,11 @@ export const ArtistOfTheDay: FC<{
                         <a className='mh-aotd-name' href={href(artist, serverId ?? undefined)}>{artist.Name}</a>
                         <span>{[ songCount(data.songTotal), albumCount(data.albumTotal), genres ].filter(Boolean).join(' · ')}</span>
                     </div>
+                    {/* Busy buttons say so (aria-disabled) instead of disabled: a disabled button loses the focus of the remote */}
                     <div className='rh-chips mh-aotd-actions focuscontainer-x'>
                         <button type='button' className='rh-chip is-bright' onClick={onPlayTop}>▶ {globalize.translate('MhArtistPlayTop')}</button>
-                        <button type='button' className='rh-chip' onClick={onRadio} disabled={busy}>📻 {globalize.translate('MhRadioOf', artist.Name ?? '')}</button>
-                        <button type='button' className='rh-chip' onClick={onShuffle} disabled={shuffling}>🔀 {globalize.translate('Shuffle')}</button>
+                        <button type='button' className='rh-chip' onClick={onRadio} aria-disabled={busy}>📻 {globalize.translate('MhRadioOf', artist.Name ?? '')}</button>
+                        <button type='button' className='rh-chip' onClick={onShuffle} aria-disabled={shuffling}>🔀 {globalize.translate('Shuffle')}</button>
                         <button type='button' className='rh-chip' onClick={onAnother}>🎲 {globalize.translate('MhArtistAnother')}</button>
                     </div>
                 </div>
@@ -163,6 +166,7 @@ export const Roulette: FC<{ api: Api, userId: string, parentId: string, serverId
     const [ album, setAlbum ] = useState<BaseItemDto | null>(null);
     const [ spinning, setSpinning ] = useState(false);
     const onSpin = useCallback(() => {
+        if (spinning) return;
         setSpinning(true);
         // The record turns a moment even when the answer comes at once: the fun is in the wait
         const wait = new Promise(resolve => setTimeout(resolve, 1100));
@@ -173,7 +177,7 @@ export const Roulette: FC<{ api: Api, userId: string, parentId: string, serverId
             })
             .catch(err => console.error('[MusicHub] the roulette could not pick', err))
             .finally(() => setSpinning(false));
-    }, [ api, userId, parentId ]);
+    }, [ api, userId, parentId, spinning ]);
     const onPlay = useCallback(() => {
         if (album?.Id && serverId) player.play({ ids: [ album.Id ], serverId }).catch(err => console.error('[MusicHub] could not play', err));
     }, [ album, serverId ]);
@@ -193,7 +197,7 @@ export const Roulette: FC<{ api: Api, userId: string, parentId: string, serverId
                     ) : <span>{globalize.translate('MhRouletteHint')}</span>}
                     <div className='rh-chips focuscontainer-x'>
                         {album && !spinning && <button type='button' className='rh-chip is-bright' onClick={onPlay}>▶ {globalize.translate('Play')}</button>}
-                        <button type='button' className='rh-chip' onClick={onSpin} disabled={spinning}>
+                        <button type='button' className='rh-chip' onClick={onSpin} aria-disabled={spinning}>
                             🎰 {globalize.translate(album ? 'MhRouletteAgain' : 'MhRouletteSpin')}
                         </button>
                     </div>

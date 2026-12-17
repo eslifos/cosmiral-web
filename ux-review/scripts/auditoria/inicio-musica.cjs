@@ -76,9 +76,12 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
             const nombre = page.locator('.mh-aotd-name');
             if (await nombre.count()) {
                 const antes = await nombre.textContent();
-                await page.locator('.mh-aotd-actions .rh-chip').last().click();
+                // Con el teclado, como el control: el foco debe quedarse en el botón mientras llega el siguiente
+                await page.locator('.mh-aotd-actions .rh-chip').last().focus();
+                await page.keyboard.press('Enter');
                 await page.waitForFunction(a => document.querySelector('.mh-aotd-name')?.textContent !== a, antes, { timeout: 15000 }).catch(() => {});
                 r.otroArtista = (await nombre.textContent()) !== antes;
+                r.focoSigueEnOtro = await page.evaluate(() => document.activeElement === document.querySelector('.mh-aotd-actions .rh-chip:last-child'));
             }
 
             if (perfil.grupo === 'tv') {

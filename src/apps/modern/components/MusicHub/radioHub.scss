@@ -109,7 +109,9 @@
         outline-offset: 2px;
     }
 
-    &:disabled {
+    // aria-disabled: busy, but it keeps the focus of the remote (a disabled button loses it)
+    &:disabled,
+    &[aria-disabled='true'] {
         opacity: 0.6;
         cursor: progress;
     }
