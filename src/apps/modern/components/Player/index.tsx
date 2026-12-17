@@ -1962,18 +1962,26 @@ const useSongVideo = (api: Api | undefined, state: State, { act, stopAll, sleep,
         if (on && video) songOnly();
     }, [ on, video, songOnly ]);
     const clearVideo = useCallback(() => setVideo(null), []);
-    // Out of the video's screen: the song goes on from where the video was
+    // Out of the video's screen: the song goes on from where the video was (it stays paused if the video was)
     const leave = useCallback(() => {
         const media = element.current;
-        if (media && video) {
-            const seconds = media.currentTime;
-            act(p => {
-                const limit = durationMs > 1000 ? durationMs - 1000 : 0;
-                pm.seek(Math.min(seconds * 1000, limit) * TICKS_PER_MS, p);
-            });
+        if (!media || !video) {
+            songOnly();
+            return;
         }
-        songOnly();
-    }, [ video, durationMs, act, songOnly ]);
+        const seconds = media.currentTime;
+        const wasPaused = media.paused;
+        act(p => {
+            const limit = durationMs > 1000 ? durationMs - 1000 : 0;
+            pm.seek(Math.min(seconds * 1000, limit) * TICKS_PER_MS, p);
+        });
+        if (!wasPaused) {
+            songOnly();
+            return;
+        }
+        declined.current = itemId;
+        setVideo(null);
+    }, [ video, itemId, durationMs, act, songOnly ]);
 
     return { video: shownVideo, on, hasVideo: !!info?.HasVideo, videoChecked: !!info && !info.VideoSearching, onlineVideo: info?.OnlineVideo ?? null, preparing: !!itemId && requested === itemId, element, host, progress, songOnly, leave, onEnded, onError, onProgress, seek, onFullscreen, toggle, watch, onMode, clearVideo };
 };
