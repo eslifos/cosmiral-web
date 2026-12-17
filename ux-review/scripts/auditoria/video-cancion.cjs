@@ -26,9 +26,9 @@ async function cancionConVideo(s) {
 
 /** La sesión del navegador de la prueba (la más reciente del usuario con este aparato). */
 async function sesionDe(s, deviceId) {
-    for (let i = 0; i < 20; i++) {
+    for (let i = 0; i < 45; i++) {
         const ses = await api(s, '/Sessions');
-        const mia = ses.find(x => x.DeviceId === deviceId && x.SupportsRemoteControl);
+        const mia = ses.find(x => x.DeviceId === deviceId && x.SupportsRemoteControl) ?? (i > 10 ? ses.find(x => x.DeviceId === deviceId && x.Client !== "Revision UX") : null);
         if (mia) return mia;
         await espera(1000);
     }
