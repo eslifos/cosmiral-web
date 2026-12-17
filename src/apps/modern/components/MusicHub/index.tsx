@@ -15,7 +15,7 @@ import { GenreTile } from '../HomeFeed/FeedWidgets';
 import { get } from '../QuickHome/parts';
 import LikedSongs, { useLikedCount } from './LikedSongs';
 import { ArtistOfTheDay, LibraryNumbers, Roulette } from './Featured';
-import { type CardLook, imageOf, type Mood, MoodTile, Section } from './hubParts';
+import { type CardLook, imageOf, type Mood, MoodTile, Section, useLoneHalf } from './hubParts';
 import { MusicRow, MusicRows, OnThisDayCard, playFrom } from './MusicRows';
 import { onThisDay } from './onThisDay';
 import { type Mix, type MixKind, MixCard, mixName, playMix, useMixes, useMixSongs } from './Mixes';
@@ -139,6 +139,7 @@ const MusicHub: FC<{ parentId: string, name: string }> = ({ parentId, name }) =>
     const { api, user, __legacyApiClient__: legacy } = useApi();
     const serverId = legacy?.serverId();
     const [ busy, setBusy ] = useState(false);
+    const board = useLoneHalf();
     const album = 'includeItemTypes=MusicAlbum&fields=PrimaryImageAspectRatio';
 
     const { data: played } = useMusicItems(parentId, 'played', 'includeItemTypes=Audio&filters=IsPlayed&sortBy=DatePlayed&sortOrder=Descending&limit=200&fields=Genres');
@@ -233,7 +234,7 @@ const MusicHub: FC<{ parentId: string, name: string }> = ({ parentId, name }) =>
             </header>
 
             {/* The cards: some as wide as the screen, others in two columns on wide screens (one on phones) */}
-            <div className='mh-board'>
+            <div className='mh-board' ref={board}>
                 {/* The first cards wait for what they show: appearing one by one, they pushed down what was read */}
                 {!ready && <div className='mh-wait' aria-busy='true' aria-label={globalize.translate('MhLoading')} role='status' />}
                 {ready && ownMixes.length > 0 && (

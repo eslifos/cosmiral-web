@@ -57,6 +57,30 @@ export type CardLook = keyof typeof CARD_LOOKS;
  * A section comes in when it reaches the screen; with `more`, its title leads to everything it has. With `look` it is a
  * card with its own background (the start of Music); `half` puts it in a column next to another one on wide screens.
  */
+/**
+ * Half cards go two by two; when an odd one is left (a section with nothing to show does not appear), the last one
+ * takes the whole width, so no row ends with an empty half.
+ */
+export const useLoneHalf = () => {
+    const watching = useRef<MutationObserver | null>(null);
+    useEffect(() => () => watching.current?.disconnect(), []);
+    // A function ref: the board appears only once the user and the server are known
+    return useCallback((element: HTMLDivElement | null) => {
+        watching.current?.disconnect();
+        watching.current = null;
+        if (!element) return;
+        const mark = () => {
+            const halves = [ ...element.children ].filter(c => c.classList.contains('is-half'));
+            halves.forEach((c, i) => {
+                c.toggleAttribute('data-alone', halves.length % 2 === 1 && i === halves.length - 1);
+            });
+        };
+        mark();
+        watching.current = new MutationObserver(mark);
+        watching.current.observe(element, { childList: true });
+    }, []);
+};
+
 export const Section: FC<{ title: string, more?: string, look?: CardLook, half?: boolean, children: ReactNode }> = ({ title, more, look, half, children }) => {
     const box = useRef<HTMLElement>(null);
     const [ shown, setShown ] = useState(false);
