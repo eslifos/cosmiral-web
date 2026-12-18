@@ -3481,7 +3481,7 @@
     "Top10Subtitle": "Choose how the movies and series top 10 is built: a general one and, if you want, one of its own for each library.",
     "Top10Auto": "Automatic",
     "Top10Manual": "Manual",
-    "Top10AutoHelp": "Built automatically every 30 minutes from what people are watching right now (TMDb trending this week and today, and popular titles), using only titles in your libraries.",
+    "Top10AutoHelp": "Built automatically from what people are watching right now (TMDb trending this week and today, and popular titles), using only titles in your libraries. The home screen picks it up every 3 hours, when the task that prepares the home page runs.",
     "Top10CurrentAuto": "Current automatic top 10",
     "Top10Empty": "No titles yet.",
     "Top10YourList": "Your top 10 ({0} of {1})",

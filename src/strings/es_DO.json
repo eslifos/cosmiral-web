@@ -3481,7 +3481,7 @@
     "Top10Subtitle": "Elige cómo se arma el Top 10 de películas y series: uno general y, si quieres, uno propio para cada biblioteca.",
     "Top10Auto": "Automático",
     "Top10Manual": "Manual",
-    "Top10AutoHelp": "Se arma solo cada 30 minutos con lo que más se está viendo (tendencias de TMDb de la semana y del día, y lo más popular), usando solo títulos que tienes en tus bibliotecas.",
+    "Top10AutoHelp": "Se arma solo con lo que más se está viendo (tendencias de TMDb de la semana y del día, y lo más popular), usando solo títulos que tienes en tus bibliotecas. El inicio lo toma cada 3 horas, cuando corre la tarea de preparar el inicio.",
     "Top10CurrentAuto": "Top 10 automático actual",
     "Top10Empty": "Todavía no hay títulos.",
     "Top10YourList": "Tu Top 10 ({0} de {1})",
