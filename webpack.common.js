@@ -135,7 +135,9 @@ const config = {
                 return '[base]';
             }
             if (pathData.filename.startsWith('assets/') || pathData.filename.startsWith('themes/')) {
-                return '[path][base][query]';
+                // Same file name, with a fingerprint of the content in the address: when an image changes (a new logo)
+                // the TV and the phone stop using the copy they keep
+                return '[path][base]?v=[contenthash:8]';
             }
             return '[name].[hash][ext][query]';
         },
