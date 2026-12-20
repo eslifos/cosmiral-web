@@ -19,7 +19,33 @@ const ACTIVE_CLASS = 'appVideoActive';
 /** The page shows the picture under it: no background of its own while the video plays. */
 const STYLE = `html.${ACTIVE_CLASS}, html.${ACTIVE_CLASS} body, html.${ACTIVE_CLASS} .backgroundContainer,
 html.${ACTIVE_CLASS} #videoOsdPage, html.${ACTIVE_CLASS} .skinBody { background: transparent !important; }
-html.${ACTIVE_CLASS} .backdropContainer { display: none !important; }`;
+html.${ACTIVE_CLASS} .backdropContainer { display: none !important; }
+.appVideoPoster { position: fixed; inset: 0; z-index: 1000; background: #000 center / cover no-repeat; transition: opacity 300ms ease-out; }
+.appVideoPoster::after { content: ''; position: absolute; inset: 0; background: linear-gradient(to top, rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0.15)); }
+.appVideoPoster-out { opacity: 0; }`;
+
+/**
+ * While the app opens the video (a second or more on the TV), the picture of the program covers the screen, like the
+ * web's player: without it the page behind stayed in front until the first frame.
+ */
+function showPoster(url) {
+    hidePoster(true);
+    const poster = document.createElement('div');
+    poster.className = 'appVideoPoster';
+    if (url) poster.style.backgroundImage = `url("${String(url).replace(/"/g, '%22')}")`;
+    document.body.appendChild(poster);
+}
+
+function hidePoster(now = false) {
+    const poster = document.querySelector('.appVideoPoster');
+    if (!poster) return;
+    if (now) {
+        poster.remove();
+        return;
+    }
+    poster.classList.add('appVideoPoster-out');
+    setTimeout(() => poster.remove(), 350);
+}
 
 const SUBTITLE_MIME = {
     srt: 'application/x-subrip',
@@ -105,7 +131,10 @@ export class AppVideoPlayer {
         this.#duration = (options.mediaSource?.RunTimeTicks || 0) / 10000;
         this.#paused = false;
         this.#rate = 1;
-        if (options.fullscreen) loading.show();
+        if (options.fullscreen) {
+            showPoster(options.backdropUrl);
+            loading.show();
+        }
         document.documentElement.classList.add(ACTIVE_CLASS);
 
         const mediaSource = options.mediaSource || {};
@@ -158,6 +187,7 @@ export class AppVideoPlayer {
             case 'error':
                 console.error(`[appVideoPlayer] playback failed: ${event.code} ${event.message}`);
                 loading.hide();
+                hidePoster(true);
                 Events.trigger(this, 'error', [{
                     type: /NETWORK|HTTP|IO_/.test(event.code || '') ? MediaError.NETWORK_ERROR : MediaError.MEDIA_DECODE_ERROR
                 }]);
@@ -175,7 +205,12 @@ export class AppVideoPlayer {
         if (state.playing && !this.#started) {
             this.#started = true;
             loading.hide();
-            if (this.#options?.fullscreen) appRouter.showVideoOsd();
+            if (this.#options?.fullscreen) {
+                // The picture goes once the player's screen is in front
+                Promise.resolve(appRouter.showVideoOsd()).finally(() => hidePoster());
+            } else {
+                hidePoster();
+            }
             Events.trigger(this, 'playing');
         }
 
@@ -189,6 +224,7 @@ export class AppVideoPlayer {
 
     /** The end of the video (or a stop): the web goes on to the next one or leaves its player. */
     #ended() {
+        hidePoster(true);
         const src = this.#src;
         this.#src = null;
         this.#options = null;
@@ -211,6 +247,7 @@ export class AppVideoPlayer {
     destroy() {
         document.documentElement.classList.remove(ACTIVE_CLASS);
         loading.hide();
+        hidePoster(true);
         native()?.stop();
     }
 
