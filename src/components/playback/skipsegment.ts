@@ -115,6 +115,8 @@ class SkipSegment extends PlaybackSubscriber {
                     if (this.currentSegment?.EndTicks) {
                         if (time < this.currentSegment.EndTicks - TICKS_PER_SECOND) {
                             this.playbackManager.seek(this.currentSegment.EndTicks);
+                            // On TV the OK that opened the controls also paused: skipping goes on playing
+                            if (this.playbackManager.paused()) this.playbackManager.unpause();
                         } else {
                             this.hideSkipButton();
                         }
