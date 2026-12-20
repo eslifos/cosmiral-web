@@ -2,7 +2,9 @@ import React, { FunctionComponent, useCallback, useEffect, useState } from 'reac
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import type { ApiClient, ConnectResponse } from 'jellyfin-apiclient';
 
+import layoutManager from 'components/layoutManager';
 import { ConnectionState, ServerConnections } from 'lib/jellyfin-apiclient';
+import { fetchProfiles, shouldOfferProfilePicker } from 'utils/profiles';
 
 import { BOOT_TIMEOUT_MS } from './connection/bootCheck';
 import ConnectionErrorPage from './ConnectionErrorPage';
@@ -152,6 +154,24 @@ const ConnectionRequired: FunctionComponent<ConnectionRequiredProps> = ({
             });
     }, [bounce, navigate]);
 
+    /**
+     * TV, opening the app on its start with several profiles in the account: "Who is watching?" comes before the
+     * home of the last profile is loaded (choosing one reloads the app as it, with its settings).
+     */
+    const pickProfileFirst = useCallback(async () => {
+        if (!layoutManager.tv || ![ '/', BounceRoutes.Home ].includes(location.pathname as BounceRoutes)) return false;
+        if (!shouldOfferProfilePicker()) return false;
+        try {
+            const list = await fetchProfiles();
+            if (!list || list.Profiles.length < 2) return false;
+        } catch (err) {
+            console.warn('[ConnectionRequired] could not load the profiles', err);
+            return false;
+        }
+        navigate(`/profiles?next=${encodeURIComponent(BounceRoutes.Home)}`, { replace: true });
+        return true;
+    }, [ location.pathname, navigate ]);
+
     const validateUserAccess = useCallback(async () => {
         const client = ServerConnections.currentApiClient();
 
@@ -187,8 +207,11 @@ const ConnectionRequired: FunctionComponent<ConnectionRequiredProps> = ({
             }
         }
 
+        // The profiles screen takes over (this check runs again there, and then shows it)
+        if (level === AccessLevel.User && await pickProfileFirst()) return;
+
         setIsLoading(false);
-    }, [bounce, level]);
+    }, [bounce, level, pickProfileFirst]);
 
     /** Server out of reach: a device with downloads opens them instead of the error page. */
     const openDownloadsIfAny = useCallback(async () => {
