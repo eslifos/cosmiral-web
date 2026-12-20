@@ -155,11 +155,11 @@ const ConnectionRequired: FunctionComponent<ConnectionRequiredProps> = ({
     }, [bounce, navigate]);
 
     /**
-     * TV, opening the app on its start with several profiles in the account: "Who is watching?" comes before the
+     * TV and the phone app, opening the app on its start with several profiles in the account: "Who is watching?" comes before the
      * home of the last profile is loaded (choosing one reloads the app as it, with its settings).
      */
     const pickProfileFirst = useCallback(async () => {
-        if (!layoutManager.tv || ![ '/', BounceRoutes.Home ].includes(location.pathname as BounceRoutes)) return false;
+        if (!(layoutManager.tv || window.NativeShell) || ![ '/', BounceRoutes.Home ].includes(location.pathname as BounceRoutes)) return false;
         if (!shouldOfferProfilePicker()) return false;
         try {
             const list = await fetchProfiles();
