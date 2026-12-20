@@ -7,6 +7,7 @@ import { MediaSegmentType } from '@jellyfin/sdk/lib/generated-client/models/medi
 import type { UserDto } from '@jellyfin/sdk/lib/generated-client/models/user-dto';
 import React, { type FC, useCallback, useEffect, useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
+import Typography from '@mui/material/Typography';
 import MenuItem from '@mui/material/MenuItem';
 import CastIcon from '@mui/icons-material/Cast';
 import GraphicEqIcon from '@mui/icons-material/GraphicEq';
@@ -20,6 +21,9 @@ import { useSearchParams } from 'react-router-dom';
 
 import { MediaSegmentAction } from 'apps/legacy/features/playback/constants/mediaSegmentAction';
 import { getId as getSegmentId, getMediaSegmentAction } from 'apps/legacy/features/playback/utils/mediaSegmentSettings';
+import {
+    NEXT_UP_COUNTDOWNS, NEXT_UP_TIMINGS, SKIP_BUTTON_SECONDS, nextUpCountdown, nextUpTiming, skipButtonSeconds
+} from 'apps/legacy/features/playback/utils/skipSettings';
 import { appHost } from 'components/apphost';
 import Loading from 'components/loading/LoadingComponent';
 import Page from 'components/Page';
@@ -43,12 +47,13 @@ const appSettings = rawAppSettings as unknown as Accessors;
 
 const SKIP_LENGTHS = [ 5, 10, 15, 20, 25, 30 ];
 
+/** In the order they come in an episode. */
 const SEGMENT_TYPES = [
-    MediaSegmentType.Intro,
-    MediaSegmentType.Preview,
     MediaSegmentType.Recap,
+    MediaSegmentType.Intro,
     MediaSegmentType.Commercial,
-    MediaSegmentType.Outro
+    MediaSegmentType.Outro,
+    MediaSegmentType.Preview
 ];
 
 const MAX_VIDEO_WIDTHS: { value: string; label: string }[] = [
@@ -72,6 +77,18 @@ const C = {
     videoAdvanced: '#ffca28',
     audioAdvanced: '#8d6e63'
 };
+
+/** Small title of a group inside a card. */
+const sectionSx = {
+    mt: 1.5,
+    mb: 0.5,
+    fontSize: '0.72rem',
+    fontWeight: 700,
+    letterSpacing: '0.08em',
+    textTransform: 'uppercase',
+    color: 'rgba(255,255,255,0.6)',
+    '&:first-of-type': { mt: 0 }
+} as const;
 
 interface QualityOption { name: string; bitrate?: number }
 interface Culture { ThreeLetterISOLanguageName: string; DisplayName: string }
@@ -118,11 +135,11 @@ const SegmentSelect: FC<{
     const id = getSegmentId(type);
     const onChange = useCallback((v: string) => setSegments(prev => ({ ...prev, [id]: v })), [ id, setSegments ]);
     return (
-        <Sel label={globalize.translate('LabelMediaSegmentsType', globalize.translate(`MediaSegmentType.${type}`))}
+        <Sel label={globalize.translate(`SegmentName.${type}`)}
             value={segments[id] ?? MediaSegmentAction.None}
             onChange={onChange}>
             {Object.values(MediaSegmentAction).map(a => (
-                <MenuItem key={a} value={a}>{globalize.translate(`MediaSegmentAction.${a}`)}</MenuItem>
+                <MenuItem key={a} value={a}>{globalize.translate(`SegmentAction.${a}`)}</MenuItem>
             ))}
         </Sel>
     );
@@ -181,6 +198,9 @@ const PlaybackPreferencesPage: FC = () => {
     const [ skipBack, setSkipBack ] = useState('10000');
     // Media segments
     const [ segments, setSegments ] = useState<Record<string, string>>({});
+    const [ buttonSeconds, setButtonSeconds ] = useState('8');
+    const [ upNextTiming, setUpNextTiming ] = useState('credits');
+    const [ upNextCountdown, setUpNextCountdown ] = useState('10');
     // Advanced video
     const [ enableDts, setEnableDts ] = useState(false);
     const [ enableTrueHd, setEnableTrueHd ] = useState(false);
@@ -242,6 +262,9 @@ const PlaybackPreferencesPage: FC = () => {
             setSkipBack(String(settings.skipBackLength()));
 
             setSegments(Object.fromEntries(SEGMENT_TYPES.map(t => [ getSegmentId(t), getMediaSegmentAction(settingsInstance, t) ])));
+            setButtonSeconds(String(skipButtonSeconds(settingsInstance)));
+            setUpNextTiming(nextUpTiming(settingsInstance));
+            setUpNextCountdown(String(nextUpCountdown(settingsInstance)));
 
             setEnableDts(Boolean(appSettings.enableDts()));
             setEnableTrueHd(Boolean(appSettings.enableTrueHd()));
@@ -265,7 +288,7 @@ const PlaybackPreferencesPage: FC = () => {
         return () => {
             cancelled = true;
         };
-    }, [ apiClient, userId, settings ]);
+    }, [ apiClient, userId, settings, settingsInstance ]);
 
     const handleSave = useCallback(async () => {
         if (!apiClient || !userId) return;
@@ -304,6 +327,9 @@ const PlaybackPreferencesPage: FC = () => {
             Object.entries(segments).forEach(([ id, value ]) => {
                 settings.set(id, value, false);
             });
+            skipButtonSeconds(settingsInstance, Number(buttonSeconds));
+            nextUpTiming(settingsInstance, upNextTiming);
+            nextUpCountdown(settingsInstance, Number(upNextCountdown));
 
             u.Configuration.AudioLanguagePreference = audioLanguage;
             u.Configuration.PlayDefaultAudioTrack = playDefaultAudio;
@@ -323,7 +349,7 @@ const PlaybackPreferencesPage: FC = () => {
     }, [ apiClient, userId, settings, externalPlayer, chromecastQuality, maxVideoWidth, limitResolution, transcodeVideoCodec, transcodeAudioCodec,
         enableDts, enableTrueHd, enableHi10p, disableVbr, remuxFlac, remuxMp3, videoInNetwork, videoInternet, musicInternet, audioChannels,
         stillWatching, preferFmp4, limitSegmentLength, cinemaMode, audioNormalization, transitionMode, transitionSeconds, nextVideoOverlay, skipForward, skipBack, segments,
-        audioLanguage, playDefaultAudio, autoPlayNext, rememberAudio, rememberSubs, castReceiver ]);
+        buttonSeconds, upNextTiming, upNextCountdown, settingsInstance, audioLanguage, playDefaultAudio, autoPlayNext, rememberAudio, rememberSubs, castReceiver ]);
 
     if (!loaded || !user) return <Loading />;
 
@@ -411,9 +437,6 @@ const PlaybackPreferencesPage: FC = () => {
                         )}
 
                         <Card id='behavior' title={globalize.translate('HeaderPlayback')} icon={<PlayCircleIcon />} accentColor={C.behavior} open={expanded.behavior} onToggle={toggle}>
-                            <Check label={globalize.translate('PlayNextEpisodeAutomatically')} checked={autoPlayNext} onChange={setAutoPlayNext} color={C.behavior} />
-                            <Check label={globalize.translate('EnableNextVideoInfoOverlay')} desc={globalize.translate('EnableNextVideoInfoOverlayHelp')}
-                                checked={nextVideoOverlay} onChange={setNextVideoOverlay} color={C.behavior} />
                             <Check label={globalize.translate('EnableCinemaMode')} desc={globalize.translate('CinemaModeConfigurationHelp')}
                                 checked={cinemaMode} onChange={setCinemaMode} color={C.behavior} />
                             <Check label={globalize.translate('RememberAudioSelections')} desc={globalize.translate('RememberAudioSelectionsHelp')}
@@ -446,10 +469,39 @@ const PlaybackPreferencesPage: FC = () => {
                             )}
                         </Card>
 
-                        <Card id='segments' title={globalize.translate('HeaderMediaSegmentActions')} icon={<SkipNextIcon />} accentColor={C.segments} open={expanded.segments} onToggle={toggle}>
+                        <Card id='segments' title={globalize.translate('HeaderSkipAndNextUp')} icon={<SkipNextIcon />} accentColor={C.segments} open={expanded.segments} onToggle={toggle}>
+                            <Typography sx={sectionSx}>{globalize.translate('SkipSectionSegments')}</Typography>
                             {SEGMENT_TYPES.map(type => (
                                 <SegmentSelect key={type} type={type} segments={segments} setSegments={setSegments} />
                             ))}
+                            <Sel label={globalize.translate('LabelSkipButtonSeconds')} value={buttonSeconds} onChange={setButtonSeconds}>
+                                {items(SKIP_BUTTON_SECONDS.map(s => ({
+                                    value: String(s),
+                                    label: s ? globalize.translate('ValueSeconds', s) : globalize.translate('SkipButtonWhileSegment')
+                                })))}
+                            </Sel>
+
+                            <Typography sx={sectionSx}>{globalize.translate('HeaderNextEpisode')}</Typography>
+                            <Check label={globalize.translate('PlayNextEpisodeAutomatically')} checked={autoPlayNext} onChange={setAutoPlayNext} color={C.segments} />
+                            <Check label={globalize.translate('ShowNextEpisodeCard')} desc={globalize.translate('ShowNextEpisodeCardHelp')}
+                                checked={nextVideoOverlay} onChange={setNextVideoOverlay} color={C.segments} />
+                            {nextVideoOverlay && (
+                                <Sel label={globalize.translate('LabelNextUpTiming')} value={upNextTiming} onChange={setUpNextTiming}
+                                    helper={upNextTiming === 'credits' ? globalize.translate('NextUpTimingCreditsHelp') : undefined}>
+                                    {items(NEXT_UP_TIMINGS.map(t => ({
+                                        value: t,
+                                        label: t === 'credits' ? globalize.translate('NextUpTimingCredits') : globalize.translate('NextUpTimingSeconds', t)
+                                    })))}
+                                </Sel>
+                            )}
+                            {nextVideoOverlay && autoPlayNext && (
+                                <Sel label={globalize.translate('LabelNextUpCountdown')} value={upNextCountdown} onChange={setUpNextCountdown}>
+                                    {items(NEXT_UP_COUNTDOWNS.map(s => ({
+                                        value: String(s),
+                                        label: s ? globalize.translate('ValueSeconds', s) : globalize.translate('NextUpCountdownToEnd')
+                                    })))}
+                                </Sel>
+                            )}
                         </Card>
 
                         <Card id='videoAdvanced' title={globalize.translate('HeaderVideoAdvanced')} icon={<MovieFilterIcon />} accentColor={C.videoAdvanced} open={expanded.videoAdvanced} onToggle={toggle}>

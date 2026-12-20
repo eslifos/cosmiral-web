@@ -1,29 +1,102 @@
+// Skip intro / credits: a glass pill at the bottom right, above the controls when they are open
+
 .skip-button-container {
     position: fixed;
     left: 0;
     right: 0;
-    bottom: 8rem;
+    bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
+    display: flex;
+    justify-content: flex-end;
+    padding: 0 calc(2.5rem + env(safe-area-inset-right, 0px)) 0 2.5rem;
     pointer-events: none;
     z-index: 10000;
+    transition: bottom 250ms ease-out;
+}
+
+.skip-button-container-osd {
+    bottom: calc(11rem + env(safe-area-inset-bottom, 0px));
 }
 
 .skip-button {
-    display: flex;
+    position: relative;
+    display: inline-flex;
     align-items: center;
-    margin-left: auto;
-    margin-right: 6rem;
-    z-index: 10000;
-    padding: 12px 20px;
-    background-color: #303030;
-    color: rgba(255, 255, 255, 0.87);
-    border: none;
-    border-radius: 0.2em;
-    font-weight: bold;
-    font-size: 1.2em;
-    transition: opacity 200ms ease-out;
-    gap: 3px;
+    gap: 0.55em;
+    margin: 0;
+    padding: 0.8em 1.5em 0.85em 1.25em;
+    overflow: hidden;
+    color: #fff;
+    background: rgba(18, 16, 36, 0.62);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: 999px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    backdrop-filter: blur(14px) saturate(140%);
+    font-family: inherit;
+    font-size: 1.15em;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    line-height: 1.2;
     cursor: pointer;
     pointer-events: auto;
+    transform: translateY(0);
+    transition: opacity 220ms ease-out, transform 220ms ease-out, background-color 150ms ease-out, color 150ms ease-out, box-shadow 150ms ease-out;
+
+    &:hover {
+        background: rgba(255, 255, 255, 0.2);
+    }
+
+    // Focus (remote, keyboard): white, like the main action of a TV screen
+    &:focus,
+    &:focus-visible,
+    &.show-focus:focus {
+        outline: none;
+        color: #110f22;
+        background: #fff;
+        box-shadow: 0 0 0 3px var(--jf-palette-primary-main, #a78bfa), 0 12px 34px rgba(0, 0, 0, 0.45);
+        transform: scale(1.06);
+    }
+}
+
+.skip-button-icon {
+    font-size: 1.45em;
+}
+
+.skip-button-text {
+    white-space: nowrap;
+}
+
+// Time the button has left on screen (or what is left of the segment)
+.skip-button-progress {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 3px;
+    background: linear-gradient(90deg, #a78bfa, #22d3ee);
+    transform-origin: left center;
+    transition: transform 400ms linear;
+
+    [dir="rtl"] & {
+        transform-origin: right center;
+    }
+}
+
+.skip-button:focus .skip-button-progress {
+    background: var(--jf-palette-primary-main, #7c3aed);
+}
+
+.skip-button-progress-run {
+    animation: skip-button-progress var(--skip-ms, 8000ms) linear forwards;
+}
+
+@keyframes skip-button-progress {
+    from {
+        transform: scaleX(1);
+    }
+
+    to {
+        transform: scaleX(0);
+    }
 }
 
 .no-transition {
@@ -32,4 +105,93 @@
 
 .skip-button-hidden {
     opacity: 0;
+    transform: translateY(0.6em);
+}
+
+// "Introducción saltada · Deshacer": a segment skipped by itself
+.skip-notice {
+    position: fixed;
+    left: calc(2.5rem + env(safe-area-inset-left, 0px));
+    bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
+    z-index: 10000;
+    display: flex;
+    align-items: center;
+    gap: 0.6em;
+    padding: 0.55em 0.65em 0.55em 1em;
+    color: #fff;
+    background: rgba(18, 16, 36, 0.66);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 999px;
+    backdrop-filter: blur(14px);
+    font-weight: 500;
+    opacity: 0;
+    transform: translateY(0.6em);
+    transition: opacity 250ms ease-out, transform 250ms ease-out, bottom 250ms ease-out;
+    pointer-events: auto;
+}
+
+.skip-notice-visible {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+.skip-notice-osd {
+    bottom: calc(11rem + env(safe-area-inset-bottom, 0px));
+}
+
+.skip-notice-icon {
+    font-size: 1.3em;
+    color: var(--jf-palette-primary-main, #a78bfa);
+}
+
+.skip-notice-undo {
+    margin: 0;
+    padding: 0.35em 0.9em;
+    color: #fff;
+    background: rgba(255, 255, 255, 0.14);
+    border: none;
+    border-radius: 999px;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+
+    &:hover,
+    &:focus {
+        color: #110f22;
+        background: #fff;
+        outline: none;
+    }
+}
+
+// Phone in portrait: the button over the middle of the bottom, easy to reach with the thumb
+@media (max-width: 600px) {
+    .skip-button-container {
+        justify-content: center;
+        padding: 0 1rem;
+    }
+
+    .skip-button {
+        font-size: 1em;
+    }
+
+    .skip-notice {
+        left: 50%;
+        transform: translate(-50%, 0.6em);
+
+        &.skip-notice-visible {
+            transform: translate(-50%, 0);
+        }
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .skip-button,
+    .skip-notice,
+    .skip-button-container {
+        transition: opacity 150ms linear;
+    }
+
+    .skip-button-progress-run {
+        animation: none;
+    }
 }

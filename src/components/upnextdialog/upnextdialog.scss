@@ -1,56 +1,218 @@
+// Next episode: a glass card at the bottom right with the picture of the episode
+
 .upNextContainer {
     position: fixed;
     right: 0;
     bottom: 0;
-    width: 30em;
-    padding: 1em;
-    display: flex;
-    flex-direction: column;
+    z-index: 10;
+    width: min(36em, calc(100vw - 2em));
     will-change: transform, opacity;
-    transition: opacity 300ms ease-out;
-    background-color: rgba(0, 0, 0, 0.7);
+    transition: opacity 300ms ease-out, transform 300ms ease-out;
     color: #fff;
     user-select: none;
     -webkit-touch-callout: none;
 
     [dir="ltr"] & {
-        margin: 0 2em 2em 0;
+        margin: 0 calc(2em + env(safe-area-inset-right, 0px)) calc(2em + env(safe-area-inset-bottom, 0px)) 0;
     }
 
     [dir="rtl"] & {
-        margin: 0 0 2em 2em;
+        right: auto;
+        left: 0;
+        margin: 0 0 calc(2em + env(safe-area-inset-bottom, 0px)) calc(2em + env(safe-area-inset-left, 0px));
     }
 }
 
 .upNextDialog-hidden {
     opacity: 0;
+    transform: translateY(1em);
+}
+
+.upNextDialog-card {
+    display: flex;
+    gap: 1.1em;
+    padding: 0.9em;
+    background: rgba(18, 16, 36, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 1.1em;
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.5);
+    backdrop-filter: blur(18px) saturate(140%);
+}
+
+.upNextDialog-picture {
+    position: relative;
+    flex: 0 0 13em;
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    border-radius: 0.7em;
+    background: rgba(255, 255, 255, 0.06);
+}
+
+.upNextDialog-image {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.upNextDialog-image-empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 2.5em;
+    color: rgba(255, 255, 255, 0.4);
+}
+
+.upNextDialog-info {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.upNextDialog-nextVideoText {
+    font-size: 0.8em;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.7);
 }
 
 .upNextDialog-countdownText {
-    font-weight: 500;
+    font-weight: 700;
     white-space: nowrap;
 }
 
-.upNextDialog-title {
-    width: 25.5em;
+.upNextDialog-series {
+    margin-top: 0.35em;
+    font-size: 0.95em;
+    color: rgba(255, 255, 255, 0.8);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
 }
 
+.upNextDialog-title {
+    margin: 0.15em 0 0.8em;
+    font-size: 1.15em;
+    font-weight: 700;
+    line-height: 1.25;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
 .upNextDialog-buttons {
-    width: 29.75em;
-    justify-content: end;
-    align-content: flex-end;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6em;
 }
 
 .upNextDialog-button {
-    background: #404040;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45em;
+    margin: 0;
+    padding: 0.55em 1.1em;
     color: #fff;
+    background: rgba(255, 255, 255, 0.14);
+    border: none;
+    border-radius: 999px;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 150ms ease-out, color 150ms ease-out, transform 150ms ease-out, box-shadow 150ms ease-out;
+
+    &:hover {
+        background: rgba(255, 255, 255, 0.24);
+    }
+
+    &:focus {
+        outline: none;
+        color: #110f22;
+        background: #fff;
+        box-shadow: 0 0 0 3px var(--jf-palette-primary-main, #a78bfa);
+        transform: scale(1.05);
+    }
 }
 
-@media all and (orientation: landscape) {
-    .upNextDialog {
-        flex-direction: row;
+.upNextDialog-button-primary {
+    padding-left: 0.5em;
+    color: #110f22;
+    background: #fff;
+
+    &:hover {
+        background: rgba(255, 255, 255, 0.88);
+    }
+}
+
+// Play icon inside the countdown ring
+.upNextDialog-playIcon {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.9em;
+    height: 1.9em;
+
+    .material-icons {
+        font-size: 1.35em;
+    }
+}
+
+.upNextDialog-ring {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    transform: rotate(-90deg);
+}
+
+.upNextDialog-ring-track {
+    fill: none;
+    stroke: rgba(17, 15, 34, 0.15);
+    stroke-width: 4;
+}
+
+.upNextDialog-ring-fill {
+    fill: none;
+    stroke: var(--jf-palette-primary-main, #7c3aed);
+    stroke-width: 4;
+    stroke-linecap: round;
+    transition: stroke-dashoffset 250ms linear;
+}
+
+// Phone: the card over the whole bottom, picture smaller
+@media (max-width: 600px) {
+    .upNextContainer {
+        width: auto;
+        left: 0;
+
+        [dir="ltr"] &,
+        [dir="rtl"] & {
+            margin: 0 0.75em calc(0.75em + env(safe-area-inset-bottom, 0px));
+        }
+    }
+
+    .upNextDialog-picture {
+        flex-basis: 8.5em;
+        align-self: center;
+    }
+
+    .upNextDialog-card {
+        gap: 0.8em;
+        padding: 0.75em;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .upNextContainer {
+        transition: opacity 150ms linear;
+    }
+
+    .upNextDialog-hidden {
+        transform: none;
     }
 }

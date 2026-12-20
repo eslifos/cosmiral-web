@@ -1,97 +1,134 @@
 import dom from '../../utils/dom';
 import { playbackManager } from '../playback/playbackmanager';
 import Events from '../../utils/events.ts';
-import mediaInfo from '../mediainfo/mediainfo';
 import layoutManager from '../layoutManager';
 import focusManager from '../focusManager';
 import globalize from '../../lib/globalize';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
 import itemHelper from '../itemHelper';
+import { nextUpCountdown } from 'apps/legacy/features/playback/utils/skipSettings';
+import * as userSettings from 'scripts/settings/userSettings';
 
 import './upnextdialog.scss';
 import '../../elements/emby-button/emby-button';
-import '../../styles/flexstyles.scss';
+
+/**
+ * The next episode card: picture of the episode, its name, a countdown ring on "Play now" and "Watch credits".
+ * The countdown follows the time of the video (it stops when the video is paused) and its length is the user's
+ * choice (Playback settings); 0 counts to the end of the episode.
+ */
 
 const transitionEndEventName = dom.whichTransitionEvent();
+const RING = 2 * Math.PI * 20;
 
-function getHtml() {
-    let html = '';
+const escapeHtml = (text) => String(text ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 
-    html += '<div class="flex flex-direction-column flex-grow">';
+function getImageUrl(item) {
+    const apiClient = ServerConnections.getApiClient(item);
+    const image = (id, type, tag) => apiClient.getScaledImageUrl(id, { type, tag, maxWidth: 480 });
 
-    html += '<h2 class="upNextDialog-nextVideoText" style="margin:.25em 0;">&nbsp;</h2>';
-
-    html += '<h3 class="upNextDialog-title" style="margin:.25em 0 .5em;"></h3>';
-
-    html += '<div class="flex flex-direction-row upNextDialog-mediainfo">';
-    html += '</div>';
-
-    html += '<div class="flex flex-direction-row upNextDialog-buttons" style="margin-top:1em;">';
-
-    html += '<button type="button" is="emby-button" class="raised raised-mini btnStartNow upNextDialog-button">';
-    html += globalize.translate('HeaderStartNow');
-    html += '</button>';
-
-    html += '<button type="button" is="emby-button" class="raised raised-mini btnHide upNextDialog-button">';
-    html += globalize.translate('Hide');
-    html += '</button>';
-
-    // buttons
-    html += '</div>';
-
-    // main
-    html += '</div>';
-
-    return html;
+    if (item.ImageTags?.Primary) return image(item.Id, 'Primary', item.ImageTags.Primary);
+    if (item.ParentThumbItemId && item.ParentThumbImageTag) return image(item.ParentThumbItemId, 'Thumb', item.ParentThumbImageTag);
+    if (item.ParentBackdropItemId && item.ParentBackdropImageTags?.length) return image(item.ParentBackdropItemId, 'Backdrop', item.ParentBackdropImageTags[0]);
+    if (item.SeriesId && item.SeriesPrimaryImageTag) return image(item.SeriesId, 'Primary', item.SeriesPrimaryImageTag);
+    return null;
 }
 
-function setNextVideoText() {
-    const instance = this;
+function getHtml(item, autoPlay) {
+    const imageUrl = getImageUrl(item);
+    const image = imageUrl ?
+        `<img class="upNextDialog-image" src="${escapeHtml(imageUrl)}" alt="" loading="eager" />` :
+        '<span class="upNextDialog-image upNextDialog-image-empty material-icons" aria-hidden="true">movie</span>';
+    const series = item.SeriesName ? `<div class="upNextDialog-series">${escapeHtml(item.SeriesName)}</div>` : '';
+    const ring = autoPlay ?
+        `<svg class="upNextDialog-ring" viewBox="0 0 48 48" aria-hidden="true">
+<circle class="upNextDialog-ring-track" cx="24" cy="24" r="20" />
+<circle class="upNextDialog-ring-fill" cx="24" cy="24" r="20" stroke-dasharray="${RING}" stroke-dashoffset="0" />
+</svg>` : '';
 
-    const elem = instance.options.parent;
-
-    const secondsRemaining = Math.max(Math.round(getTimeRemainingMs(instance) / 1000), 0);
-
-    console.debug('up next seconds remaining: ' + secondsRemaining);
-
-    const timeText = '<span class="upNextDialog-countdownText">' + globalize.translate('HeaderSecondsValue', secondsRemaining) + '</span>';
-
-    let nextVideoText;
-    if (instance.itemType === 'Episode') {
-        nextVideoText = instance.showStaticNextText ?
-            globalize.translate('HeaderNextEpisode') :
-            globalize.translate('HeaderNextEpisodePlayingInValue', timeText);
-    } else {
-        nextVideoText = instance.showStaticNextText ?
-            globalize.translate('HeaderNextVideo') :
-            globalize.translate('HeaderNextVideoPlayingInValue', timeText);
-    }
-
-    elem.querySelector('.upNextDialog-nextVideoText').innerHTML = nextVideoText;
+    return `<div class="upNextDialog-card">
+<div class="upNextDialog-picture">${image}</div>
+<div class="upNextDialog-info">
+<div class="upNextDialog-nextVideoText"></div>
+${series}
+<div class="upNextDialog-title">${escapeHtml(itemHelper.getDisplayName(item))}</div>
+<div class="upNextDialog-buttons">
+<button type="button" is="emby-button" class="btnStartNow upNextDialog-button upNextDialog-button-primary">
+<span class="upNextDialog-playIcon">${ring}<span class="material-icons" aria-hidden="true">play_arrow</span></span>
+<span>${globalize.translate('HeaderStartNow')}</span>
+</button>
+<button type="button" is="emby-button" class="btnHide upNextDialog-button">${globalize.translate('UpNextWatchCredits')}</button>
+</div>
+</div>
+</div>`;
 }
 
-function fillItem(item) {
-    const instance = this;
+function currentTicks(instance) {
+    return playbackManager.currentTime(instance.options.player) * 10000;
+}
 
-    const elem = instance.options.parent;
+function getTimeRemainingMs(instance) {
+    const options = instance.options;
+    if (options) {
+        const runtimeTicks = playbackManager.duration(options.player);
 
-    elem.querySelector('.upNextDialog-mediainfo').innerHTML = mediaInfo.getPrimaryMediaInfoHtml(item, {
-        criticRating: true,
-        originalAirDate: false,
-        starRating: true,
-        subtitles: false
-    });
-
-    let title = itemHelper.getDisplayName(item);
-    if (item.SeriesName) {
-        title = item.SeriesName + ' - ' + title;
+        if (runtimeTicks) {
+            return Math.round((runtimeTicks - currentTicks(instance)) / 10000);
+        }
     }
 
-    elem.querySelector('.upNextDialog-title').innerText = title || '';
+    return 0;
+}
 
-    instance.itemType = item.Type;
+/** Seconds left of the countdown: of the user's countdown, or of the episode when they count to the end. */
+function getCountdown(instance) {
+    const toEndMs = getTimeRemainingMs(instance);
+    if (!instance.countdownMs) {
+        return { leftMs: toEndMs, totalMs: instance.totalMs || toEndMs };
+    }
+    const elapsedMs = (currentTicks(instance) - instance.startTicks) / 10000;
+    return {
+        leftMs: Math.min(instance.countdownMs - elapsedMs, toEndMs),
+        totalMs: instance.countdownMs
+    };
+}
 
-    instance.show();
+function updateCountdown() {
+    const instance = this;
+    const elem = instance.options?.parent;
+    if (!elem) return;
+
+    const text = elem.querySelector('.upNextDialog-nextVideoText');
+    const isEpisode = instance.itemType === 'Episode';
+
+    if (!instance.autoPlay) {
+        text.textContent = globalize.translate(isEpisode ? 'HeaderNextEpisode' : 'HeaderNextVideo');
+        return;
+    }
+
+    const { leftMs, totalMs } = getCountdown(instance);
+
+    // The user went back in the video: the card goes away and comes back at its time
+    if (instance.countdownMs && leftMs > instance.countdownMs + 3000) {
+        instance.rewound = true;
+        instance.hide();
+        return;
+    }
+
+    const seconds = Math.max(Math.ceil(leftMs / 1000), 0);
+    const timeText = `<span class="upNextDialog-countdownText">${globalize.translate('HeaderSecondsValue', seconds)}</span>`;
+    text.innerHTML = globalize.translate(isEpisode ? 'HeaderNextEpisodePlayingInValue' : 'HeaderNextVideoPlayingInValue', timeText);
+
+    const fill = elem.querySelector('.upNextDialog-ring-fill');
+    if (fill && totalMs > 0) {
+        const done = 1 - Math.min(Math.max(leftMs / totalMs, 0), 1);
+        fill.setAttribute('stroke-dashoffset', String(RING * done));
+    }
+
+    if (instance.countdownMs && leftMs <= 0 && !instance.advancing) {
+        instance.advancing = true;
+        onStartNowClick.call(instance);
+    }
 }
 
 function clearCountdownTextTimeout(instance) {
@@ -114,18 +151,21 @@ async function onStartNowClick() {
 }
 
 async function init(instance, options) {
-    instance.showStaticNextText = await showStaticNextText(options.nextItem);
+    instance.autoPlay = await isAutoPlayEnabled(options.nextItem);
+    instance.countdownMs = nextUpCountdown(userSettings.currentSettings) * 1000;
+    instance.itemType = options.nextItem.Type;
 
-    options.parent.innerHTML = getHtml();
+    if (!instance.options) return;
 
-    options.parent.classList.add('hide');
-    options.parent.classList.add('upNextDialog');
-    options.parent.classList.add('upNextDialog-hidden');
+    options.parent.innerHTML = getHtml(options.nextItem, instance.autoPlay);
 
-    fillItem.call(instance, options.nextItem);
+    options.parent.classList.add('hide', 'upNextDialog', 'upNextDialog-hidden');
 
     options.parent.querySelector('.btnHide').addEventListener('click', instance.hide.bind(instance));
     options.parent.querySelector('.btnStartNow').addEventListener('click', onStartNowClick.bind(instance));
+    options.parent.querySelector('.upNextDialog-image')?.addEventListener('error', e => e.target.classList.add('hide'));
+
+    instance.show();
 }
 
 function clearHideAnimationEventListeners(instance, elem) {
@@ -185,44 +225,30 @@ async function hideComingUpNext() {
     instance._onHideAnimationComplete(transitionEvent);
 }
 
-function getTimeRemainingMs(instance) {
-    const options = instance.options;
-    if (options) {
-        const runtimeTicks = playbackManager.duration(options.player);
-
-        if (runtimeTicks) {
-            const timeRemainingTicks = runtimeTicks - playbackManager.currentTime(options.player) * 10000;
-
-            return Math.round(timeRemainingTicks / 10000);
-        }
-    }
-
-    return 0;
-}
-
-function startComingUpNextHideTimer(instance) {
-    const timeRemainingMs = getTimeRemainingMs(instance);
-
-    if (timeRemainingMs <= 0) {
+function startCountdown(instance) {
+    if (getTimeRemainingMs(instance) <= 0) {
         return;
     }
 
-    setNextVideoText.call(instance);
+    instance.startTicks = currentTicks(instance);
+    instance.totalMs = getTimeRemainingMs(instance);
+    instance.advancing = false;
+    updateCountdown.call(instance);
     clearCountdownTextTimeout(instance);
 
-    if (!instance.showStaticNextText) instance._countdownTextTimeout = setInterval(setNextVideoText.bind(instance), 400);
+    if (instance.autoPlay) instance._countdownTextTimeout = setInterval(updateCountdown.bind(instance), 250);
 }
 
-async function showStaticNextText(nextItem) {
+async function isAutoPlayEnabled(nextItem) {
     const apiClient = ServerConnections.getApiClient(nextItem);
     const currentUser = await apiClient.getCurrentUser();
-    return !currentUser.Configuration.EnableNextEpisodeAutoPlay;
+    return !!currentUser.Configuration.EnableNextEpisodeAutoPlay;
 }
 
 class UpNextDialog {
     constructor(options) {
         this.options = options;
-        this.showStaticNextText = false; // default to showing countdown text
+        this.autoPlay = false;
 
         init(this, options);
     }
@@ -244,7 +270,7 @@ class UpNextDialog {
             }, 50);
         }
 
-        startComingUpNextHideTimer(this);
+        startCountdown(this);
     }
     async hide() {
         await hideComingUpNext.bind(this)();
@@ -253,7 +279,7 @@ class UpNextDialog {
         hideComingUpNext.call(this);
 
         this.options = null;
-        this.showStaticNextText = false;
+        this.autoPlay = false;
         this.itemType = null;
     }
 }

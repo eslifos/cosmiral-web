@@ -8,12 +8,14 @@ import { TICKS_PER_MILLISECOND, TICKS_PER_SECOND } from 'constants/time';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
 import { currentSettings as userSettings } from 'scripts/settings/userSettings';
 import type { PlayerState } from 'types/playbackStopInfo';
-import type { Event } from 'utils/events';
+import Events, { type Event } from 'utils/events';
 
 import { getMediaSegmentAction } from './mediaSegmentSettings';
 import { findCurrentSegment } from './mediaSegments';
 import { PlaybackSubscriber } from './playbackSubscriber';
+import { isFinalCredits, nextUpTiming } from './skipSettings';
 import { MediaSegmentAction } from '../constants/mediaSegmentAction';
+import { PlayerEvent } from '../constants/playerEvent';
 
 class MediaSegmentManager extends PlaybackSubscriber {
     private hasSegments = false;
@@ -22,6 +24,8 @@ class MediaSegmentManager extends PlaybackSubscriber {
     private lastTime = -1;
     private mediaSegmentTypeActions: Record<Partial<MediaSegmentType>, MediaSegmentAction> | undefined;
     private mediaSegments: MediaSegmentDto[] = [];
+    /** The next episode card appears when the final credits start (even if the user does nothing with credits). */
+    private nextUpOnCredits = false;
     private playbackId = 0;
 
     private async fetchMediaSegments(api: Api, itemId: string, includeSegmentTypes: MediaSegmentType[], playbackId: number) {
@@ -54,6 +58,7 @@ class MediaSegmentManager extends PlaybackSubscriber {
             }
             console.debug('[MediaSegmentManager] skipping to %s ms', mediaSegment.EndTicks / TICKS_PER_MILLISECOND);
             this.playbackManager.seek(mediaSegment.EndTicks, this.player);
+            if (this.player) Events.trigger(this.player, PlayerEvent.SegmentSkipped, [ mediaSegment ]);
         } else {
             // If there is no end time, skip to the next track
             console.debug('[MediaSegmentManager] skipping to next item in queue');
@@ -72,12 +77,20 @@ class MediaSegmentManager extends PlaybackSubscriber {
     }
 
     private performAction(mediaSegment: MediaSegmentDto) {
-        if (!this.mediaSegmentTypeActions || !mediaSegment.Type || !this.mediaSegmentTypeActions[mediaSegment.Type]) {
-            console.error('[MediaSegmentManager] segment type missing from action map', mediaSegment, this.mediaSegmentTypeActions);
+        const type = mediaSegment.Type;
+        // Final credits with a next episode: the next episode card instead of a skip button (unless the user skips them)
+        if (this.nextUpOnCredits && (!type || this.mediaSegmentTypeActions?.[type] !== MediaSegmentAction.Skip)
+            && isFinalCredits(mediaSegment, this.playbackManager.duration(this.player))
+            && this.playbackManager.getNextItem()
+        ) {
+            this.playbackManager.promptToSkip(mediaSegment, this.player);
             return;
         }
 
-        const action = this.mediaSegmentTypeActions[mediaSegment.Type];
+        // Credits fetched only for the next episode card, and the user does nothing with them otherwise
+        if (!this.mediaSegmentTypeActions || !type || !this.mediaSegmentTypeActions[type]) return;
+
+        const action = this.mediaSegmentTypeActions[type];
         if (action === MediaSegmentAction.Skip) {
             this.skipSegment(mediaSegment);
         } else if (action === MediaSegmentAction.AskToSkip) {
@@ -106,7 +119,11 @@ class MediaSegmentManager extends PlaybackSubscriber {
                 return acc;
             }, {} as Record<Partial<MediaSegmentType>, MediaSegmentAction>);
 
-        if (!Object.keys(this.mediaSegmentTypeActions).length) {
+        this.nextUpOnCredits = userSettings.enableNextVideoInfoOverlay() && nextUpTiming(userSettings) === 'credits';
+        const types = Object.keys(this.mediaSegmentTypeActions) as MediaSegmentType[];
+        if (this.nextUpOnCredits && !types.includes(MediaSegmentType.Outro)) types.push(MediaSegmentType.Outro);
+
+        if (!types.length) {
             console.info('[MediaSegmentManager] user has no media segment actions enabled');
             return;
         }
@@ -120,7 +137,7 @@ class MediaSegmentManager extends PlaybackSubscriber {
         void this.fetchMediaSegments(
             api,
             itemId,
-            Object.keys(this.mediaSegmentTypeActions).map(t => t as keyof typeof MediaSegmentType),
+            types,
             this.playbackId);
     }
 
@@ -154,6 +171,7 @@ class MediaSegmentManager extends PlaybackSubscriber {
         this.hasSegments = false;
         this.mediaSegments = [];
         this.mediaSegmentTypeActions = undefined;
+        this.nextUpOnCredits = false;
     }
 }
 

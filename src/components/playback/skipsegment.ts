@@ -4,6 +4,7 @@ import type { MediaSegmentDto } from '@jellyfin/sdk/lib/generated-client/models/
 import type { PlaybackStopInfo } from 'types/playbackStopInfo';
 import { PlaybackSubscriber } from 'apps/legacy/features/playback/utils/playbackSubscriber';
 import { isInSegment } from 'apps/legacy/features/playback/utils/mediaSegments';
+import { isFinalCredits, nextUpTiming, skipButtonSeconds } from 'apps/legacy/features/playback/utils/skipSettings';
 import Events, { type Event } from 'utils/events';
 import { EventType } from 'constants/eventType';
 import './skipbutton.scss';
@@ -18,6 +19,22 @@ interface ShowOptions {
     keep?: boolean;
     focus?: boolean;
 }
+
+/** How long the notice of a segment skipped by itself stays. */
+const NOTICE_MS = 6000;
+
+const ICONS: Record<string, string> = {
+    Intro: 'fast_forward',
+    Recap: 'fast_forward',
+    Preview: 'fast_forward',
+    Commercial: 'fast_forward',
+    Outro: 'skip_next'
+};
+
+const typeOf = (segment: MediaSegmentDto) => (segment.Type && ICONS[segment.Type] ? segment.Type : 'Intro');
+
+/** "Saltar introducción", "Saltar créditos"… */
+export const skipLabel = (segment: MediaSegmentDto) => globalize.translate(`SkipSegment.${typeOf(segment)}`);
 
 function onHideComplete(this: HTMLButtonElement) {
     if (this) {
@@ -36,9 +53,14 @@ function onHideComplete(this: HTMLButtonElement) {
 
 class SkipSegment extends PlaybackSubscriber {
     private skipElement: HTMLButtonElement | null;
+    private containerElement: HTMLElement | null = null;
+    private noticeElement: HTMLElement | null = null;
     private currentSegment: MediaSegmentDto | null | undefined;
     private hideTimeout: ReturnType<typeof setTimeout> | null | undefined;
+    private noticeTimeout: ReturnType<typeof setTimeout> | null = null;
     private animationFrame: number | null = null;
+    /** The button stays while the segment lasts (the user's choice), with its bar following the segment. */
+    private followSegment = false;
 
     constructor(playbackManager: PlaybackManager) {
         super(playbackManager);
@@ -49,13 +71,13 @@ class SkipSegment extends PlaybackSubscriber {
 
     createSkipElement() {
         if (!this.skipElement && this.currentSegment) {
-            let buttonHtml = '';
-
             // FIXME: Move skip button to the video OSD
-            buttonHtml += '<div class="skip-button-container"><button is="emby-button" class="skip-button hide skip-button-hidden"></button></div>';
+            document.body.insertAdjacentHTML('beforeend', `<div class="skip-button-container">
+<button is="emby-button" type="button" class="skip-button hide skip-button-hidden">
+<span class="material-icons skip-button-icon" aria-hidden="true"></span><span class="skip-button-text"></span>
+<span class="skip-button-progress" aria-hidden="true"></span></button></div>`);
 
-            document.body.insertAdjacentHTML('beforeend', buttonHtml);
-
+            this.containerElement = document.body.querySelector('.skip-button-container');
             this.skipElement = document.body.querySelector('.skip-button');
             if (this.skipElement) {
                 this.skipElement.addEventListener('click', () => {
@@ -73,10 +95,41 @@ class SkipSegment extends PlaybackSubscriber {
     }
 
     setButtonText() {
-        if (this.skipElement && this.currentSegment) {
-            this.skipElement.innerHTML = globalize.translate('MediaSegmentSkipPrompt', globalize.translate(`MediaSegmentType.${this.currentSegment.Type}`));
-            this.skipElement.innerHTML += '<span class="material-icons skip_next" aria-hidden="true"></span>';
+        const elem = this.skipElement;
+        if (elem && this.currentSegment) {
+            const label = skipLabel(this.currentSegment);
+            const icon = elem.querySelector('.skip-button-icon');
+            const text = elem.querySelector('.skip-button-text');
+            if (icon) icon.textContent = ICONS[typeOf(this.currentSegment)];
+            if (text) text.textContent = label;
+            elem.setAttribute('aria-label', label);
         }
+    }
+
+    /** The bar under the text: the time the button has left on screen. */
+    private startProgress(ms: number | null) {
+        const bar = this.skipElement?.querySelector<HTMLElement>('.skip-button-progress');
+        if (!bar) return;
+        bar.classList.remove('skip-button-progress-run');
+        bar.style.removeProperty('transform');
+        if (ms) {
+            bar.style.setProperty('--skip-ms', `${ms}ms`);
+            // eslint-disable-next-line sonarjs/void-use
+            void bar.offsetWidth;
+            bar.classList.add('skip-button-progress-run');
+        } else if (!this.followSegment) {
+            // With the controls open the button stays: no bar
+            bar.style.transform = 'scaleX(0)';
+        }
+    }
+
+    /** While the segment lasts: the bar shows what is left of it. */
+    private followProgress(time: number) {
+        const segment = this.currentSegment;
+        const bar = this.skipElement?.querySelector<HTMLElement>('.skip-button-progress');
+        if (!bar || !segment || segment.StartTicks == null || !segment.EndTicks) return;
+        const left = (segment.EndTicks - time) / Math.max(segment.EndTicks - segment.StartTicks, 1);
+        bar.style.transform = `scaleX(${Math.min(Math.max(left, 0), 1)})`;
     }
 
     showSkipButton(options: ShowOptions) {
@@ -104,13 +157,18 @@ class SkipSegment extends PlaybackSubscriber {
                 focusManager.focus(elem);
             }
 
+            const seconds = skipButtonSeconds(userSettings.currentSettings);
+            this.followSegment = seconds === 0;
+            const hideMs = options.keep || this.followSegment ? null : seconds * 1000;
+            this.startProgress(hideMs);
+
             this.animationFrame = requestAnimationFrame(() => {
                 this.animationFrame = null;
 
                 elem.classList.remove('skip-button-hidden');
 
-                if (!options.keep) {
-                    this.hideTimeout = setTimeout(this.hideSkipButton.bind(this), 8000);
+                if (hideMs) {
+                    this.hideTimeout = setTimeout(this.hideSkipButton.bind(this), hideMs);
                 }
             });
         }
@@ -151,6 +209,10 @@ class SkipSegment extends PlaybackSubscriber {
     }
 
     onOsdChanged(_e: Event, isOpen: boolean) {
+        // Above the controls while they are open
+        this.containerElement?.classList.toggle('skip-button-container-osd', !!isOpen);
+        this.noticeElement?.classList.toggle('skip-notice-osd', !!isOpen);
+
         if (this.currentSegment) {
             if (isOpen) {
                 this.showSkipButton({
@@ -158,7 +220,7 @@ class SkipSegment extends PlaybackSubscriber {
                     keep: true,
                     focus: false
                 });
-            } else if (!this.hideTimeout) {
+            } else if (!this.hideTimeout && !this.followSegment) {
                 this.hideSkipButton();
             }
         }
@@ -166,13 +228,12 @@ class SkipSegment extends PlaybackSubscriber {
 
     onPromptSkip(e: Event, segment: MediaSegmentDto) {
         const currentItem = this.player ? this.playbackManager.currentItem(this.player) : null;
-        if (currentItem && segment.EndTicks != null
-            && currentItem.RunTimeTicks != null
-            && segment.EndTicks >= currentItem.RunTimeTicks
+        if (currentItem && isFinalCredits(segment, currentItem.RunTimeTicks)
             && this.playbackManager.getNextItem()
             && userSettings.enableNextVideoInfoOverlay()
+            && nextUpTiming(userSettings.currentSettings) === 'credits'
         ) {
-            // Don't display button when UpNextDialog is expected.
+            // The final credits bring the next episode card, not a skip button
             return;
         }
         if (!this.currentSegment) {
@@ -189,13 +250,52 @@ class SkipSegment extends PlaybackSubscriber {
         }
     }
 
+    /** A segment skipped by itself: a short notice, with "Undo" (on TV the remote stays on the video). */
+    onSegmentSkipped(_e: Event, segment: MediaSegmentDto) {
+        this.hideNotice(true);
+        const type = typeOf(segment);
+        const skippedText = globalize.translate('SkippedSegment.' + type);
+        const undo = layoutManager.tv ? '' : `<button is="emby-button" type="button" class="skip-notice-undo">${globalize.translate('SkipSegmentUndo')}</button>`;
+        document.body.insertAdjacentHTML('beforeend', `<div class="skip-notice" role="status">
+<span class="material-icons skip-notice-icon" aria-hidden="true">${ICONS[type]}</span>
+<span class="skip-notice-text">${skippedText}</span>${undo}</div>`);
+        const notice = document.body.querySelector<HTMLElement>('.skip-notice:last-of-type');
+        if (!notice) return;
+        this.noticeElement = notice;
+        notice.querySelector('.skip-notice-undo')?.addEventListener('click', () => {
+            if (segment.StartTicks != null) this.playbackManager.seek(segment.StartTicks, this.player);
+            this.hideNotice();
+        });
+        requestAnimationFrame(() => notice.classList.add('skip-notice-visible'));
+        this.noticeTimeout = setTimeout(() => this.hideNotice(), NOTICE_MS);
+    }
+
+    private hideNotice(now = false) {
+        if (this.noticeTimeout) {
+            clearTimeout(this.noticeTimeout);
+            this.noticeTimeout = null;
+        }
+        const notice = this.noticeElement;
+        this.noticeElement = null;
+        if (!notice) return;
+        if (now) {
+            notice.remove();
+            return;
+        }
+        notice.classList.remove('skip-notice-visible');
+        setTimeout(() => notice.remove(), 300);
+    }
+
     onPlayerTimeUpdate() {
         if (this.currentSegment) {
             const time = this.playbackManager.currentTime(this.player) * TICKS_PER_MILLISECOND;
 
             if (!isInSegment(this.currentSegment, time)) {
                 this.currentSegment = null;
+                this.followSegment = false;
                 this.hideSkipButton();
+            } else if (this.followSegment) {
+                this.followProgress(time);
             }
         }
     }
@@ -209,8 +309,10 @@ class SkipSegment extends PlaybackSubscriber {
 
     onPlaybackStop(_e: Event, playbackStopInfo: PlaybackStopInfo) {
         this.currentSegment = null;
+        this.followSegment = false;
         this.clearHideTimeout();
         this.hideSkipButton();
+        this.hideNotice(true);
         if (!playbackStopInfo.nextItem) {
             Events.off(document, EventType.SHOW_VIDEO_OSD, this.onOsdChanged);
         }

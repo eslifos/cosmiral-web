@@ -35,6 +35,7 @@ import LibraryMenu from 'scripts/libraryMenu';
 import { setBackdropTransparency, TRANSPARENCY_LEVEL } from 'components/backdrop/backdrop';
 import { pluginManager } from 'components/pluginManager';
 import createCosmicOsd from './cosmicOsd';
+import { fallbackSecondsBeforeEnd, isFinalCredits, nextUpTiming } from 'apps/legacy/features/playback/utils/skipSettings';
 
 function getOpenedDialog() {
     return document.querySelector('.dialogContainer .dialog.opened');
@@ -650,12 +651,14 @@ export default function (view) {
         }
     }
 
+    /** The final credits start: the next episode card, when the user wants it then. */
     function onPromptSkip(e, mediaSegment) {
         const player = this;
-        if (mediaSegment && player && mediaSegment.EndTicks != null
-            && mediaSegment.EndTicks >= playbackManager.duration(player)
+        if (mediaSegment && player
+            && isFinalCredits(mediaSegment, playbackManager.duration(player))
             && playbackManager.getNextItem()
             && userSettings.enableNextVideoInfoOverlay()
+            && nextUpTiming(userSettings.currentSettings) === 'credits'
         ) {
             showComingUpNext(player);
         }
@@ -663,16 +666,15 @@ export default function (view) {
 
     function showComingUpNextIfNeeded(player, currentItem, currentTimeTicks, runtimeTicks) {
         if (runtimeTicks && currentTimeTicks && !comingUpNextDisplayed && !currentVisibleMenu && currentItem.Type === 'Episode' && userSettings.enableNextVideoInfoOverlay()) {
-            let showAtSecondsLeft = 30;
-            if (runtimeTicks >= 50 * TICKS_PER_MINUTE) {
-                showAtSecondsLeft = 40;
-            } else if (runtimeTicks >= 40 * TICKS_PER_MINUTE) {
-                showAtSecondsLeft = 35;
-            }
+            // The user's choice: N seconds before the end, or when the credits start (and, if they are not marked,
+            // by the length of the episode)
+            const timing = nextUpTiming(userSettings.currentSettings);
+            const showAtSecondsLeft = timing === 'credits' ? fallbackSecondsBeforeEnd(runtimeTicks) : Number(timing);
             const showAtTicks = runtimeTicks - showAtSecondsLeft * TICKS_PER_SECOND;
             const timeRemainingTicks = runtimeTicks - currentTimeTicks;
 
-            if (currentTimeTicks >= showAtTicks && runtimeTicks >= (10 * TICKS_PER_MINUTE) && timeRemainingTicks >= (20 * TICKS_PER_SECOND)) {
+            // Not in short videos (kids' episodes of a few minutes do get it) nor in the last seconds
+            if (currentTimeTicks >= showAtTicks && runtimeTicks >= (3 * TICKS_PER_MINUTE) && timeRemainingTicks >= (8 * TICKS_PER_SECOND)) {
                 showComingUpNext(player);
             }
         }
@@ -681,6 +683,10 @@ export default function (view) {
     function onUpNextHidden() {
         if (currentVisibleMenu === 'upnext') {
             currentVisibleMenu = null;
+        }
+        // The user went back in the video: the card comes back at its time
+        if (currentUpNextDialog?.rewound) {
+            resetUpNextDialog();
         }
     }
 

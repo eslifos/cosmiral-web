@@ -16,6 +16,8 @@ export enum PlayerEvent {
     PlaylistItemRemove = 'playlistitemremove',
     PromptSkip = 'promptskip',
     RepeatModeChange = 'repeatmodechange',
+    /** A segment (intro, credits…) was skipped by itself, without asking: the screen offers to undo it. */
+    SegmentSkipped = 'segmentskipped',
     ShuffleModeChange = 'shufflequeuemodechange',
     StateChange = 'statechange',
     Stopped = 'stopped',
