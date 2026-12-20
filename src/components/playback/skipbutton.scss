@@ -14,7 +14,7 @@
 }
 
 .skip-button-container-osd {
-    bottom: calc(11rem + env(safe-area-inset-bottom, 0px));
+    bottom: var(--skip-osd-offset, 14rem);
 }
 
 .skip-button {
@@ -136,7 +136,7 @@
 }
 
 .skip-notice-osd {
-    bottom: calc(11rem + env(safe-area-inset-bottom, 0px));
+    bottom: var(--skip-osd-offset, 14rem);
 }
 
 .skip-notice-icon {

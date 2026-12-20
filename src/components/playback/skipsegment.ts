@@ -36,6 +36,14 @@ const typeOf = (segment: MediaSegmentDto) => (segment.Type && ICONS[segment.Type
 /** "Saltar introducción", "Saltar créditos"… */
 export const skipLabel = (segment: MediaSegmentDto) => globalize.translate(`SkipSegment.${typeOf(segment)}`);
 
+/** Distance from the bottom that leaves the button over the controls of the player (their height changes with the screen). */
+function placeAboveControls() {
+    const controls = document.querySelector('.videoOsdBottom');
+    const top = controls?.getBoundingClientRect().top;
+    const offset = top && top > 0 && top < window.innerHeight ? Math.round(window.innerHeight - top + 16) : null;
+    document.documentElement.style.setProperty('--skip-osd-offset', offset ? `${offset}px` : '14rem');
+}
+
 function onHideComplete(this: HTMLButtonElement) {
     if (this) {
         // Handle focus after the hide transition completes
@@ -61,6 +69,8 @@ class SkipSegment extends PlaybackSubscriber {
     private animationFrame: number | null = null;
     /** The button stays while the segment lasts (the user's choice), with its bar following the segment. */
     private followSegment = false;
+    /** The controls of the player are open (they may open before the button exists). */
+    private osdOpen = false;
 
     constructor(playbackManager: PlaybackManager) {
         super(playbackManager);
@@ -78,6 +88,8 @@ class SkipSegment extends PlaybackSubscriber {
 <span class="skip-button-progress" aria-hidden="true"></span></button></div>`);
 
             this.containerElement = document.body.querySelector('.skip-button-container');
+            this.containerElement?.classList.toggle('skip-button-container-osd', this.osdOpen);
+            if (this.osdOpen) placeAboveControls();
             this.skipElement = document.body.querySelector('.skip-button');
             if (this.skipElement) {
                 this.skipElement.addEventListener('click', () => {
@@ -210,6 +222,12 @@ class SkipSegment extends PlaybackSubscriber {
 
     onOsdChanged(_e: Event, isOpen: boolean) {
         // Above the controls while they are open
+        this.osdOpen = !!isOpen;
+        if (isOpen) {
+            placeAboveControls();
+            // The controls slide in: measure again when they are in place
+            setTimeout(placeAboveControls, 350);
+        }
         this.containerElement?.classList.toggle('skip-button-container-osd', !!isOpen);
         this.noticeElement?.classList.toggle('skip-notice-osd', !!isOpen);
 
@@ -261,6 +279,7 @@ class SkipSegment extends PlaybackSubscriber {
 <span class="skip-notice-text">${skippedText}</span>${undo}</div>`);
         const notice = document.body.querySelector<HTMLElement>('.skip-notice:last-of-type');
         if (!notice) return;
+        notice.classList.toggle('skip-notice-osd', this.osdOpen);
         this.noticeElement = notice;
         notice.querySelector('.skip-notice-undo')?.addEventListener('click', () => {
             if (segment.StartTicks != null) this.playbackManager.seek(segment.StartTicks, this.player);

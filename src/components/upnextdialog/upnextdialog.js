@@ -5,7 +5,6 @@ import layoutManager from '../layoutManager';
 import focusManager from '../focusManager';
 import globalize from '../../lib/globalize';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
-import itemHelper from '../itemHelper';
 import { nextUpCountdown } from 'apps/legacy/features/playback/utils/skipSettings';
 import * as userSettings from 'scripts/settings/userSettings';
 
@@ -20,6 +19,14 @@ import '../../elements/emby-button/emby-button';
 
 const transitionEndEventName = dom.whichTransitionEvent();
 const RING = 2 * Math.PI * 20;
+
+/** "T1 · E8 — Name", like the title of the player. */
+function getEpisodeTitle(item) {
+    if (item.Type !== 'Episode' || item.IndexNumber == null) return item.Name || '';
+    let label = globalize.translate('VpEpisodeNumber', item.ParentIndexNumber ?? 1, item.IndexNumber);
+    if (item.IndexNumberEnd) label += `-${item.IndexNumberEnd}`;
+    return [ label, item.Name ].filter(Boolean).join(' — ');
+}
 
 const escapeHtml = (text) => String(text ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 
@@ -51,11 +58,11 @@ function getHtml(item, autoPlay) {
 <div class="upNextDialog-info">
 <div class="upNextDialog-nextVideoText"></div>
 ${series}
-<div class="upNextDialog-title">${escapeHtml(itemHelper.getDisplayName(item))}</div>
+<div class="upNextDialog-title">${escapeHtml(getEpisodeTitle(item))}</div>
 <div class="upNextDialog-buttons">
 <button type="button" is="emby-button" class="btnStartNow upNextDialog-button upNextDialog-button-primary">
 <span class="upNextDialog-playIcon">${ring}<span class="material-icons" aria-hidden="true">play_arrow</span></span>
-<span>${globalize.translate('HeaderStartNow')}</span>
+<span>${globalize.translate('UpNextPlayNow')}</span>
 </button>
 <button type="button" is="emby-button" class="btnHide upNextDialog-button">${globalize.translate('UpNextWatchCredits')}</button>
 </div>

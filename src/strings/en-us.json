@@ -4561,5 +4561,6 @@
     "NextUpTimingSeconds": "{0} seconds before the end",
     "NextUpTimingCreditsHelp": "If the credits of the episode are not marked, it appears about 30 seconds before the end.",
     "LabelNextUpCountdown": "Countdown before playing it",
-    "NextUpCountdownToEnd": "Until the episode ends"
+    "NextUpCountdownToEnd": "Until the episode ends",
+    "UpNextPlayNow": "Play now"
 }
