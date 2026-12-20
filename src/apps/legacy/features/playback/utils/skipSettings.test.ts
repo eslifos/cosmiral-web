@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { TICKS_PER_SECOND } from 'constants/time';
 
-import { fallbackSecondsBeforeEnd, isFinalCredits, nextUpCountdown, nextUpTiming, skipButtonSeconds } from './skipSettings';
+import { autoSkipCountdown, fallbackSecondsBeforeEnd, isFinalCredits, nextUpCountdown, nextUpTiming, skipButtonSeconds } from './skipSettings';
 
 const store = (initial: Record<string, string> = {}) => {
     const values = { ...initial };
@@ -35,6 +35,14 @@ describe('skipSettings', () => {
         expect(skipButtonSeconds(s)).toBe(0);
         expect(nextUpTiming(s)).toBe('45');
         expect(nextUpCountdown(s)).toBe(0);
+    });
+
+    it('countdown before skipping by itself: 5 s unless the user chose another, 0 = at once', () => {
+        const s = store();
+        expect(autoSkipCountdown(s)).toBe(5);
+        autoSkipCountdown(s, 0);
+        expect(autoSkipCountdown(s)).toBe(0);
+        expect(autoSkipCountdown(store({ autoSkipCountdown: '7' }))).toBe(5);
     });
 
     it('ignores values that are not offered', () => {

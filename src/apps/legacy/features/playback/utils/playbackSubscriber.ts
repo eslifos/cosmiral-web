@@ -20,7 +20,7 @@ export interface PlaybackSubscriber {
     onPlaybackStop?(e: Event, info: PlaybackStopInfo): void
     onPlayerChange?(e: Event, player: PlayerPlugin, target: PlayTarget, previousPlayer: PlayerPlugin): void
     onPromptSkip?(e: Event, mediaSegment: MediaSegmentDto): void
-    onSegmentSkipped?(e: Event, mediaSegment: MediaSegmentDto): void
+    onAutoSkip?(e: Event, mediaSegment: MediaSegmentDto): void
     onPlayerError?(e: Event, error: PlayerError): void
     onPlayerFullscreenChange?(e: Event, fullscreen: boolean): void
     onPlayerItemStarted?(e: Event, item?: BaseItemDto, mediaSource?: MediaSourceInfo): void
@@ -68,7 +68,7 @@ export abstract class PlaybackSubscriber {
         [PlayerEvent.PlaylistItemMove]: this.onPlayerPlaylistItemMove?.bind(this),
         [PlayerEvent.PlaylistItemRemove]: this.onPlayerPlaylistItemRemove?.bind(this),
         [PlayerEvent.PromptSkip]: this.onPromptSkip?.bind(this),
-        [PlayerEvent.SegmentSkipped]: this.onSegmentSkipped?.bind(this),
+        [PlayerEvent.AutoSkip]: this.onAutoSkip?.bind(this),
         [PlayerEvent.RepeatModeChange]: this.onPlayerRepeatModeChange?.bind(this),
         [PlayerEvent.ShuffleModeChange]: this.onPlayerShuffleModeChange?.bind(this),
         [PlayerEvent.StateChange]: this.onPlayerStateChange?.bind(this),

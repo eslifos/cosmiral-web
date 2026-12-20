@@ -4562,5 +4562,8 @@
     "NextUpTimingCreditsHelp": "If the credits of the episode are not marked, it appears about 30 seconds before the end.",
     "LabelNextUpCountdown": "Countdown before playing it",
     "NextUpCountdownToEnd": "Until the episode ends",
-    "UpNextPlayNow": "Play now"
+    "UpNextPlayNow": "Play now",
+    "SkipSegmentCancel": "Don't skip",
+    "LabelAutoSkipCountdown": "Countdown before skipping automatically",
+    "AutoSkipAtOnce": "No countdown, skip at once"
 }

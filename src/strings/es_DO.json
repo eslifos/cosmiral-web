@@ -4562,5 +4562,8 @@
     "NextUpTimingCreditsHelp": "Si los créditos del episodio no están marcados, aparece unos 30 segundos antes del final.",
     "LabelNextUpCountdown": "Cuenta regresiva antes de reproducirlo",
     "NextUpCountdownToEnd": "Hasta que termine el episodio",
-    "UpNextPlayNow": "Reproducir ahora"
+    "UpNextPlayNow": "Reproducir ahora",
+    "SkipSegmentCancel": "No saltar",
+    "LabelAutoSkipCountdown": "Cuenta regresiva antes de saltar solo",
+    "AutoSkipAtOnce": "Sin cuenta, saltar al instante"
 }

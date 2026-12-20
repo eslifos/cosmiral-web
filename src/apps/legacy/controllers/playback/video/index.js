@@ -342,7 +342,9 @@ export default function (view) {
         const currentFocus = focusElement || document.activeElement;
         // A key pressed while the video was opening may have left the focus on the screen behind it (hidden): the
         // controls take it back, or the remote moves something nobody sees
-        if (!currentFocus || !view.contains(currentFocus) || !focusManager.isCurrentlyFocusable(currentFocus)) {
+        // The skip button (intro, credits) lives outside the view and keeps the focus: one OK skips
+        const onSkipButton = !!currentFocus?.closest?.('.skip-button-container');
+        if (!currentFocus || !(view.contains(currentFocus) || onSkipButton) || !focusManager.isCurrentlyFocusable(currentFocus)) {
             focusElement = osdBottomElement.querySelector('.btnPause');
         }
 

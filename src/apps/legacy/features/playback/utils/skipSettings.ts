@@ -16,6 +16,10 @@ interface SettingsStore {
 export const SKIP_BUTTON_SECONDS = [ 5, 8, 10, 15, 0 ];
 const DEFAULT_SKIP_BUTTON_SECONDS = 8;
 
+/** Seconds counted on the button before a part is skipped automatically; 0 = at once. */
+export const AUTO_SKIP_COUNTDOWNS = [ 0, 3, 5, 10 ];
+const DEFAULT_AUTO_SKIP_COUNTDOWN = 5;
+
 /** When the next episode card appears: when the final credits start, or a number of seconds before the end. */
 export const NEXT_UP_TIMINGS = [ 'credits', '20', '30', '45', '60' ];
 const DEFAULT_NEXT_UP_TIMING = 'credits';
@@ -25,6 +29,7 @@ export const NEXT_UP_COUNTDOWNS = [ 5, 10, 15, 20, 0 ];
 const DEFAULT_NEXT_UP_COUNTDOWN = 10;
 
 const KEY_BUTTON = 'skipButtonSeconds';
+const KEY_AUTO = 'autoSkipCountdown';
 const KEY_TIMING = 'nextUpTiming';
 const KEY_COUNTDOWN = 'nextUpCountdown';
 
@@ -37,6 +42,11 @@ const readNumber = (store: SettingsStore, key: string, allowed: number[], fallba
 export function skipButtonSeconds(store: SettingsStore, value?: number): number {
     if (value !== undefined) store.set(KEY_BUTTON, String(value), false);
     return readNumber(store, KEY_BUTTON, SKIP_BUTTON_SECONDS, DEFAULT_SKIP_BUTTON_SECONDS);
+}
+
+export function autoSkipCountdown(store: SettingsStore, value?: number): number {
+    if (value !== undefined) store.set(KEY_AUTO, String(value), false);
+    return readNumber(store, KEY_AUTO, AUTO_SKIP_COUNTDOWNS, DEFAULT_AUTO_SKIP_COUNTDOWN);
 }
 
 export function nextUpTiming(store: SettingsStore, value?: string): string {

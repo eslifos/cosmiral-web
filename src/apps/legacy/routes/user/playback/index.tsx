@@ -22,7 +22,7 @@ import { useSearchParams } from 'react-router-dom';
 import { MediaSegmentAction } from 'apps/legacy/features/playback/constants/mediaSegmentAction';
 import { getId as getSegmentId, getMediaSegmentAction } from 'apps/legacy/features/playback/utils/mediaSegmentSettings';
 import {
-    NEXT_UP_COUNTDOWNS, NEXT_UP_TIMINGS, SKIP_BUTTON_SECONDS, nextUpCountdown, nextUpTiming, skipButtonSeconds
+    AUTO_SKIP_COUNTDOWNS, NEXT_UP_COUNTDOWNS, NEXT_UP_TIMINGS, SKIP_BUTTON_SECONDS, autoSkipCountdown, nextUpCountdown, nextUpTiming, skipButtonSeconds
 } from 'apps/legacy/features/playback/utils/skipSettings';
 import { appHost } from 'components/apphost';
 import Loading from 'components/loading/LoadingComponent';
@@ -199,6 +199,7 @@ const PlaybackPreferencesPage: FC = () => {
     // Media segments
     const [ segments, setSegments ] = useState<Record<string, string>>({});
     const [ buttonSeconds, setButtonSeconds ] = useState('8');
+    const [ autoSkipSeconds, setAutoSkipSeconds ] = useState('5');
     const [ upNextTiming, setUpNextTiming ] = useState('credits');
     const [ upNextCountdown, setUpNextCountdown ] = useState('10');
     // Advanced video
@@ -263,6 +264,7 @@ const PlaybackPreferencesPage: FC = () => {
 
             setSegments(Object.fromEntries(SEGMENT_TYPES.map(t => [ getSegmentId(t), getMediaSegmentAction(settingsInstance, t) ])));
             setButtonSeconds(String(skipButtonSeconds(settingsInstance)));
+            setAutoSkipSeconds(String(autoSkipCountdown(settingsInstance)));
             setUpNextTiming(nextUpTiming(settingsInstance));
             setUpNextCountdown(String(nextUpCountdown(settingsInstance)));
 
@@ -328,6 +330,7 @@ const PlaybackPreferencesPage: FC = () => {
                 settings.set(id, value, false);
             });
             skipButtonSeconds(settingsInstance, Number(buttonSeconds));
+            autoSkipCountdown(settingsInstance, Number(autoSkipSeconds));
             nextUpTiming(settingsInstance, upNextTiming);
             nextUpCountdown(settingsInstance, Number(upNextCountdown));
 
@@ -349,7 +352,7 @@ const PlaybackPreferencesPage: FC = () => {
     }, [ apiClient, userId, settings, externalPlayer, chromecastQuality, maxVideoWidth, limitResolution, transcodeVideoCodec, transcodeAudioCodec,
         enableDts, enableTrueHd, enableHi10p, disableVbr, remuxFlac, remuxMp3, videoInNetwork, videoInternet, musicInternet, audioChannels,
         stillWatching, preferFmp4, limitSegmentLength, cinemaMode, audioNormalization, transitionMode, transitionSeconds, nextVideoOverlay, skipForward, skipBack, segments,
-        buttonSeconds, upNextTiming, upNextCountdown, settingsInstance, audioLanguage, playDefaultAudio, autoPlayNext, rememberAudio, rememberSubs, castReceiver ]);
+        buttonSeconds, autoSkipSeconds, upNextTiming, upNextCountdown, settingsInstance, audioLanguage, playDefaultAudio, autoPlayNext, rememberAudio, rememberSubs, castReceiver ]);
 
     if (!loaded || !user) return <Loading />;
 
@@ -480,6 +483,14 @@ const PlaybackPreferencesPage: FC = () => {
                                     label: s ? globalize.translate('ValueSeconds', s) : globalize.translate('SkipButtonWhileSegment')
                                 })))}
                             </Sel>
+                            {Object.values(segments).includes(MediaSegmentAction.Skip) && (
+                                <Sel label={globalize.translate('LabelAutoSkipCountdown')} value={autoSkipSeconds} onChange={setAutoSkipSeconds}>
+                                    {items(AUTO_SKIP_COUNTDOWNS.map(s => ({
+                                        value: String(s),
+                                        label: s ? globalize.translate('ValueSeconds', s) : globalize.translate('AutoSkipAtOnce')
+                                    })))}
+                                </Sel>
+                            )}
 
                             <Typography sx={sectionSx}>{globalize.translate('HeaderNextEpisode')}</Typography>
                             <Check label={globalize.translate('PlayNextEpisodeAutomatically')} checked={autoPlayNext} onChange={setAutoPlayNext} color={C.segments} />

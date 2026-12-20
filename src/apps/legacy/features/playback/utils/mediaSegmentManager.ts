@@ -57,8 +57,12 @@ class MediaSegmentManager extends PlaybackSubscriber {
                 return;
             }
             console.debug('[MediaSegmentManager] skipping to %s ms', mediaSegment.EndTicks / TICKS_PER_MILLISECOND);
-            this.playbackManager.seek(mediaSegment.EndTicks, this.player);
-            if (this.player) Events.trigger(this.player, PlayerEvent.SegmentSkipped, [ mediaSegment ]);
+            // The screen counts down a few seconds (with "Don't skip") and then skips
+            if (this.player) {
+                Events.trigger(this.player, PlayerEvent.AutoSkip, [ mediaSegment ]);
+            } else {
+                this.playbackManager.seek(mediaSegment.EndTicks, this.player);
+            }
         } else {
             // If there is no end time, skip to the next track
             console.debug('[MediaSegmentManager] skipping to next item in queue');

@@ -195,3 +195,93 @@
         animation: none;
     }
 }
+
+// Skipping automatically: a ring with the seconds left in place of the icon, and "Don't skip" beside it
+.skip-button-ring {
+    position: relative;
+    display: none;
+    width: 1.75em;
+    height: 1.75em;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+
+    svg {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        transform: rotate(-90deg);
+    }
+}
+
+.skip-button-ring-track {
+    fill: none;
+    stroke: rgba(255, 255, 255, 0.22);
+    stroke-width: 3.5;
+}
+
+.skip-button-ring-fill {
+    fill: none;
+    stroke: #22d3ee;
+    stroke-width: 3.5;
+    stroke-linecap: round;
+    transition: stroke-dashoffset 300ms linear;
+}
+
+.skip-button-count {
+    position: relative;
+    font-size: 0.8em;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.skip-button-auto {
+    .skip-button-ring {
+        display: inline-flex;
+    }
+
+    .skip-button-icon {
+        display: none;
+    }
+}
+
+.skip-button:focus .skip-button-ring-track {
+    stroke: rgba(17, 15, 34, 0.15);
+}
+
+.skip-button:focus .skip-button-ring-fill {
+    stroke: var(--jf-palette-primary-main, #7c3aed);
+}
+
+.skip-button-cancel {
+    align-self: center;
+    margin: 0 0.75em 0 0;
+    padding: 0.6em 1.2em;
+    color: #fff;
+    background: rgba(18, 16, 36, 0.62);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: 999px;
+    backdrop-filter: blur(14px);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    pointer-events: auto;
+
+    [dir="rtl"] & {
+        margin: 0 0 0 0.75em;
+    }
+
+    &:hover,
+    &:focus {
+        outline: none;
+        color: #110f22;
+        background: #fff;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .skip-button-ring-fill {
+        transition: none;
+    }
+}
