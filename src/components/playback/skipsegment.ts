@@ -322,6 +322,15 @@ class SkipSegment extends PlaybackSubscriber {
                     keep: true,
                     focus: false
                 });
+                // TV: the controls opened during the intro (or credits) put the remote on the skip button, after
+                // the controls take the focus themselves
+                if (layoutManager.tv) {
+                    setTimeout(() => {
+                        const elem = this.skipElement;
+                        const busy = !!document.activeElement?.closest('.cosmicOsdPanel-open, .dialogContainer, .MuiModal-root');
+                        if (this.currentSegment && this.osdOpen && elem && !elem.classList.contains('hide') && !busy) focusManager.focus(elem);
+                    }, 150);
+                }
             } else if (!this.hideTimeout && !this.followSegment && !this.autoSkip) {
                 // The controls close: the button stays the time the user chose, then goes
                 this.showSkipButton({

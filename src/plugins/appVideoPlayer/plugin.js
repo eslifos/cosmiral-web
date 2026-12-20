@@ -20,7 +20,7 @@ const ACTIVE_CLASS = 'appVideoActive';
 const STYLE = `html.${ACTIVE_CLASS}, html.${ACTIVE_CLASS} body, html.${ACTIVE_CLASS} .backgroundContainer,
 html.${ACTIVE_CLASS} #videoOsdPage, html.${ACTIVE_CLASS} .skinBody { background: transparent !important; }
 html.${ACTIVE_CLASS} .backdropContainer { display: none !important; }
-.appVideoPoster { position: fixed; inset: 0; z-index: 1000; background: #000 center / cover no-repeat; transition: opacity 300ms ease-out; }
+.appVideoPoster { position: fixed; inset: 0; z-index: 99999; background: #000 center / cover no-repeat; transition: opacity 300ms ease-out; }
 .appVideoPoster::after { content: ''; position: absolute; inset: 0; background: linear-gradient(to top, rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0.15)); }
 .appVideoPoster-out { opacity: 0; }`;
 
