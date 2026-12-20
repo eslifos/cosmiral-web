@@ -18,10 +18,10 @@ const css = `@font-face{font-family:Marca;font-weight:800;src:url(data:font/woff
 @font-face{font-family:Texto;font-weight:500;src:url(data:font/woff2;base64,${fontText}) format('woff2')}
 html,body{margin:0}svg{display:block}`;
 
-const wordFill = 'background:linear-gradient(90deg,#ffffff 0%,#7dd3fc 45%,#c4b5fd 100%);-webkit-background-clip:text;background-clip:text;color:transparent';
+const wordFill = 'color:#f2f0fa';
 const sized = (svg, n) => svg.replace('<svg ', `<svg width="${n}" height="${n}" `);
 
-// Cielo con estrellas fijas (la misma "semilla" siempre)
+// Cielo oscuro con dos nebulosas suaves; count: estrellas fijas (la misma "semilla" siempre), hoy ninguna
 function sky(w, h, count) {
     let seed = 7;
     const rnd = () => {
@@ -34,8 +34,8 @@ function sky(w, h, count) {
         stars += `<circle cx="${(rnd() * w).toFixed(1)}" cy="${(rnd() * h).toFixed(1)}" r="${r.toFixed(2)}" fill="#fff" opacity="${(0.25 + rnd() * 0.6).toFixed(2)}"/>`;
     }
     return `<svg width="${w}" height="${h}" style="position:absolute;inset:0"><defs>
-<radialGradient id="neb1" cx="0.78" cy="0.3" r="0.6"><stop offset="0" stop-color="#6d28d9" stop-opacity="0.55"/><stop offset="1" stop-color="#6d28d9" stop-opacity="0"/></radialGradient>
-<radialGradient id="neb2" cx="0.15" cy="0.85" r="0.55"><stop offset="0" stop-color="#0891b2" stop-opacity="0.4"/><stop offset="1" stop-color="#0891b2" stop-opacity="0"/></radialGradient>
+<radialGradient id="neb1" cx="0.78" cy="0.3" r="0.6"><stop offset="0" stop-color="#6d28d9" stop-opacity="0.35"/><stop offset="1" stop-color="#6d28d9" stop-opacity="0"/></radialGradient>
+<radialGradient id="neb2" cx="0.15" cy="0.85" r="0.55"><stop offset="0" stop-color="#0891b2" stop-opacity="0.25"/><stop offset="1" stop-color="#0891b2" stop-opacity="0"/></radialGradient>
 </defs><rect width="${w}" height="${h}" fill="#070a1c"/><rect width="${w}" height="${h}" fill="url(#neb1)"/><rect width="${w}" height="${h}" fill="url(#neb2)"/>${stars}</svg>`;
 }
 
@@ -43,7 +43,7 @@ function lockup(w, h, mark, word, tagline) {
     const tag = tagline ?
         `<div style="font-family:Texto;font-weight:500;font-size:${Math.round(word * 0.22)}px;color:#cbd5f5;margin-top:${Math.round(word * 0.12)}px;letter-spacing:0.2px">${tagline}</div>` :
         '';
-    return `<div style="position:relative;width:${w}px;height:${h}px;overflow:hidden">${sky(w, h, Math.round(w * h / 2600))}
+    return `<div style="position:relative;width:${w}px;height:${h}px;overflow:hidden">${sky(w, h, 0)}
 <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:${Math.round(mark * 0.1)}px">
 <div style="width:${mark}px;height:${mark}px;filter:drop-shadow(0 0 ${Math.round(mark * 0.12)}px rgba(99,102,241,0.55))">${sized(markSvg, mark)}</div>
 <div><div style="font-family:Marca;font-weight:800;font-size:${word}px;line-height:1;letter-spacing:-2px;${wordFill}">Cosmiral</div>${tag}</div>

@@ -19,8 +19,8 @@ function banner(textFill, m = markSvg) {
 <div style="font-family:Marca;font-weight:800;font-size:178px;line-height:1;letter-spacing:-2px;padding-bottom:18px;${textFill}">Cosmiral</div></div>`;
 }
 
-const light = 'background:linear-gradient(90deg,#ffffff 0%,#7dd3fc 45%,#c4b5fd 100%);-webkit-background-clip:text;background-clip:text;color:transparent';
-const dark = 'background:linear-gradient(90deg,#2a1f5c 0%,#5b21b6 55%,#0e7490 100%);-webkit-background-clip:text;background-clip:text;color:transparent';
+const light = 'color:#f2f0fa';
+const dark = 'color:#1b1838';
 
 (async () => {
     const browser = await chromium.launch();
