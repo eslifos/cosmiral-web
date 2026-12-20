@@ -4550,8 +4550,8 @@
     "SegmentName.Commercial": "Ads",
     "SegmentName.Outro": "Credits",
     "SegmentAction.None": "Do nothing",
-    "SegmentAction.AskToSkip": "Show a skip button",
-    "SegmentAction.Skip": "Skip automatically",
+    "SegmentAction.AskToSkip": "Show a button (skips only if you press it)",
+    "SegmentAction.Skip": "Skip by itself, with a countdown",
     "LabelSkipButtonSeconds": "How long the skip button stays",
     "SkipButtonWhileSegment": "As long as the part lasts",
     "ShowNextEpisodeCard": "Show the next episode card",
@@ -4565,5 +4565,7 @@
     "UpNextPlayNow": "Play now",
     "SkipSegmentCancel": "Don't skip",
     "LabelAutoSkipCountdown": "Countdown before skipping automatically",
-    "AutoSkipAtOnce": "No countdown, skip at once"
+    "AutoSkipAtOnce": "No countdown, skip at once",
+    "SkipButtonSecondsHelp": "For parts with a button: after this time the button hides and the part goes on. It comes back when you open the controls.",
+    "AutoSkipCountdownHelp": "For parts that skip by themselves: the button counts down in a circle and then skips. \"Don't skip\" lets it play."
 }

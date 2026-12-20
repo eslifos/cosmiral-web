@@ -477,14 +477,18 @@ const PlaybackPreferencesPage: FC = () => {
                             {SEGMENT_TYPES.map(type => (
                                 <SegmentSelect key={type} type={type} segments={segments} setSegments={setSegments} />
                             ))}
-                            <Sel label={globalize.translate('LabelSkipButtonSeconds')} value={buttonSeconds} onChange={setButtonSeconds}>
-                                {items(SKIP_BUTTON_SECONDS.map(s => ({
-                                    value: String(s),
-                                    label: s ? globalize.translate('ValueSeconds', s) : globalize.translate('SkipButtonWhileSegment')
-                                })))}
-                            </Sel>
+                            {Object.values(segments).includes(MediaSegmentAction.AskToSkip) && (
+                                <Sel label={globalize.translate('LabelSkipButtonSeconds')} value={buttonSeconds} onChange={setButtonSeconds}
+                                    helper={globalize.translate('SkipButtonSecondsHelp')}>
+                                    {items(SKIP_BUTTON_SECONDS.map(s => ({
+                                        value: String(s),
+                                        label: s ? globalize.translate('ValueSeconds', s) : globalize.translate('SkipButtonWhileSegment')
+                                    })))}
+                                </Sel>
+                            )}
                             {Object.values(segments).includes(MediaSegmentAction.Skip) && (
-                                <Sel label={globalize.translate('LabelAutoSkipCountdown')} value={autoSkipSeconds} onChange={setAutoSkipSeconds}>
+                                <Sel label={globalize.translate('LabelAutoSkipCountdown')} value={autoSkipSeconds} onChange={setAutoSkipSeconds}
+                                    helper={globalize.translate('AutoSkipCountdownHelp')}>
                                     {items(AUTO_SKIP_COUNTDOWNS.map(s => ({
                                         value: String(s),
                                         label: s ? globalize.translate('ValueSeconds', s) : globalize.translate('AutoSkipAtOnce')

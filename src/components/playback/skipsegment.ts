@@ -144,12 +144,9 @@ class SkipSegment extends PlaybackSubscriber {
         if (!bar) return;
         bar.classList.remove('skip-button-progress-run');
         bar.style.removeProperty('transform');
-        if (ms) {
-            bar.style.setProperty('--skip-ms', `${ms}ms`);
-            // eslint-disable-next-line sonarjs/void-use
-            void bar.offsetWidth;
-            bar.classList.add('skip-button-progress-run');
-        } else if (!this.followSegment) {
+        // Only while the segment lasts: a bar that empties looked like a countdown to skip, and with "show a button"
+        // nothing skips until the user presses it
+        if (!ms && !this.followSegment) {
             // With the controls open the button stays: no bar
             bar.style.transform = 'scaleX(0)';
         }

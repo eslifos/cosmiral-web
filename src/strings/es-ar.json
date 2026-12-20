@@ -4550,8 +4550,8 @@
     "SegmentName.Commercial": "Anuncios",
     "SegmentName.Outro": "Créditos",
     "SegmentAction.None": "No hacer nada",
-    "SegmentAction.AskToSkip": "Mostrar botón para saltear",
-    "SegmentAction.Skip": "Saltear automáticamente",
+    "SegmentAction.AskToSkip": "Mostrar botón (saltea solo si lo presionás)",
+    "SegmentAction.Skip": "Saltear solo, con cuenta regresiva",
     "LabelSkipButtonSeconds": "Cuánto tiempo se ve el botón",
     "SkipButtonWhileSegment": "Mientras dure esa parte",
     "ShowNextEpisodeCard": "Mostrar la tarjeta del siguiente episodio",
@@ -4565,5 +4565,7 @@
     "UpNextPlayNow": "Reproducir ahora",
     "SkipSegmentCancel": "No saltear",
     "LabelAutoSkipCountdown": "Cuenta regresiva antes de saltear solo",
-    "AutoSkipAtOnce": "Sin cuenta, saltear al instante"
+    "AutoSkipAtOnce": "Sin cuenta, saltear al instante",
+    "SkipButtonSecondsHelp": "Para las partes con botón: después de este tiempo el botón se oculta y la parte sigue. Vuelve a aparecer al abrir los controles.",
+    "AutoSkipCountdownHelp": "Para las partes que se saltean solas: el botón cuenta en un círculo y luego saltea. «No saltear» la deja seguir."
 }
