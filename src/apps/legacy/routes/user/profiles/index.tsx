@@ -5,7 +5,7 @@
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Typography from '@mui/material/Typography';
-import React, { type FC, useCallback, useEffect } from 'react';
+import React, { type FC, useCallback, useEffect, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 
 import Loading from 'components/loading/LoadingComponent';
@@ -27,7 +27,39 @@ const ProfilesPage: FC = () => {
     // Shown (after a login, or opening the app on TV): not offered again in this opening
     useEffect(markProfilePickerShown, []);
 
-    const goTarget = useCallback(() => navigate(target, { replace: true }), [ navigate, target ]);
+    // The OK that chose the profile is let go first: else, on TV, its release reached "Play" of the home banner
+    // (which takes the focus) and the program started on its own
+    const keyHeld = useRef(false);
+    useEffect(() => {
+        const down = () => {
+            keyHeld.current = true;
+        };
+        const up = () => {
+            keyHeld.current = false;
+        };
+        window.addEventListener('keydown', down, true);
+        window.addEventListener('keyup', up, true);
+        return () => {
+            window.removeEventListener('keydown', down, true);
+            window.removeEventListener('keyup', up, true);
+        };
+    }, []);
+    const goTarget = useCallback(() => {
+        if (!keyHeld.current) {
+            navigate(target, { replace: true });
+            return;
+        }
+        let gone = false;
+        const go = () => {
+            if (gone) return;
+            gone = true;
+            window.removeEventListener('keyup', afterKey, true);
+            navigate(target, { replace: true });
+        };
+        const afterKey = () => window.setTimeout(go, 150);
+        window.addEventListener('keyup', afterKey, true);
+        window.setTimeout(go, 800);
+    }, [ navigate, target ]);
     const onSelect = useCallback((profile: Parameters<typeof select>[0]) => {
         select(profile, target, goTarget).catch(err => console.error('[ProfilesPage] could not open the profile', err));
     }, [ goTarget, select, target ]);
