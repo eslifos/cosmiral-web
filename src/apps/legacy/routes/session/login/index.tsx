@@ -94,6 +94,11 @@ const LoginPage = () => {
     const login = useCallback(async (name: string, pass: string) => {
         const apiClient = getApiClient();
         if (!apiClient) return;
+        // No name: the client does not even ask the server (it said "cannot connect", with the server there)
+        if (!name.trim()) {
+            setError(globalize.translate('LoginEnterUsername'));
+            return;
+        }
         setSubmitting(true);
         setError('');
         try {

@@ -1940,6 +1940,7 @@
     "LabelUserAgent": "Agente de usuario",
     "LabelUserRemoteClientBitrateLimitHelp": "Anule el valor global predeterminado establecido en la configuración del servidor, consulte Panel> Reproducción> Transmisión.",
     "LabelUsername": "Nombre de usuario",
+    "LoginEnterUsername": "Escribe tu usuario.",
     "LabelVaapiDevice": "Dispositivo VA-API",
     "LabelVaapiDeviceHelp": "Este es el nodo de renderizado que es usado para la aceleración por hardware.",
     "LabelValue": "Valor",

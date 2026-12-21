@@ -2399,6 +2399,7 @@
     "LabelUserLoginAttemptsBeforeLockout": "Failed login tries before user is locked out",
     "LabelUserMaxActiveSessions": "Maximum number of simultaneous user sessions",
     "LabelUsername": "Username",
+    "LoginEnterUsername": "Type your username.",
     "LabelUserRemoteClientBitrateLimitHelp": "Override the default global value set in server settings, see Dashboard > Playback > Streaming.",
     "LabelVaapiDevice": "VA-API Device",
     "LabelVaapiDeviceHelp": "This is the render node that is used for hardware acceleration.",

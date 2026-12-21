@@ -1606,6 +1606,7 @@
     "LabelVaapiDeviceHelp": "Este es el nodo de renderizado que es usado para la aceleración por hardware.",
     "LabelVaapiDevice": "Dispositivo VA API",
     "LabelUsername": "Nombre de usuario",
+    "LoginEnterUsername": "Escribe tu usuario.",
     "LabelUserRemoteClientBitrateLimitHelp": "Sobrescribe el valor global predeterminado establecido en la configuración de reproducción del servidor.",
     "LabelUserLoginAttemptsBeforeLockout": "Intentos fallidos de inicio de sesión antes de que el usuario sea bloqueado",
     "LabelUserAgent": "Agente de usuario",
