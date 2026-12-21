@@ -30,7 +30,7 @@ const stubVideo = (plays: (type: string) => boolean) => {
 };
 
 const hevcCondition = (property: string) => {
-    const profile = getDeviceProfile({}) as { CodecProfiles: CodecProfile[] };
+    const profile = getDeviceProfile({}) as unknown as { CodecProfiles: CodecProfile[] };
     const hevc = profile.CodecProfiles.find(p => p.Type === 'Video' && p.Codec === 'hevc');
     return hevc?.Conditions.find(c => c.Property === property)?.Value;
 };
