@@ -137,6 +137,49 @@ $glass: rgba(8, 10, 22, 0.62);
             font-size: clamp(1rem, 1.6vw, 1.3rem);
             font-weight: 700;
             color: $accent;
+
+            .button-link {
+                margin: 0;
+                padding: 0;
+                // With the focus it grows from its left edge, not out of the column
+                transform-origin: left center;
+            }
+        }
+
+        // Episodes: "Temporada 1 - 1. Name" under the series is a heading, not a second big title
+        .itemName.subtitle {
+            margin: 0.2em 0 0.1em;
+            padding: 0;
+            font-size: clamp(1.3rem, 2.2vw, 2rem);
+            font-weight: 800;
+            line-height: 1.2;
+            white-space: normal;
+            text-align: left;
+
+            // The season link lines up with the text (no button padding)
+            .button-link {
+                margin: 0;
+                padding: 0;
+
+                // Inside the sentence it can't grow (it would cover the name): blue and underlined
+                &.show-focus:focus {
+                    transform: none;
+                    color: $accent;
+                    text-decoration: underline;
+                    text-decoration-thickness: 0.08em;
+                    text-underline-offset: 0.18em;
+                }
+            }
+        }
+
+        // The original title (another language) is a quiet line, not a title
+        .itemName.originalTitle {
+            margin: 0.1em 0 0.2em;
+            font-size: clamp(0.95rem, 1.3vw, 1.15rem);
+            font-weight: 600;
+            font-style: italic;
+            color: rgba(255, 255, 255, 0.7);
+            text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8);
         }
     }
 
