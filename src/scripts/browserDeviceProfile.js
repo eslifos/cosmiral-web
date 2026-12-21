@@ -1258,11 +1258,8 @@ export default function (options) {
         hevcProfiles = 'main|main 10';
     }
 
-    // Xbox Series X|S: HEVC Main 10 up to 4K at 60 fps in hardware, whatever its WebView answers
-    if (browser.xboxSeries && maxHevcLevel < 183) {
-        maxHevcLevel = 183;
-        hevcProfiles = 'main|main 10';
-    }
+    // Xbox Series X|S: HEVC Main 10 only when its WebView says so. Promised anyway, the app's player failed with it
+    // two seconds in (1080p Main 10, level 4.0, December 2026) and every episode ended up converted
 
     let maxAv1Level = 15; // level 5.3
     const av1Profiles = 'main'; // av1 main covers 4:2:0 8 & 10 bits
@@ -1309,9 +1306,9 @@ export default function (options) {
         av1VideoRangeTypes += '|HDR10|HDR10Plus';
 
         // The Xbox Series decoder plays the HDR10 base of a Dolby Vision profile 8 file: it goes as it is, without the
-        // server converting the picture (4K films are often DV with HDR10 fallback)
+        // server converting the picture (4K films are often DV with HDR10 fallback). Only with HEVC Main 10 (above).
         if (browser.xboxSeries) {
-            hevcVideoRangeTypes += '|DOVIWithHDR10|DOVIWithHDR10Plus';
+            if (hevcProfiles.includes('main 10')) hevcVideoRangeTypes += '|DOVIWithHDR10|DOVIWithHDR10Plus';
             av1VideoRangeTypes += '|DOVIWithHDR10|DOVIWithHDR10Plus';
         }
 
