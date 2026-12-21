@@ -4568,5 +4568,6 @@
     "LabelAutoSkipCountdown": "Countdown before skipping automatically",
     "AutoSkipAtOnce": "No countdown, skip at once",
     "SkipButtonSecondsHelp": "For parts with a button: after this time the button hides and the part goes on. It comes back when you open the controls.",
-    "AutoSkipCountdownHelp": "For parts that skip by themselves: the button counts down in a circle and then skips. \"Don't skip\" lets it play."
+    "AutoSkipCountdownHelp": "For parts that skip by themselves: the button counts down in a circle and then skips. \"Don't skip\" lets it play.",
+    "PersonAge": "{0} years old"
 }

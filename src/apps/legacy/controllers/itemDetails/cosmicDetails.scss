@@ -1012,3 +1012,68 @@ $glass: rgba(8, 10, 22, 0.62);
         white-space: normal;
     }
 }
+
+// ---------- A person ----------
+#itemDetailPage.cosmicPersonPage {
+    // When and where they were born, under the name (an author has it in their byline)
+    .cosmicPersonFacts {
+        margin: 0.1em 0 0.7em;
+        font-size: clamp(0.95rem, 1.25vw, 1.15rem);
+        font-weight: 700;
+        color: rgba(255, 255, 255, 0.78);
+    }
+
+    &.cosmicAuthorPage .cosmicPersonFacts {
+        display: none;
+    }
+
+    // Biographies taken from other sites come with their headings and pictures: only their text
+    .cosmicHeroOverview .overview {
+        figure,
+        img,
+        h1,
+        h2,
+        h3,
+        h4,
+        h5,
+        h6 {
+            display: none;
+        }
+    }
+
+    // Their movies, shows and episodes: rows that go sideways, as on the home, with how many and "See all"
+    .cosmicPersonRow-head {
+        display: flex;
+        align-items: baseline;
+        gap: 0.55em;
+        padding-top: 0.4em;
+
+        .sectionTitle {
+            margin: 0;
+        }
+    }
+
+    .cosmicPersonRow-count {
+        font-size: 1rem;
+        font-weight: 700;
+        color: rgba(255, 255, 255, 0.5);
+    }
+
+    a.cosmicPersonRow-more {
+        margin: 0 0 0 auto !important;
+        padding: 0.25em 0.5em !important;
+        border-radius: 8px;
+        font-size: 0.95rem;
+        font-weight: 800;
+        color: $accent !important;
+        white-space: nowrap;
+        background: none !important;
+
+        &.show-focus:focus,
+        &:hover {
+            transform: none;
+            text-decoration: underline;
+            text-underline-offset: 0.2em;
+        }
+    }
+}

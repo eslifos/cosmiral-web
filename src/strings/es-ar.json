@@ -4568,5 +4568,6 @@
     "LabelAutoSkipCountdown": "Cuenta regresiva antes de saltear solo",
     "AutoSkipAtOnce": "Sin cuenta, saltear al instante",
     "SkipButtonSecondsHelp": "Para las partes con botón: después de este tiempo el botón se oculta y la parte sigue. Vuelve a aparecer al abrir los controles.",
-    "AutoSkipCountdownHelp": "Para las partes que se saltean solas: el botón cuenta en un círculo y luego saltea. «No saltear» la deja seguir."
+    "AutoSkipCountdownHelp": "Para las partes que se saltean solas: el botón cuenta en un círculo y luego saltea. «No saltear» la deja seguir.",
+    "PersonAge": "{0} años"
 }

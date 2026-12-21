@@ -965,11 +965,47 @@ function reloadFromItem(instance, page, params, item, user) {
         itemBirthLocation.classList.add('hide');
     }
 
+    renderPersonFacts(page, item);
     setPeopleHeader(page, item);
     instance._unmount.push(...mountBookParts(page, item));
     loading.hide();
 
     autoFocus(page);
+}
+
+/** A person: when they were born (and died) and where, in one line under their name. */
+function renderPersonFacts(page, item) {
+    page.classList.toggle('cosmicPersonPage', item.Type === 'Person');
+    const facts = page.querySelector('.cosmicPersonFacts');
+    if (!facts) return;
+
+    const parts = [];
+    if (item.Type === 'Person') {
+        const long = { year: 'numeric', month: 'long', day: 'numeric' };
+        try {
+            // Days of the calendar, not instants: the day the server says, in any time zone
+            const born = item.PremiereDate ? datetime.parseISO8601Date(item.PremiereDate, false) : null;
+            const died = item.EndDate ? datetime.parseISO8601Date(item.EndDate, false) : null;
+            const age = born ? globalize.translate('PersonAge', intervalToDuration({ start: born, end: died || Date.now() }).years ?? 0) : '';
+            if (born && died) {
+                parts.push(`${datetime.toLocaleDateString(born, long)} – ${datetime.toLocaleDateString(died, long)} (${age})`);
+            } else if (born) {
+                parts.push(`${datetime.toLocaleDateString(born, long)} (${age})`);
+            } else if (died) {
+                parts.push(globalize.translate('DeathDateValue', datetime.toLocaleDateString(died, long)));
+            }
+        } catch (err) {
+            console.error(err);
+        }
+        if (item.ProductionLocations?.length) parts.push(item.ProductionLocations[0]);
+
+        // Biographies taken from other sites link to them: only their words, so the remote stops on the buttons
+        page.querySelectorAll('.cosmicHeroOverview .overview a').forEach(link => {
+            link.replaceWith(document.createTextNode(link.textContent || ''));
+        });
+    }
+    facts.textContent = parts.join(' · ');
+    facts.classList.toggle('hide', !parts.length);
 }
 
 function logoImageUrl(item, apiClient, options) {

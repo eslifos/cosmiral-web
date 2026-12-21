@@ -8,6 +8,7 @@ import { ServerConnections } from 'lib/jellyfin-apiclient';
 import { groupDiscography } from 'utils/releaseType';
 
 import 'elements/emby-itemscontainer/emby-itemscontainer';
+import 'elements/emby-scroller/emby-scroller';
 import 'elements/emby-button/emby-button';
 
 /** The albums of an artist, by kind of release. */
@@ -94,6 +95,21 @@ function loadDiscography(element, item) {
     });
 }
 
+/** A section of a person: a row that goes sideways, how many there are and "See all", as the rows of the home. */
+function getPersonRowHtml(section) {
+    let html = '<div class="verticalSection cosmicPersonRow" data-type="' + section.type + '">';
+    html += '<div class="sectionTitleContainer sectionTitleContainer-cards cosmicPersonRow-head">';
+    html += '<h2 class="sectionTitle sectionTitle-cards">' + section.name + '</h2>';
+    html += '<span class="cosmicPersonRow-count"></span>';
+    html += '<a is="emby-linkbutton" href="#" class="clearLink cosmicPersonRow-more hide">' + globalize.translate('QhSeeAll') + ' ›</a>';
+    html += '</div>';
+    html += '<div is="emby-scroller" class="padded-top-focusscale padded-bottom-focusscale" data-centerfocus="true">';
+    html += '<div is="emby-itemscontainer" class="itemsContainer scrollSlider focuscontainer-x"></div>';
+    html += '</div>';
+    html += '</div>';
+    return html;
+}
+
 function renderItems(page, item, user) {
     const sections = [];
 
@@ -169,6 +185,7 @@ function renderItems(page, item, user) {
     elem.innerHTML = sections.map(function (section) {
         // Its sections, with their titles, are made when the albums arrive
         if (section.type === DISCOGRAPHY) return '<div data-type="' + DISCOGRAPHY + '"></div>';
+        if (item.Type === BaseItemKind.Person) return getPersonRowHtml(section);
 
         let html = '';
         let sectionClass = 'verticalSection';
@@ -397,6 +414,9 @@ function loadItems(element, item, type, query, listOptions) {
         }
 
         let html = '';
+        const isRow = element.classList.contains('cosmicPersonRow');
+        const count = element.querySelector('.cosmicPersonRow-count');
+        if (count) count.textContent = String(result.TotalRecordCount ?? result.Items.length);
 
         if (query.Limit && result.TotalRecordCount > query.Limit) {
             const link = element.querySelector('a');
@@ -413,6 +433,8 @@ function loadItems(element, item, type, query, listOptions) {
             html = listView.getListViewHtml(listOptions);
             itemsContainer.classList.remove('vertical-wrap');
             itemsContainer.classList.add('vertical-list');
+        } else if (isRow) {
+            html = cardBuilder.getCardsHtml(listOptions);
         } else {
             html = cardBuilder.getCardsHtml(listOptions);
             itemsContainer.classList.add('vertical-wrap');
