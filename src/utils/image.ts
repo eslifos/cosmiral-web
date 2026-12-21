@@ -78,6 +78,7 @@ export function getDeviceIcon(info: DeviceInfoDto | SessionInfoDto) {
         case 'LG Smart TV':
             return BASE_DEVICE_IMAGE_URL + 'webos.svg';
         case 'Jellyfin Roku':
+        case 'Cosmiral Roku':
             return BASE_DEVICE_IMAGE_URL + 'roku.svg';
         case 'Jellyfin for Titan OS':
             return BASE_DEVICE_IMAGE_URL + 'titanos.svg';
